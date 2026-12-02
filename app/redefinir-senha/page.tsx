@@ -42,7 +42,7 @@ export default function RedefinirSenhaPage() {
     window.setTimeout(() => { window.location.href = "/"; }, 1800);
   }
 
-  const campo = "w-full rounded-xl border border-black/15 bg-white px-4 py-3 text-[15px] focus:outline-none focus:ring-4 focus:ring-brand-light/15 focus:border-brand-light";
+  const campo = "w-full rounded-xl border border-black/15 bg-white px-4 py-3 text-[0.9375rem] focus:outline-none focus:ring-4 focus:ring-brand-light/15 focus:border-brand-light";
   return (
     <div className="relative min-h-screen w-full overflow-hidden bg-[#FFF8E9]">
       {/* manchas verdes suaves nos cantos, com um fio fino */}
@@ -73,18 +73,18 @@ export default function RedefinirSenhaPage() {
           <h1 className="text-3xl font-extrabold text-brand-dark">Criar nova senha</h1>
           <div className="mb-4 mt-2 h-1 w-14 rounded-full bg-brand-light" />
           {ok ? (
-            <div className="rounded-xl bg-green-50 px-4 py-4 text-[15px] text-green-800" role="status">
+            <div className="rounded-xl bg-green-50 px-4 py-4 text-[0.9375rem] text-green-800" role="status">
               <p className="font-bold">Senha alterada com sucesso!</p>
               <p className="mt-1">Estamos levando você para o sistema...</p>
             </div>
           ) : pronto === false ? (
-            <div className="space-y-4 text-[15px] text-brand-dark">
+            <div className="space-y-4 text-[0.9375rem] text-brand-dark">
               <p>Este link não é mais válido (ele vale por 1 hora e só pode ser usado uma vez).</p>
               <a href="/login" className="block w-full rounded-xl bg-brand-light py-3.5 text-center text-base font-bold text-white shadow-md hover:bg-brand-accent">Pedir um novo link</a>
             </div>
           ) : (
             <>
-              <p className="mb-4 text-[15px] text-slate-500">Escolha uma senha com pelo menos 6 caracteres.</p>
+              <p className="mb-4 text-[0.9375rem] text-slate-500">Escolha uma senha com pelo menos 6 caracteres.</p>
               {erro && <div className="mb-3 rounded-lg bg-status-pendente/10 px-3 py-2 text-sm text-status-pendente" role="alert">{erro}</div>}
               <label htmlFor="s1" className="mb-1.5 block text-sm font-bold text-brand-dark">Nova senha</label>
               <input id="s1" type={ver ? "text" : "password"} required minLength={6} value={senha} onChange={(e) => setSenha(e.target.value)} className={`${campo} mb-3`} autoComplete="new-password" />

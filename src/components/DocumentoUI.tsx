@@ -70,6 +70,19 @@ export function Miniatura({ doc, onClick }: { doc: Documento; onClick?: () => vo
 // ---------------------------------------------------------------
 // Linha de informação com ícone (escola, ação pedagógica, data...)
 // ---------------------------------------------------------------
+/** Selo de prazo do Relatório/Lista/Portfólio: verde "No prazo" ou vermelho "Fora do prazo · N dias". Sem prazo, não aparece. */
+export function SeloPrazo({ diasAtraso }: { diasAtraso?: number | null }) {
+  if (diasAtraso === undefined || diasAtraso === null) return null;
+  if (diasAtraso <= 0) {
+    return <span className="inline-flex items-center rounded-full bg-[#DDF3E4] px-2 py-0.5 text-[0.6875rem] font-bold text-[#17613B]">No prazo</span>;
+  }
+  return (
+    <span className="inline-flex items-center rounded-full bg-[#FDE2E2] px-2 py-0.5 text-[0.6875rem] font-bold text-[#B42318]">
+      Fora do prazo · {diasAtraso} {diasAtraso === 1 ? "dia" : "dias"} depois
+    </span>
+  );
+}
+
 export function Info({
   icone: Icone,
   texto,
@@ -81,7 +94,7 @@ export function Info({
 }) {
   return (
     <span className={`inline-flex items-center gap-1 ${forte ? "font-semibold text-brand-dark" : ""}`}>
-      <Icone className="w-3.5 h-3.5 shrink-0 text-brand-light" />
+      <Icone className="w-4 h-4 shrink-0 text-[#0B2417] [stroke-width:2.4]" />
       {texto}
     </span>
   );

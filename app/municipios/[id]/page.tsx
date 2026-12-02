@@ -3,15 +3,15 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { apiDelete, apiGet, Documento, ehDocumentoPdf, Municipio } from "@/lib/api";
-import { CalendarIcon, CheckIcon, FolderIcon, MapPinIcon, SearchIcon, UserIcon, XIcon } from "@/components/icons";
-import { EscolaIcon, Info, Miniatura, formatarData, formatarDataHora, normalizarTexto } from "@/components/DocumentoUI";
+import { apiDelete, apiGet, apiPut, Documento, ehDocumentoPdf, Municipio, apiGetCache } from "@/lib/api";
+import { CalendarIcon, CheckIcon, FileTextIcon, FolderIcon, MapPinIcon, SearchIcon, UserIcon, XIcon } from "@/components/icons";
+import { EscolaIcon, Info, Miniatura, SeloPrazo, formatarData, formatarDataHora, normalizarTexto } from "@/components/DocumentoUI";
 import PreviewLink from "@/components/PreviewLink";
 import { MESES } from "@/lib/periodo";
 import { noCicloEMes, useFiltroCiclo } from "@/lib/ciclos";
 import { SeletorCiclo } from "@/components/SeletorCiclo";
 import { normalizarLink } from "@/lib/linkIncorporavel";
-import { BotaoExcluir } from "@/components/BotoesIcone";
+import { BotaoEditar, BotaoExcluir } from "@/components/BotoesIcone";
 import { AnaliseBadge } from "@/components/AnaliseBadge";
 import { usePerfil } from "@/lib/usePerfil";
 import { Paginacao } from "@/components/Paginacao";
@@ -27,8 +27,10 @@ const SELECT =
 export default function MunicipioDetalhePage() {
   const { id } = useParams<{ id: string }>();
   // Coordenador do município vê só "Todos" e "Novos" e não escolhe ciclo (fica sempre no ciclo ativo)
-  const { perfil } = usePerfil();
+  const { perfil, carregando: carregandoPerfil } = usePerfil();
   const ehCoordenador = perfil?.role === "municipio";
+  // Apoiador de Visitas não precisa saber se o envio foi validado: não vê as abas Novos/Validados/Arquivados
+  const ehApoioVisitas = perfil?.role === "apoiador_visitas";
   const [documentos, setDocumentos] = useState<Documento[] | null>(null);
   const [municipio, setMunicipio] = useState<Municipio | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -45,6 +47,7 @@ export default function MunicipioDetalhePage() {
   const [filtroTipo, setFiltroTipo] = useState("");
   const [filtroAcao, setFiltroAcao] = useState("");
   const [filtroEscola, setFiltroEscola] = useState("");
+  const [filtroMunicipio, setFiltroMunicipio] = useState("");
   const [busca, setBusca] = useState("");
   const [pagina, setPagina] = useState(1);
   const [porPagina, setPorPagina] = useState(10);
@@ -60,15 +63,22 @@ export default function MunicipioDetalhePage() {
     }
   }, [setFiltroCiclo]);
 
+  // Apoiador de Visitas vê TODOS os seus envios (de todos os municípios em que atua) numa lista só;
+  // o servidor já devolve para ele apenas o que ele mesmo enviou.
   useEffect(() => {
-    apiGet(`/api/documentos?municipio_id=${id}`)
+    if (carregandoPerfil) return;
+    apiGet(ehApoioVisitas ? "/api/documentos" : `/api/documentos?municipio_id=${id}`)
       .then(setDocumentos)
       .catch((e) => setErro(e.message));
-  }, [id]);
+  }, [id, ehApoioVisitas, carregandoPerfil]);
 
+  const [todosMunicipios, setTodosMunicipios] = useState<Municipio[]>([]);
   useEffect(() => {
-    apiGet("/api/municipios")
-      .then((lista: Municipio[]) => setMunicipio(lista.find((item) => String(item.id) === String(id)) ?? null))
+    apiGetCache("/api/municipios", 30_000)
+      .then((lista: Municipio[]) => {
+        setTodosMunicipios(lista);
+        setMunicipio(lista.find((item) => String(item.id) === String(id)) ?? null);
+      })
       .catch(() => null);
   }, [id]);
 
@@ -101,6 +111,7 @@ export default function MunicipioDetalhePage() {
     () => {
       const m = new Map<string, string>();
       for (const d of documentos ?? []) {
+        if (filtroMunicipio && String(d.municipio_id) !== filtroMunicipio) continue;
         for (const eid of idsEscolasDoc(d)) {
           const nome = nomesEscolas[eid] ?? (String(d.escola_id) === eid ? d.escolas?.nome : undefined);
           if (nome) m.set(eid, nome);
@@ -108,7 +119,7 @@ export default function MunicipioDetalhePage() {
       }
       return Array.from(m.entries()).sort((a, b) => a[1].localeCompare(b[1]));
     },
-    [documentos, nomesEscolas]
+    [documentos, nomesEscolas, filtroMunicipio]
   );
 
   // ---------- filtragem ----------
@@ -118,13 +129,14 @@ export default function MunicipioDetalhePage() {
       (documentos ?? []).filter(
         (d) =>
           ehDocumentoPdf(d) === (grupo === "documento") &&
+          (!filtroMunicipio || String(d.municipio_id) === filtroMunicipio) &&
           (!filtroEscola || idsEscolasDoc(d).includes(String(filtroEscola))) &&
           (!filtroAcao || d.acao_pedagogica_id === filtroAcao) &&
           (!filtroTipo || d.tipo_id === filtroTipo) &&
-          noCicloEMes(d, filtroCiclo, ciclos, filtroMes) &&
+          noCicloEMes(d, ehApoioVisitas ? "" : filtroCiclo, ciclos, filtroMes) &&
           correspondeBusca(d, busca, nomesEscolas)
       ),
-    [documentos, grupo, filtroEscola, filtroAcao, filtroTipo, filtroCiclo, ciclos, filtroMes, busca, nomesEscolas]
+    [documentos, grupo, filtroMunicipio, filtroEscola, filtroAcao, filtroTipo, filtroCiclo, ciclos, filtroMes, busca, nomesEscolas]
   );
 
   const totalPorGrupo = useMemo(() => ({
@@ -155,18 +167,15 @@ export default function MunicipioDetalhePage() {
   }, [doFiltro, aba, ordem]);
 
   // volta para a primeira página quando muda o filtro, a aba ou a ordem
-  useEffect(() => { setPagina(1); }, [grupo, filtroEscola, filtroAcao, filtroTipo, filtroCiclo, filtroMes, busca, aba, ordem, porPagina]);
+  useEffect(() => { setPagina(1); }, [grupo, filtroMunicipio, filtroEscola, filtroAcao, filtroTipo, filtroCiclo, filtroMes, busca, aba, ordem, porPagina]);
   const listaDaPagina = useMemo(() => lista.slice((pagina - 1) * porPagina, pagina * porPagina), [lista, pagina, porPagina]);
 
   const pendentesTotal = (documentos ?? []).filter((d) => d.status === "pendente").length;
-  const pendentesForaDoPeriodo = (documentos ?? []).filter(
-    (d) => d.status === "pendente" && !noCicloEMes(d, filtroCiclo, ciclos, filtroMes)
-  ).length;
-
   const temFiltro = Boolean(
-    filtroEscola || filtroAcao || filtroTipo || !cicloPadrao || filtroMes || busca.trim()
+    filtroMunicipio || filtroEscola || filtroAcao || filtroTipo || !cicloPadrao || filtroMes || busca.trim()
   );
   function limparFiltros() {
+    setFiltroMunicipio("");
     setFiltroEscola("");
     setFiltroAcao("");
     setFiltroTipo("");
@@ -185,8 +194,58 @@ export default function MunicipioDetalhePage() {
       ? formatarData(periodoInicio)
       : `${formatarData(periodoInicio)} a ${formatarData(periodoFim)}`;
 
+  // edição (só enquanto o Gestor ainda não validou): data, escola e descrição
+  const [editando, setEditando] = useState<Documento | null>(null);
+  const [formData, setFormData] = useState("");
+  const [formEscola, setFormEscola] = useState("");
+  const [formDescricao, setFormDescricao] = useState("");
+  const [escolasEdicao, setEscolasEdicao] = useState<{ id: string; nome: string }[]>([]);
+  const [salvando, setSalvando] = useState(false);
+  const [erroEdicao, setErroEdicao] = useState<string | null>(null);
+
+  function abrirEdicao(doc: Documento) {
+    setEditando(doc);
+    setFormData(String(doc.data_realizacao ?? "").slice(0, 10));
+    setFormEscola(String(doc.escola_id ?? ""));
+    setFormDescricao(doc.descricao ?? "");
+    setErroEdicao(null);
+    setEscolasEdicao([]);
+    apiGet(`/api/escolas?municipio_id=${doc.municipio_id}`)
+      .then((l: { id: string; nome: string }[]) => setEscolasEdicao((l ?? []).slice().sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))))
+      .catch(() => null);
+  }
+
+  async function salvarEdicao() {
+    if (!editando) return;
+    setSalvando(true);
+    setErroEdicao(null);
+    try {
+      const corpo: Record<string, string> = { data_realizacao: formData, descricao: formDescricao };
+      if (formEscola && formEscola !== String(editando.escola_id ?? "")) corpo.escola_id = formEscola;
+      await apiPut(`/api/documentos?id=${encodeURIComponent(editando.id)}`, corpo);
+      const nomeEscola = escolasEdicao.find((e) => String(e.id) === formEscola)?.nome;
+      setDocumentos((atual) =>
+        (atual ?? []).map((d) =>
+          d.id === editando.id
+            ? {
+                ...d,
+                data_realizacao: formData,
+                descricao: formDescricao.trim() || undefined,
+                ...(corpo.escola_id ? { escola_id: corpo.escola_id, escolas: nomeEscola ? { ...(d.escolas ?? {}), nome: nomeEscola } : d.escolas } : {}),
+              } as Documento
+            : d
+        )
+      );
+      setEditando(null);
+    } catch (e) {
+      setErroEdicao(e instanceof Error ? e.message : "Não foi possível salvar.");
+    } finally {
+      setSalvando(false);
+    }
+  }
+
   async function excluirDocumento(documento: Documento) {
-    if (!window.confirm("Excluir este documento? Essa ação não pode ser desfeita.")) return;
+    if (!window.confirm("Excluir este documento? Essa ação não pode ser desfeita. (Depois de validado pelo Gestor, um documento não pode mais ser excluído.)")) return;
 
     setExcluindoId(documento.id);
     setErro(null);
@@ -203,10 +262,10 @@ export default function MunicipioDetalhePage() {
   const carregando = !documentos && !erro;
 
   return (
-    <div className="p-4 sm:p-8 max-w-[1800px]">
+    <div className="p-4 sm:p-8 max-w-[112.5rem]">
       <div className="bg-white rounded-2xl border border-black/5 shadow-sm p-5 sm:p-7">
         {/* Cabeçalho (mesmo padrão das outras telas: faixa colorida com o ícone do menu) */}
-        {!ehCoordenador && (
+        {!ehCoordenador && !ehApoioVisitas && (
           <Link href="/" className="mb-2 inline-block text-sm text-brand-dark/75 hover:underline">
             ← Municípios
           </Link>
@@ -214,9 +273,11 @@ export default function MunicipioDetalhePage() {
         <TituloPagina
           descricao={
             <>
-              {ehCoordenador && municipio?.nome ? <strong className="text-brand-dark/90">{municipio.nome}</strong> : null}
-              {ehCoordenador && municipio?.nome ? " · " : ""}
-              Período das ações (data da realização): <strong className="text-brand-dark/90">{textoPeriodo}</strong>
+              {ehApoioVisitas
+                ? "Tudo o que você enviou, de todos os municípios em que atua."
+                : ehCoordenador
+                  ? <>{municipio?.nome ? <strong className="text-brand-dark/90">{municipio.nome} · </strong> : null}Relatórios e ações enviados pelo município.</>
+                  : "Relatórios e ações enviados para este município."}
             </>
           }
           acao={
@@ -233,8 +294,15 @@ export default function MunicipioDetalhePage() {
             </div>
           }
         >
-          {ehCoordenador ? "Relatórios/Ações" : municipio?.nome ?? "Documentos do município"}
+          {ehCoordenador ? "Relatórios/Ações" : ehApoioVisitas ? "Meus envios" : municipio?.nome ?? "Documentos do município"}
         </TituloPagina>
+
+        {(ehCoordenador || ehApoioVisitas) && (
+          <p className="mt-3 flex items-start gap-2.5 rounded-xl border border-[#F2B705]/50 bg-[#FFF8E1] px-4 py-2 text-sm text-[#6B4000]" role="note">
+            <span aria-hidden className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#F2B705] text-xs font-bold text-white">!</span>
+            <span><strong>Importante:</strong> quando o Gestor validar um relatório ou ação, ele <strong>não poderá mais ser excluído</strong>. Se precisar corrigir algo, exclua e envie de novo antes da validação.</span>
+          </p>
+        )}
 
         {erro && (
           <div className="mt-5 rounded-lg bg-status-pendente/10 text-status-pendente px-4 py-3 text-sm">{erro}</div>
@@ -245,7 +313,7 @@ export default function MunicipioDetalhePage() {
         {documentos && documentos.length > 0 && (
           <>
             {/* Ações (imagens e vídeos) × Documentos (PDF) */}
-            <div className="mt-6 inline-flex rounded-xl bg-black/[0.05] p-1" role="tablist" aria-label="Tipo de envio">
+            <div className="mt-5 inline-flex gap-1 rounded-2xl bg-black/[0.04] p-1" role="tablist" aria-label="Tipo de envio">
               {([["documento", "Relatórios"], ["acao", "Ações pedagógicas"]] as ["acao" | "documento", string][]).map(([valor, rotulo]) => (
                 <button
                   key={valor}
@@ -253,10 +321,15 @@ export default function MunicipioDetalhePage() {
                   role="tab"
                   aria-selected={grupo === valor}
                   onClick={() => { setGrupo(valor); setGrupoEscolhido(true); setFiltroTipo(""); setFiltroAcao(""); }}
-                  className={`flex items-center gap-2 rounded-lg px-4 py-1.5 text-sm font-semibold transition-colors ${grupo === valor ? "bg-white text-brand-dark shadow-sm" : "text-brand-dark/70 hover:text-brand-dark"}`}
+                  className={`flex items-center gap-2 rounded-xl border-b-[3px] px-4 py-1.5 text-sm font-bold transition-colors ${grupo === valor ? "border-[#1E9E4A] bg-white text-[#14612E] shadow-sm" : "border-transparent text-brand-dark/70 hover:text-brand-dark"}`}
                 >
+                  {valor === "documento" ? (
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5" aria-hidden><rect x="3" y="12" width="4" height="8" rx="1" /><rect x="10" y="7" width="4" height="13" rx="1" /><rect x="17" y="3" width="4" height="17" rx="1" /></svg>
+                  ) : (
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5" aria-hidden><path d="M2 9.5 12 5l10 4.5L12 14 2 9.5z" /><path d="M6 11.5V16c0 1.4 2.7 3 6 3s6-1.6 6-3v-4.5" /><path d="M22 9.5V15" /></svg>
+                  )}
                   {rotulo}
-                  <span className="rounded-full bg-black/[0.07] px-2 py-0.5 text-xs font-bold text-brand-dark/80">{totalPorGrupo[valor]}</span>
+                  <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${grupo === valor ? "bg-[#CDEBD4] text-[#14612E]" : "bg-black/[0.08] text-brand-dark/80"}`}>{totalPorGrupo[valor]}</span>
                 </button>
               ))}
             </div>
@@ -271,7 +344,7 @@ export default function MunicipioDetalhePage() {
                     ["aprovado", "Validados"],
                     ["arquivado", "Arquivados"],
                   ] as [Aba, string][]
-                ).filter(([valor]) => !ehCoordenador || valor === "").map(([valor, rotulo]) => (
+                ).filter(([valor]) => (!ehCoordenador && !ehApoioVisitas) || valor === "").map(([valor, rotulo]) => (
                   <button
                     key={rotulo}
                     onClick={() => setAba(valor)}
@@ -297,7 +370,7 @@ export default function MunicipioDetalhePage() {
 
             {/* Filtros */}
             <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2">
-              <div className={`relative ${ehCoordenador ? "lg:col-span-5" : "lg:col-span-4"}`}>
+              <div className={`relative ${ehCoordenador ? "lg:col-span-5" : ehApoioVisitas ? "lg:col-span-4" : "lg:col-span-4"}`}>
                 <SearchIcon className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-brand-dark/60" />
                 <input
                   value={busca}
@@ -306,7 +379,7 @@ export default function MunicipioDetalhePage() {
                   className="w-full border border-black/10 rounded-lg pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-light/30"
                 />
               </div>
-              {!ehCoordenador && <SeletorCiclo ciclos={ciclos} valor={filtroCiclo} onChange={setFiltroCiclo} className={`${SELECT} lg:col-span-2`} />}
+              {!ehCoordenador && !ehApoioVisitas && <SeletorCiclo ciclos={ciclos} valor={filtroCiclo} onChange={setFiltroCiclo} className={`${SELECT} lg:col-span-2`} />}
               <select
                 value={filtroMes}
                 onChange={(e) => setFiltroMes(e.target.value)}
@@ -318,7 +391,7 @@ export default function MunicipioDetalhePage() {
                 ))}
               </select>
               {grupo === "acao" && (
-                <select value={filtroTipo} onChange={(e) => setFiltroTipo(e.target.value)} className={`${SELECT} lg:col-span-4`}>
+                <select value={filtroTipo} onChange={(e) => setFiltroTipo(e.target.value)} className={`${SELECT} lg:col-span-4 ${ehApoioVisitas ? "lg:order-last" : ""}`}>
                   <option value="">Todos os tipos</option>
                   {tiposDisponiveis.filter(([, nome]) => nome !== "PDF").map(([tid, nome]) => (
                     <option key={tid} value={tid}>{nome}</option>
@@ -326,14 +399,29 @@ export default function MunicipioDetalhePage() {
                 </select>
               )}
               {grupo === "acao" && (
-                <select value={filtroAcao} onChange={(e) => setFiltroAcao(e.target.value)} className={`${SELECT} lg:col-span-6`}>
+                <select value={filtroAcao} onChange={(e) => setFiltroAcao(e.target.value)} className={`${SELECT} lg:col-span-6 ${ehApoioVisitas ? "lg:order-last" : ""}`}>
                   <option value="">Todas as ações pedagógicas</option>
                   {acoesDisponiveis.filter(([pid]) => (documentos ?? []).some((d) => d.acao_pedagogica_id === pid && !ehDocumentoPdf(d))).map(([pid, nome]) => (
                     <option key={pid} value={pid ?? ""}>{nome}</option>
                   ))}
                 </select>
               )}
-              <select value={filtroEscola} onChange={(e) => setFiltroEscola(e.target.value)} className={`${SELECT} ${grupo === "acao" ? "lg:col-span-6" : "lg:col-span-4"}`}>
+              {ehApoioVisitas && (
+                <select
+                  value={filtroMunicipio}
+                  onChange={(e) => { setFiltroMunicipio(e.target.value); setFiltroEscola(""); }}
+                  className={`${SELECT} lg:col-span-3`}
+                >
+                  <option value="">Todos os municípios</option>
+                  {todosMunicipios
+                    .filter((m) => (documentos ?? []).some((d) => String(d.municipio_id) === String(m.id)))
+                    .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))
+                    .map((m) => (
+                      <option key={m.id} value={String(m.id)}>{m.nome}</option>
+                    ))}
+                </select>
+              )}
+              <select value={filtroEscola} onChange={(e) => setFiltroEscola(e.target.value)} className={`${SELECT} ${ehApoioVisitas ? "lg:col-span-3" : grupo === "acao" ? "lg:col-span-6" : "lg:col-span-4"}`}>
                 <option value="">Todas as escolas</option>
                 {escolasDisponiveis.map(([eid, nome]) => (
                   <option key={eid} value={eid}>{nome}</option>
@@ -346,21 +434,6 @@ export default function MunicipioDetalhePage() {
               </button>
             )}
 
-            {!ehCoordenador && pendentesForaDoPeriodo > 0 && (aba === "pendente" || aba === "") && (
-              <div className="mt-4 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 px-4 py-2.5 text-sm flex flex-wrap items-center gap-2">
-                ⚠️ Há {pendentesForaDoPeriodo} {pendentesForaDoPeriodo === 1 ? "pendência" : "pendências"} fora do período escolhido.
-                <button
-                  onClick={() => {
-                    setFiltroCiclo("");
-                    setFiltroMes("");
-                    setAba("pendente");
-                  }}
-                  className="font-semibold underline"
-                >
-                  Ver todas as pendências
-                </button>
-              </div>
-            )}
           </>
         )}
 
@@ -384,15 +457,51 @@ export default function MunicipioDetalhePage() {
               key={doc.id}
               doc={doc}
               nomesEscolas={nomesEscolas}
-              municipioNome={municipio?.nome}
+              municipioNome={ehApoioVisitas ? (todosMunicipios.find((m) => String(m.id) === String(doc.municipio_id))?.nome ?? municipio?.nome) : municipio?.nome}
               excluindo={excluindoId === doc.id}
               onExcluir={() => excluirDocumento(doc)}
+              onEditar={() => abrirEdicao(doc)}
               onVisualizar={() => setVisualizando(doc)}
             />
           ))}
           <Paginacao pagina={pagina} total={lista.length} porPagina={porPagina} onChange={setPagina} onChangePorPagina={setPorPagina} opcoesPorPagina={[5, 10, 20, 50]} />
         </div>
       </div>
+
+      {/* Edição de um envio ainda não validado */}
+      {editando && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" onClick={() => !salvando && setEditando(null)}>
+          <div className="w-full max-w-lg rounded-xl bg-white p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <p className="font-bold text-brand-dark">Editar envio</p>
+              <button onClick={() => setEditando(null)} className="rounded p-1 hover:bg-black/5" aria-label="Fechar"><XIcon className="h-5 w-5" /></button>
+            </div>
+            <p className="mb-4 text-xs text-brand-dark/70">Você pode corrigir os dados enquanto o Gestor não validar. Para trocar o arquivo, exclua e envie de novo.</p>
+            <label className="mb-3 block text-sm font-semibold text-brand-dark">
+              Data de realização
+              <input type="date" value={formData} onChange={(e) => setFormData(e.target.value)} className="mt-1 w-full rounded-lg border border-black/10 px-3 py-2 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-brand-light/30" />
+            </label>
+            {(editando.escolas_ids?.length ?? 0) <= 1 && (
+              <label className="mb-3 block text-sm font-semibold text-brand-dark">
+                Escola
+                <select value={formEscola} onChange={(e) => setFormEscola(e.target.value)} className="mt-1 w-full rounded-lg border border-black/10 bg-white px-3 py-2 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-brand-light/30">
+                  {!escolasEdicao.some((e) => String(e.id) === formEscola) && <option value={formEscola}>{editando.escolas?.nome ?? "Escola atual"}</option>}
+                  {escolasEdicao.map((e) => (<option key={e.id} value={String(e.id)}>{e.nome}</option>))}
+                </select>
+              </label>
+            )}
+            <label className="mb-3 block text-sm font-semibold text-brand-dark">
+              Descrição
+              <textarea value={formDescricao} onChange={(e) => setFormDescricao(e.target.value)} rows={4} className="mt-1 w-full rounded-lg border border-black/10 px-3 py-2 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-brand-light/30" />
+            </label>
+            {erroEdicao && <p className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{erroEdicao}</p>}
+            <div className="flex justify-end gap-2">
+              <button onClick={() => setEditando(null)} disabled={salvando} className="rounded-lg border border-black/10 px-4 py-2 text-sm font-semibold text-brand-dark hover:bg-black/5">Cancelar</button>
+              <button onClick={salvarEdicao} disabled={salvando || !formData} className="rounded-lg bg-brand-light px-4 py-2 text-sm font-bold text-white hover:opacity-90 disabled:opacity-50">{salvando ? "Salvando..." : "Salvar"}</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Visualização grande */}
       {visualizando && (
@@ -447,6 +556,7 @@ function CartaoDocumento({
   municipioNome,
   excluindo,
   onExcluir,
+  onEditar,
   onVisualizar,
 }: {
   doc: Documento;
@@ -454,6 +564,7 @@ function CartaoDocumento({
   municipioNome?: string;
   excluindo: boolean;
   onExcluir: () => void;
+  onEditar: () => void;
   onVisualizar: () => void;
 }) {
   const [expandido, setExpandido] = useState(false);
@@ -465,19 +576,22 @@ function CartaoDocumento({
   const ehDoc = ehDocumentoPdf(doc); // Documento (PDF): não passa por aprovação
 
   return (
-    <article className="rounded-xl border border-black/25 bg-white shadow-sm p-3 sm:p-4 transition-shadow hover:shadow-md">
-      <div className="flex flex-col sm:flex-row gap-4">
-        {/* a imagem de prévia é só para ações (vídeo/imagem); documentos PDF mostram só o botão de abrir */}
-        {!ehDoc && <Miniatura doc={doc} onClick={temArquivo ? onVisualizar : undefined} />}
+    <article className="rounded-2xl border border-black/10 bg-white shadow-sm px-3 py-2.5 sm:px-4 transition-shadow hover:shadow-md">
+      <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
+        {/* a imagem de prévia é só para ações (vídeo/imagem); documentos PDF mostram um ícone */}
+        {ehDoc
+          ? <span className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#DDF3E3] to-[#BFE6CB] text-[#1E7A3E] sm:flex"><FileTextIcon className="h-6 w-6" /></span>
+          : <Miniatura doc={doc} onClick={temArquivo ? onVisualizar : undefined} />}
 
         <div className="min-w-0 flex-1">
           <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-3">
             <div className="min-w-0">
-              <h2 className="text-lg font-bold text-brand-dark leading-snug">
+              <h2 className="text-base font-bold text-[#0F2A1C] leading-snug">
                 {ehDoc && doc.subtipo ? doc.subtipo.replace("Relatório de Formação", "Relatório") : ehDoc ? "Relatório da Visita - PDF" : doc.tipos_documento?.nome ?? "Documento"}
                 {doc.acao_evento && <span className="font-semibold text-brand-dark/85"> — {doc.acao_evento}</span>}
+                {ehDoc && <span className="ml-2 align-middle"><SeloPrazo diasAtraso={doc.dias_atraso} /></span>}
               </h2>
-              <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[13px] text-brand-dark/80">
+              <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[0.8125rem] text-brand-dark/80">
                 {municipioNome && <Info icone={MapPinIcon} texto={municipioNome} forte />}
                 {doc.escolas_ids && doc.escolas_ids.length > 1
                   ? <Info icone={EscolaIcon} texto={doc.escolas_ids.map((i) => nomesEscolas[String(i)] ?? "Escola").join(" · ")} forte />
@@ -485,26 +599,18 @@ function CartaoDocumento({
                 {!ehDoc && doc.acoes_pedagogicas?.nome && <Info icone={FolderIcon} texto={`${doc.acoes_pedagogicas.nome}${doc.subtipo ? ` · ${doc.subtipo}` : ""}`} forte />}
                 <Info icone={CalendarIcon} texto={`Realizado em ${formatarData(doc.data_realizacao)}`} />
                 {doc.responsavel_nome && <Info icone={UserIcon} texto={`Enviado por ${doc.responsavel_nome}`} />}
-                {ehDoc && descricao && <span className="whitespace-normal">{descricao.replace(/\s*\n\s*/g, " · ")}</span>}
+                {ehDoc && descricao && <span className="flex basis-full items-start gap-1.5 whitespace-normal text-brand-dark/75"><span aria-hidden className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-brand-dark/40 text-[0.625rem] font-bold leading-none">i</span>{descricao.replace(/\s*\n\s*/g, " · ")}</span>}
               </div>
             </div>
 
             {(doc.status === "pendente" || ehDoc) && (
               <div className="flex items-center gap-2 shrink-0">
                 {ehDoc && temArquivo && (
-                  <button type="button" onClick={onVisualizar} className="rounded-lg border border-brand-light px-3 py-1.5 text-xs font-semibold text-brand-light hover:bg-brand-light/5">
-                    Abrir PDF
+                  <button type="button" onClick={onVisualizar} className="inline-flex items-center gap-1.5 rounded-lg border border-brand-light px-3 py-1.5 text-xs font-bold text-brand-light transition hover:bg-brand-light/10">
+                    <FileTextIcon className="h-4 w-4" /> Abrir PDF
                   </button>
                 )}
-                {perfilCartao?.role === "apoiador_visitas" ? (
-                  doc.lido_admin_em ? (
-                    <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-xs font-semibold text-emerald-900">
-                      ✓ Lido pelo administrador em {formatarDataHora(doc.lido_admin_em)}
-                    </span>
-                  ) : (
-                    <span className="rounded-full bg-black/5 px-2.5 py-1 text-xs font-semibold text-brand-dark/70">Ainda não lido</span>
-                  )
-                ) : !semStatus && (doc.status === "aprovado" ? (
+                {perfilCartao?.role === "apoiador_visitas" ? null : !semStatus && (doc.status === "aprovado" ? (
                   <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-xs font-semibold text-emerald-900">
                     ✓ Validado
                   </span>
@@ -513,6 +619,7 @@ function CartaoDocumento({
                     Aguardando validação
                   </span>
                 ))}
+                {doc.status === "pendente" && <BotaoEditar onClick={onEditar} rotulo="envio" />}
                 {doc.status === "pendente" && <BotaoExcluir onClick={onExcluir} disabled={excluindo} rotulo="documento" />}
               </div>
             )}
@@ -532,7 +639,7 @@ function CartaoDocumento({
 
           {/* Situação */}
           {doc.status === "aprovado" && !ehDoc && !semStatus && (
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-[13px]">
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-[0.8125rem]">
               <span className="inline-flex items-center gap-1.5 text-brand-dark/85">
                 <span className="w-5 h-5 rounded-full bg-status-completo text-white flex items-center justify-center">
                   <CheckIcon className="w-3 h-3" />

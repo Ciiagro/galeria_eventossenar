@@ -195,7 +195,7 @@ export function AssinaturaEmail({
 
   return (
     <div className="rounded-xl border-2 border-brand-light/40 bg-white p-4">
-      <h3 className="text-base font-bold text-brand-dark">Assinar por e-mail <span className="ml-1 rounded-full bg-brand-light px-2 py-0.5 align-middle text-[11px] font-semibold text-white">recomendado</span></h3>
+      <h3 className="text-base font-bold text-brand-dark">Assinar por e-mail <span className="ml-1 rounded-full bg-brand-light px-2 py-0.5 align-middle text-[0.6875rem] font-semibold text-white">recomendado</span></h3>
       <p className="mt-0.5 text-sm text-brand-dark/75">
         {sosCoordenador ? (
           <>
@@ -314,7 +314,7 @@ export function AssinaturaEmail({
           {/* Passo 1: conferir o termo */}
           <div className="rounded-lg border border-black/10 bg-black/[0.02] p-4">
             <h4 className="text-sm font-bold text-brand-dark">
-              <span className="mr-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-brand-light text-[11px] text-white">1</span>
+              <span className="mr-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-brand-light text-[0.6875rem] text-white">1</span>
               Abra o termo, confira e declare
             </h4>
             <p className="mt-1 text-sm text-brand-dark/75">
@@ -338,7 +338,7 @@ export function AssinaturaEmail({
           {/* Passo 2: e-mails de quem vai assinar */}
           <div className={`rounded-lg border border-black/10 p-4 ${conferiu ? "bg-white" : "bg-black/[0.02] opacity-60"}`}>
             <h4 className="text-sm font-bold text-brand-dark">
-              <span className="mr-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-brand-light text-[11px] text-white">2</span>
+              <span className="mr-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-brand-light text-[0.6875rem] text-white">2</span>
               {sosCoordenador ? "Envie o termo para o seu e-mail" : "Informe quem vai assinar e envie"}
             </h4>
             <fieldset disabled={!conferiu} className="mt-3 space-y-3">

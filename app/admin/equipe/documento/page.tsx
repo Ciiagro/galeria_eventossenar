@@ -82,7 +82,7 @@ function Documento() {
           </div>
         </section>
 
-        <p className="mt-5 text-justify text-[15px] leading-relaxed">
+        <p className="mt-5 text-justify text-[0.9375rem] leading-relaxed">
           Apresentamos <b>{dados.nome}</b>, {dados.funcao} do Projeto Valores, do Sistema FAEC/SENAR Ceará. Esta pessoa está autorizada a visitar
           {totalEscolas === 1 ? " a escola relacionada" : " as escolas relacionadas"} abaixo, acompanhando as ações do projeto e registrando as atividades realizadas.
           Pedimos a colaboração da direção e da equipe escolar.
@@ -102,7 +102,7 @@ function Documento() {
             {m.escolas.length === 0 ? (
               <p className="text-sm text-[#1D3B2F]/70">Nenhuma escola do programa neste município.</p>
             ) : (
-              <ol className="columns-2 gap-6 text-[13px] leading-snug">
+              <ol className="columns-2 gap-6 text-[0.8125rem] leading-snug">
                 {m.escolas.map((e, i) => (
                   <li key={`${m.id}-${i}`} className="mb-0.5 break-inside-avoid"><span className="mr-1 font-semibold text-[#1D3B2F]/60">{i + 1}.</span>{e}</li>
                 ))}
@@ -115,7 +115,7 @@ function Documento() {
           <div><div className="border-t border-black/50 pt-1">Coordenação do Projeto Valores</div></div>
           <div><div className="border-t border-black/50 pt-1">{dados.nome}</div></div>
         </footer>
-        <p className="mt-4 text-center text-[11px] text-[#1D3B2F]/60">Emitido em {hoje}</p>
+        <p className="mt-4 text-center text-[0.6875rem] text-[#1D3B2F]/60">Emitido em {hoje}</p>
       </article>
     </div>
   );

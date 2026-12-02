@@ -684,10 +684,10 @@ ${tabelaEscolas}
               <div className="rounded-xl border border-dashed border-black/10 p-6 text-center text-sm text-brand-dark/75">Nenhum cadastro encontrado com esses filtros.</div>
             )}
             {cadastrosFiltrados.length > 0 && (
-              <div className="overflow-hidden rounded-2xl border border-black/5 bg-white">
+              <div className="overflow-hidden rounded-2xl border border-black/10 bg-white shadow-md shadow-black/5">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
-                    <thead className="border-b border-black/5 bg-[#F6F9F7]">
+                    <thead className="bg-[#1E4632]">
                       <tr>
                         <Th col="nome" ordem={ordem} onOrdem={setOrdem}>Nome</Th>
                         <Th col="email" ordem={ordem} onOrdem={setOrdem}>E-mail e telefone</Th>
@@ -698,7 +698,7 @@ ${tabelaEscolas}
                         <Th className="text-right">Ações</Th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-black/15">
+                    <tbody className="divide-y divide-black/[0.07]">
                       {cadastrosFiltrados.slice((pagina - 1) * porPagina, pagina * porPagina).map((c) => {
                         const st = SITUACAO[c.adesao_status];
                         return (
@@ -706,8 +706,8 @@ ${tabelaEscolas}
                             // quem já foi liberado (é o coordenador de um município) abre a ficha completa
                             const liberado = municipios.find((m) => m.responsavel_id === c.user_id);
                             if (liberado) setDetalheId(liberado.id); else setDetalheCad(c);
-                          }} className="cursor-pointer hover:bg-[#F3FAF6]" title="Clique para ver todos os dados">
-                            <td className="px-4 py-[18px]">
+                          }} className="cursor-pointer transition-colors hover:bg-[#F1F8F3]" title="Clique para ver todos os dados">
+                            <td className="px-4 py-2.5">
                               <div className="flex items-center gap-3">
                                 <FotoCoordenador userId={c.user_id} nome={c.nome} />
                                 <div className="min-w-0">
@@ -716,19 +716,19 @@ ${tabelaEscolas}
                                 </div>
                               </div>
                             </td>
-                            <td className="px-4 py-[18px]">
+                            <td className="px-4 py-2.5">
                               <span className="block whitespace-nowrap text-brand-dark">{c.email}</span>
                               <span className="block whitespace-nowrap text-xs text-brand-dark/65">{c.telefone1 ?? "—"}</span>
                             </td>
-                            <td className="whitespace-nowrap px-4 py-[18px] font-medium">{c.municipio_nome ?? "—"}</td>
-                            <td className="px-4 py-[18px]"><span className="inline-block whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold" style={{ background: st.fundo, color: st.cor }} title={`Adesão: ${st.texto}`}>{st.texto}</span></td>
-                            <td className="px-4 py-[18px]">
+                            <td className="whitespace-nowrap px-4 py-2.5 font-medium">{c.municipio_nome ?? "—"}</td>
+                            <td className="px-4 py-2.5"><span className="inline-block whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold" style={{ background: st.fundo, color: st.cor }} title={`Adesão: ${st.texto}`}>{st.texto}</span></td>
+                            <td className="px-4 py-2.5">
                               {sit(c.user_id)?.ativo === false
                                 ? <Pilula texto="Desativado" fundo="#F8E1DF" cor="#9B2C25" />
                                 : <Pilula texto="Ativo" fundo="#E3F4EA" cor="#17613B" />}
                             </td>
-                            <td className="whitespace-nowrap px-4 py-[18px] text-brand-dark/70">{dataCurta(c.cadastrado_em)}{diasParado(c.cadastrado_em, c.adesao_status) && <span className="block text-xs font-semibold text-[#9B5A00]">{diasParado(c.cadastrado_em, c.adesao_status)}</span>}</td>
-                            <td className="px-4 py-[18px] text-right" onClick={(e) => e.stopPropagation()}>
+                            <td className="whitespace-nowrap px-4 py-2.5 text-brand-dark/70">{dataCurta(c.cadastrado_em)}{diasParado(c.cadastrado_em, c.adesao_status) && <span className="block text-xs font-semibold text-[#9B5A00]">{diasParado(c.cadastrado_em, c.adesao_status)}</span>}</td>
+                            <td className="px-4 py-2.5 text-right" onClick={(e) => e.stopPropagation()}>
                               <MenuAcoes rotulo={c.nome ?? "coordenador"} itens={[
                                 { rotulo: "Abrir termo de adesão", oculto: !(c.adesao_id && c.adesao_status !== "rascunho"), onClick: () => window.open(`/admin/termo-adesao/${c.adesao_id}`, "_blank") },
                                 { rotulo: "Desativar cadastro", onClick: () => desativarCadastro(c.user_id, c.nome ?? "este coordenador") },
@@ -751,10 +751,10 @@ ${tabelaEscolas}
             <p className="text-sm text-brand-dark/75">Coordenadores que perderam o acesso: desativados ou substituídos por outro no município. Nada é apagado.</p>
             {desativados.length === 0 && <div className="rounded-xl border border-dashed border-black/10 p-6 text-center text-sm text-brand-dark/75">Nenhum coordenador desativado.</div>}
             {desativados.length > 0 && (
-              <div className="overflow-hidden rounded-2xl border border-black/5 bg-white">
+              <div className="overflow-hidden rounded-2xl border border-black/10 bg-white shadow-md shadow-black/5">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
-                    <thead className="border-b border-black/5 bg-[#F6F9F7]">
+                    <thead className="bg-[#1E4632]">
                       <tr>
                         <Th>Nome</Th>
                         <Th>E-mail e telefone</Th>
@@ -765,10 +765,10 @@ ${tabelaEscolas}
                         <Th className="text-right">Ações</Th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-black/15">
+                    <tbody className="divide-y divide-black/[0.07]">
                       {desativados.map((d) => (
-                        <tr key={d.user_id} onClick={() => d.municipio_id && setDetalheId(d.municipio_id)} className="cursor-pointer hover:bg-[#F3FAF6]" title="Clique para ver todos os dados">
-                          <td className="px-4 py-[18px]">
+                        <tr key={d.user_id} onClick={() => d.municipio_id && setDetalheId(d.municipio_id)} className="cursor-pointer transition-colors hover:bg-[#F1F8F3]" title="Clique para ver todos os dados">
+                          <td className="px-4 py-2.5">
                             <div className="flex items-center gap-3">
                               <FotoCoordenador userId={d.user_id} nome={d.nome} />
                               <div className="min-w-0">
@@ -777,15 +777,15 @@ ${tabelaEscolas}
                               </div>
                             </div>
                           </td>
-                          <td className="px-4 py-[18px]">
+                          <td className="px-4 py-2.5">
                             <span className="block whitespace-nowrap text-brand-dark">{d.email}</span>
                             <span className="block whitespace-nowrap text-xs text-brand-dark/65">{d.telefone1 ?? "—"}</span>
                           </td>
-                          <td className="whitespace-nowrap px-4 py-[18px] font-medium">{d.municipio_nome ?? "—"}</td>
-                          <td className="px-4 py-[18px]"><Pilula texto={d.substituido ? "Substituído" : "Desativado"} fundo="#F8E1DF" cor="#9B2C25" /></td>
-                          <td className="whitespace-nowrap px-4 py-[18px] text-brand-dark/70">{d.desativado_em ? dataCurta(d.desativado_em) : "—"}</td>
-                          <td className="whitespace-nowrap px-4 py-[18px] text-brand-dark/70">{d.created_at ? dataCurta(d.created_at) : "—"}</td>
-                          <td className="px-4 py-[18px] text-right" onClick={(e) => e.stopPropagation()}>
+                          <td className="whitespace-nowrap px-4 py-2.5 font-medium">{d.municipio_nome ?? "—"}</td>
+                          <td className="px-4 py-2.5"><Pilula texto={d.substituido ? "Substituído" : "Desativado"} fundo="#F8E1DF" cor="#9B2C25" /></td>
+                          <td className="whitespace-nowrap px-4 py-2.5 text-brand-dark/70">{d.desativado_em ? dataCurta(d.desativado_em) : "—"}</td>
+                          <td className="whitespace-nowrap px-4 py-2.5 text-brand-dark/70">{d.created_at ? dataCurta(d.created_at) : "—"}</td>
+                          <td className="px-4 py-2.5 text-right" onClick={(e) => e.stopPropagation()}>
                             <MenuAcoes rotulo={d.nome ?? "coordenador"} itens={[
                               { rotulo: "Ver todos os dados", oculto: !d.municipio_id, onClick: () => d.municipio_id && setDetalheId(d.municipio_id) },
                               { rotulo: "Ver termo de compromisso", onClick: () => verCompromisso(d.user_id) },
@@ -814,10 +814,10 @@ ${tabelaEscolas}
             <div className="rounded-xl border border-dashed border-black/10 p-6 text-center text-sm text-brand-dark/75">Nenhum responsável encontrado com esses filtros.</div>
           )}
           {filtrados.length > 0 && (
-            <div className="overflow-hidden rounded-2xl border border-black/5 bg-white">
+            <div className="overflow-hidden rounded-2xl border border-black/10 bg-white shadow-md shadow-black/5">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="border-b border-black/5 bg-[#F6F9F7]">
+                  <thead className="bg-[#1E4632]">
                     <tr>
                       <Th col="nome" ordem={ordem} onOrdem={setOrdem}>Coordenador</Th>
                       <Th col="email" ordem={ordem} onOrdem={setOrdem}>E-mail e telefone</Th>
@@ -827,15 +827,15 @@ ${tabelaEscolas}
                       <Th className="text-right">Ações</Th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-black/15">
+                  <tbody className="divide-y divide-black/[0.07]">
                     {filtrados.slice((pagina - 1) * porPagina, pagina * porPagina).map((municipio) => {
                       const x = sit(municipio.responsavel_id);
                       const ativo = x?.ativo !== false;
                       const idResp = municipio.responsavel_id ?? "";
                       return (
                         <tr key={municipio.id} onClick={() => setDetalheId(municipio.id)}
-                          className={`cursor-pointer hover:bg-[#F3FAF6] ${ativo ? "" : "opacity-70"}`} title="Clique para ver todos os dados">
-                          <td className="px-4 py-[18px]">
+                          className={`cursor-pointer transition-colors hover:bg-[#F1F8F3] ${ativo ? "" : "opacity-70"}`} title="Clique para ver todos os dados">
+                          <td className="px-4 py-2.5">
                             <div className="flex items-center gap-3">
                               <FotoCoordenador userId={idResp} nome={municipio.responsavel_nome} tamanho={44} />
                               <div className="min-w-0">
@@ -844,12 +844,12 @@ ${tabelaEscolas}
                               </div>
                             </div>
                           </td>
-                          <td className="px-4 py-[18px]">
+                          <td className="px-4 py-2.5">
                             <span className="block whitespace-nowrap text-brand-dark">{municipio.responsavel_email}</span>
                             <span className="block whitespace-nowrap text-xs text-brand-dark/65">{x?.telefone1 || "—"}</span>
                           </td>
-                          <td className="whitespace-nowrap px-4 py-[18px] font-medium">{municipio.nome}</td>
-                          <td className="px-4 py-[18px]">
+                          <td className="whitespace-nowrap px-4 py-2.5 font-medium">{municipio.nome}</td>
+                          <td className="px-4 py-2.5">
                             {!ativo ? <Pilula texto="Desativado" fundo="#F8E1DF" cor="#9B2C25" />
                               : x?.compromisso_em && x?.adesao_assinada ? <Pilula texto="Ativo" fundo="#E3F4EA" cor="#17613B" />
                               : (
@@ -858,12 +858,12 @@ ${tabelaEscolas}
                                 </span>
                               )}
                           </td>
-                          <td className="px-4 py-[18px]">
+                          <td className="px-4 py-2.5">
                             {x?.compromisso_em
                               ? <Pilula texto="Assinado" fundo="#E3F4EA" cor="#17613B" />
                               : <Pilula texto="Pendente" fundo="#FFF3CC" cor="#6E4B00" />}
                           </td>
-                          <td className="px-4 py-[18px] text-right" onClick={(e) => e.stopPropagation()}><MenuAcoes rotulo={municipio.responsavel_nome ?? municipio.nome} itens={acoesDe(municipio)} /></td>
+                          <td className="px-4 py-2.5 text-right" onClick={(e) => e.stopPropagation()}><MenuAcoes rotulo={municipio.responsavel_nome ?? municipio.nome} itens={acoesDe(municipio)} /></td>
                         </tr>
                       );
                     })}
@@ -885,7 +885,7 @@ ${tabelaEscolas}
         const Campo = ({ rotulo, valor, Icone, className = "" }: { rotulo: string; valor?: string | null; Icone?: (p: { className?: string }) => JSX.Element; className?: string }) => (
           <div className={`flex items-center gap-2.5 ${className}`}>
             {Icone && <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/70 text-[#1E6B45]"><Icone className="h-4 w-4" /></span>}
-            <div className="min-w-0"><p className="text-[10px] font-bold uppercase leading-tight tracking-wide text-brand-dark/55">{rotulo}</p><p className="text-sm leading-snug text-brand-dark [overflow-wrap:anywhere]">{valor || "—"}</p></div>
+            <div className="min-w-0"><p className="text-[0.625rem] font-bold uppercase leading-tight tracking-wide text-brand-dark/55">{rotulo}</p><p className="text-sm leading-snug text-brand-dark [overflow-wrap:anywhere]">{valor || "—"}</p></div>
           </div>
         );
         const TelefoneIcon = ({ className = "w-4 h-4" }: { className?: string }) => (
@@ -923,7 +923,7 @@ ${tabelaEscolas}
                       <li key={h.user_id} className="flex items-center gap-3 px-3 py-2.5">
                         <FotoCoordenador userId={h.user_id} nome={h.nome} tamanho={36} />
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-bold text-brand-dark">{h.nome} {h.atual && <span className="ml-1 rounded-full bg-[#E3F4EA] px-2 py-0.5 text-[11px] font-bold text-[#17613B]">Atual</span>}</p>
+                          <p className="truncate text-sm font-bold text-brand-dark">{h.nome} {h.atual && <span className="ml-1 rounded-full bg-[#E3F4EA] px-2 py-0.5 text-[0.6875rem] font-bold text-[#17613B]">Atual</span>}</p>
                           <p className="truncate text-xs text-brand-dark/70">{h.email}{h.cpf ? ` · CPF ${mascaraCpf(h.cpf)}` : ""}</p>
                           <p className="text-xs text-brand-dark/60">
                             De {dataCurta(h.desde)} {h.atual ? "até hoje" : `até ${dataCurta(h.ate)}`} · {h.ativo ? "acesso ativo" : "acesso desativado"} · {h.compromisso_em ? `compromisso assinado em ${dataCurta(h.compromisso_em)}` : "compromisso não assinado"}
@@ -960,7 +960,7 @@ ${tabelaEscolas}
                 };
                 const Cartao = ({ rotulo, onClick }: { rotulo: string; onClick: () => void }) => {
                   const v = VISUAL[rotulo];
-                  if (!v) return <button type="button" onClick={onClick} className="rounded-xl border border-black/10 bg-white px-4 py-2.5 text-sm font-semibold text-brand-dark hover:bg-[#F3FAF6]">{rotulo}</button>;
+                  if (!v) return <button type="button" onClick={onClick} className="rounded-xl border border-black/10 bg-white px-4 py-2.5 text-sm font-semibold text-brand-dark transition-colors hover:bg-[#F1F8F3]">{rotulo}</button>;
                   return (
                     <button type="button" onClick={onClick} className="group flex items-center gap-3 rounded-2xl border border-black/10 bg-white p-3 text-left shadow-sm transition hover:border-brand-light/40 hover:bg-[#F8FCF9]">
                       <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl" style={{ background: v.fundo, color: v.cor }}><v.Icone className="h-6 w-6" /></span>
@@ -1020,7 +1020,7 @@ ${tabelaEscolas}
         const st = SITUACAO[c.adesao_status];
         const ativo = x?.ativo !== false;
         const Campo = ({ rotulo, valor }: { rotulo: string; valor?: string | null }) => (
-          <div><p className="text-xs font-bold uppercase tracking-wide text-brand-dark/55">{rotulo}</p><p className="mt-0.5 break-all text-[15px] text-brand-dark">{valor || "—"}</p></div>
+          <div><p className="text-xs font-bold uppercase tracking-wide text-brand-dark/55">{rotulo}</p><p className="mt-0.5 break-all text-[0.9375rem] text-brand-dark">{valor || "—"}</p></div>
         );
         const comoMunicipio = { id: c.municipio_id ?? 0, nome: c.municipio_nome ?? "", responsavel_id: c.user_id, responsavel_nome: c.nome, responsavel_email: c.email } as Municipio;
         return (

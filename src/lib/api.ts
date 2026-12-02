@@ -348,6 +348,8 @@ export type Documento = {
   ciclo_id?: string | null;
   acao_pedagogica_id?: string | null;
   subtipo?: string | null;
+  /** Relatório/Lista/Portfólio: dias de atraso no envio (0 = no prazo); ausente = documento sem prazo */
+  dias_atraso?: number | null;
   descricao?: string;
   data_realizacao: string;
   responsavel_nome?: string;
@@ -364,6 +366,7 @@ export type Documento = {
   analise_status?: "recomendado" | "ajustes" | "analisado" | null;
   analise_obs?: string | null;
   analise_por_nome?: string | null;
+  apoio_relatorios_nomes?: string[];
   analise_em?: string | null;
   created_at?: string;
   drive_file_id?: string | null;

@@ -15,7 +15,7 @@ const ICONES: Record<string, (p: { className?: string }) => JSX.Element> = {
 
 export default function MaterialInstrucionalPage() {
   return (
-    <div className="p-4 sm:p-8 max-w-5xl">
+    <div className="p-4 sm:p-8 max-w-[112.5rem]">
       <div className="bg-white rounded-2xl border border-black/5 shadow-sm p-5 sm:p-7">
         <TituloPagina
           descricao="Apresentações, formações, guia do professor e documento norteador do projeto. Cada material abre em uma nova aba."

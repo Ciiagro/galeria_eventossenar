@@ -365,7 +365,7 @@ export default function AdesaoPage() {
   if (carregandoPerfil) return null;
   if (perfil?.role !== "municipio") {
     return (
-      <div className="p-3 sm:p-5 max-w-7xl">
+      <div className="p-3 sm:p-5 max-w-[112.5rem]">
         <div className="bg-white rounded-2xl border border-black/5 shadow-sm p-6 text-sm text-brand-dark/80">
           A ficha de adesão é preenchida pelo(a) coordenador(a) do município.{" "}
           {perfil?.role === "admin" && <Link href="/admin/termo-adesao" className="font-semibold text-brand-light underline">Ver as adesões recebidas (Termo de Adesão)</Link>}
@@ -388,7 +388,7 @@ export default function AdesaoPage() {
   // Depois de enviada, a ficha vira consulta: só as escolas escolhidas e o acesso ao termo (PDF)
   if ((status === "enviada" || status === "aprovada") && !editando) {
     return (
-      <div className="p-3 sm:p-5 max-w-7xl">
+      <div className="p-3 sm:p-5 max-w-[112.5rem]">
         <div className="bg-white rounded-2xl border border-black/5 shadow-sm p-5 sm:p-7">
           <TituloPagina
             descricao="Acompanhe a situação da adesão e consulte o termo assinado."
@@ -461,7 +461,7 @@ export default function AdesaoPage() {
   }
 
   return (
-    <div className="p-3 sm:p-5 max-w-7xl">
+    <div className="p-3 sm:p-5 max-w-[112.5rem]">
       <div className="bg-white rounded-2xl border border-black/5 shadow-sm p-5 sm:p-7">
         <TituloPagina
           descricao="Escolha o município, informe os dados da prefeitura e da secretaria e marque as escolas que vão participar."
@@ -496,7 +496,7 @@ export default function AdesaoPage() {
         <div className="mt-3 flex flex-wrap gap-1.5" role="tablist">
           {ABAS.map((nome, i) => (
             <button key={nome} type="button" role="tab" aria-selected={aba === i} onClick={() => setAba(i)}
-              className={`flex-1 whitespace-nowrap rounded-lg px-2.5 py-2 text-[13px] font-semibold transition-colors ${aba === i ? "bg-brand-light text-white" : "bg-black/5 text-brand-dark hover:bg-black/10"}`}>
+              className={`flex-1 whitespace-nowrap rounded-lg px-2.5 py-2 text-[0.8125rem] font-semibold transition-colors ${aba === i ? "bg-brand-light text-white" : "bg-black/5 text-brand-dark hover:bg-black/10"}`}>
               <span className="mr-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-white/80 text-xs text-brand-dark">{i + 1}</span>
               {nome}
             </button>
@@ -627,7 +627,7 @@ export default function AdesaoPage() {
                                       <span className="block font-semibold text-brand-dark">{e.nome}</span>
                                       <span className="block text-xs text-brand-dark/70">{[e.tipo, e.endereco].filter(Boolean).join(" · ") || "Sem endereço informado"}</span>
                                       {!completa && !somenteLeitura && (
-                                        <span className="mt-1 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">Faltam endereço ou localização</span>
+                                        <span className="mt-1 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-[0.6875rem] font-semibold text-amber-900">Faltam endereço ou localização</span>
                                       )}
                                     </td>
                                     {([["professores", "Nº de professores"], ["i3", "Infantil 3 (alunos)"], ["i4", "Infantil 4 (alunos)"], ["i5", "Infantil 5 (alunos)"]] as [keyof Sel, string][]).map(([chave, rotulo]) => (

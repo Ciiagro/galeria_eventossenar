@@ -5,7 +5,7 @@ import { TituloPagina } from "@/components/TituloPagina";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { AcaoPedagogica, apiGet, apiPost, apiUploadDireto, Escola, Municipio, TipoDocumento } from "@/lib/api";
+import { AcaoPedagogica, apiGet, apiPost, apiUploadDireto, Escola, Municipio, TipoDocumento, apiGetCache } from "@/lib/api";
 import { usePerfil } from "@/lib/usePerfil";
 import { comprimirVideoSeNecessario } from "@/lib/comprimirVideoNoNavegador";
 import {
@@ -113,7 +113,7 @@ export default function NovoDocumentoPage() {
   const [erro, setErro] = useState<string | null>(null);
 
   useEffect(() => {
-    apiGet("/api/tipos-documento")
+    apiGetCache("/api/tipos-documento", 30_000)
       .then((t) => {
         console.log("[tipos-documento] OK, veio:", t);
         setTipos(t);
@@ -122,13 +122,13 @@ export default function NovoDocumentoPage() {
         console.error("[tipos-documento] ERRO:", e);
         setErro(e instanceof Error ? `Não foi possível carregar os tipos de documento: ${e.message}` : "Não foi possível carregar os tipos de documento.");
       });
-    apiGet("/api/acoes-pedagogicas")
+    apiGetCache("/api/acoes-pedagogicas", 30_000)
       .then(setAcoes)
       .catch((e) => {
         console.error("[acoes-pedagogicas] ERRO:", e);
         setErro(e instanceof Error ? `Não foi possível carregar as ações pedagógicas: ${e.message}` : "Não foi possível carregar as ações pedagógicas.");
       });
-    apiGet("/api/municipios")
+    apiGetCache("/api/municipios", 30_000)
       .then((lista: Municipio[]) => {
         setMunicipios(lista);
         // Se a página foi aberta sem um município na URL (ou ele não existe mais),
@@ -336,7 +336,7 @@ export default function NovoDocumentoPage() {
   }
 
   return (
-    <div className="p-8 max-w-6xl">
+    <div className="p-4 sm:p-8 max-w-[112.5rem]">
       <div className="flex items-center gap-1.5 text-sm text-brand-dark/70 mb-5">
         <Link href="/" className="hover:text-brand-dark transition-colors">
           Municípios
@@ -532,7 +532,7 @@ export default function NovoDocumentoPage() {
                           checked={escolasSel.includes(String(esc.id))}
                           onChange={(e) => setEscolasSel((atual) => (e.target.checked ? [...atual, String(esc.id)] : atual.filter((x) => x !== String(esc.id))))}
                         />
-                        <span>{esc.nome}{enviada && <span className="ml-2 rounded-full bg-[#E3F4EA] px-2 py-0.5 text-[11px] font-bold text-[#17613B]">✓ já enviado</span>}</span>
+                        <span>{esc.nome}{enviada && <span className="ml-2 rounded-full bg-[#E3F4EA] px-2 py-0.5 text-[0.6875rem] font-bold text-[#17613B]">✓ já enviado</span>}</span>
                       </label>
                       );
                     })}
@@ -565,8 +565,10 @@ export default function NovoDocumentoPage() {
               )}
             </div>
 
+            {/* Relatório/Lista/Portfólio: o tipo escolhido já diz do que se trata, então não pede descrição */}
+            {!exigePdf && (
             <div>
-              <label className="block text-sm font-medium mb-1.5 text-brand-dark/90">{exigePdf ? "Observação (opcional)" : "Descrição *"}</label>
+              <label className="block text-sm font-medium mb-1.5 text-brand-dark/90">Descrição *</label>
               <textarea
                 className="w-full border border-black/10 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-light/30 focus:border-brand-light"
                 rows={3}
@@ -578,6 +580,7 @@ export default function NovoDocumentoPage() {
               />
               <p className="text-xs text-brand-dark/70 text-right">{descricao.length}/500</p>
             </div>
+            )}
 
             <div>
               <label className="block text-sm font-medium mb-1.5 text-brand-dark/90">{ehFormacao ? `${rotuloCurto(subtipo)} (PDF) *` : "Arquivos *"}</label>
@@ -638,7 +641,7 @@ export default function NovoDocumentoPage() {
                           key={`${f.name}-${i}`}
                           className="flex items-center gap-2 bg-brand-light/5 rounded-lg px-2.5 py-2 text-xs"
                         >
-                          <PaperclipIcon className="w-3.5 h-3.5 text-brand-light shrink-0" />
+                          <PaperclipIcon className="w-3.5 h-3.5 text-[#0B2417] shrink-0" />
                           <span className="truncate flex-1">{f.name}</span>
                           <span className="text-brand-dark/70 shrink-0">{formatBytes(f.size)}</span>
                           <button

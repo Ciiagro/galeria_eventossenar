@@ -420,9 +420,9 @@ export default function GaleriaPublica() {
                       <p className="text-xs text-brand-dark/60">{formatarData(doc.data_realizacao)}</p>
                     </div>
                     {i === 0 ? (
-                      <span className="rounded-full bg-amber-200 px-2 py-0.5 text-[11px] font-bold text-amber-900">Mais recente</span>
+                      <span className="rounded-full bg-amber-200 px-2 py-0.5 text-[0.6875rem] font-bold text-amber-900">Mais recente</span>
                     ) : (
-                      <span className="rounded-full bg-brand-light/10 px-2 py-0.5 text-[11px] font-semibold text-brand-light">{rotuloTipo(doc)}</span>
+                      <span className="rounded-full bg-brand-light/10 px-2 py-0.5 text-[0.6875rem] font-semibold text-brand-light">{rotuloTipo(doc)}</span>
                     )}
                     <span className="text-lg text-brand-dark/40 group-hover:text-brand-light">›</span>
                   </button>
@@ -710,7 +710,7 @@ export default function GaleriaPublica() {
               {aberto.descricao && (
                 <div className="mt-5 rounded-xl bg-[#f4f8f3] p-4 sm:p-5">
                   <p className="text-xs font-semibold uppercase tracking-wide text-brand-light mb-2">Sobre a ação</p>
-                  <p className="text-[15px] leading-relaxed text-brand-dark/90 whitespace-pre-line">{aberto.descricao}</p>
+                  <p className="text-[0.9375rem] leading-relaxed text-brand-dark/90 whitespace-pre-line">{aberto.descricao}</p>
                 </div>
               )}
               <div className="mt-5 flex flex-wrap items-center gap-4">
@@ -840,7 +840,7 @@ function Dado({ icone, rotulo, valor }: { icone: string; rotulo: string; valor: 
 
 function Local({ doc, municipio, className = "", pequeno }: { doc: DocumentoGaleria; municipio: string; className?: string; pequeno?: boolean }) {
   return (
-    <div className={`${pequeno ? "text-[11px]" : "text-xs"} text-brand-dark/75 ${className}`}>
+    <div className={`${pequeno ? "text-[0.6875rem]" : "text-xs"} text-brand-dark/75 ${className}`}>
       <p className="line-clamp-1">📍 {municipio ? `${municipio} (CE)` : "Ceará"}</p>
       {doc.escolas?.nome && <p className="line-clamp-1">🏫 {doc.escolas.nome}</p>}
       {doc.acoes_pedagogicas?.nome && <p className="line-clamp-1">🎒 {doc.acoes_pedagogicas.nome}</p>}
@@ -893,11 +893,11 @@ function Thumb({ doc, className, grande, semSelo }: { doc: DocumentoGaleria; cla
       )}
       {video && url && (
         <span className="absolute inset-0 flex items-center justify-center">
-          <span className={`${grande ? "w-12 h-12 text-xl" : semSelo ? "w-6 h-6 text-[10px]" : "w-9 h-9 text-sm"} rounded-full bg-black/55 text-white flex items-center justify-center`}>▶</span>
+          <span className={`${grande ? "w-12 h-12 text-xl" : semSelo ? "w-6 h-6 text-[0.625rem]" : "w-9 h-9 text-sm"} rounded-full bg-black/55 text-white flex items-center justify-center`}>▶</span>
         </span>
       )}
       {!semSelo && (
-        <span className={`absolute ${grande ? "bottom-2 left-2" : "bottom-1.5 right-1.5"} rounded-full bg-brand/90 px-2 py-0.5 text-[10px] font-semibold text-white`}>
+        <span className={`absolute ${grande ? "bottom-2 left-2" : "bottom-1.5 right-1.5"} rounded-full bg-brand/90 px-2 py-0.5 text-[0.625rem] font-semibold text-white`}>
           {video ? "▶ " : ""}{rotuloTipo(doc)}
         </span>
       )}

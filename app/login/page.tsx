@@ -8,7 +8,7 @@ import { esquecerPerfilSalvo } from "@/lib/usePerfil";
 import { apiGetCache, API_BASE } from "@/lib/api";
 
 const CAMPO =
-  "w-full rounded-xl border border-black/15 bg-white py-3 pl-11 pr-4 text-[15px] text-brand-dark placeholder:text-slate-400 focus:outline-none focus:ring-4 focus:ring-brand-light/15 focus:border-brand-light";
+  "w-full rounded-xl border border-black/15 bg-white py-3 pl-11 pr-4 text-[0.9375rem] text-brand-dark placeholder:text-slate-400 focus:outline-none focus:ring-4 focus:ring-brand-light/15 focus:border-brand-light";
 
 const Icone = ({ children }: { children: React.ReactNode }) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round"
@@ -93,7 +93,7 @@ export default function LoginPage() {
         <form onSubmit={handleSubmit} className="w-full max-w-md rounded-3xl bg-white p-6 shadow-xl sm:p-8">
           <h1 className="text-3xl font-extrabold text-brand-dark">Bem-vindo(a)!</h1>
           <div className="mb-2 mt-2 h-1 w-14 rounded-full bg-brand-light" />
-          <p className="mb-5 text-[15px] text-slate-500">Acesse sua conta para continuar.</p>
+          <p className="mb-5 text-[0.9375rem] text-slate-500">Acesse sua conta para continuar.</p>
 
           {erro && (
             <div className="mb-4 rounded-lg bg-status-pendente/10 px-3 py-2 text-sm text-status-pendente" role="alert">{erro}</div>
@@ -135,7 +135,7 @@ export default function LoginPage() {
             <span className="h-px flex-1 bg-black/10" />Primeiro acesso?<span className="h-px flex-1 bg-black/10" />
           </div>
           <p className="text-center">
-            <Link href="/adesao" className="text-[15px] font-bold text-brand-light underline">Cadastre-se como coordenador(a)</Link>
+            <Link href="/adesao" className="text-[0.9375rem] font-bold text-brand-light underline">Cadastre-se como coordenador(a)</Link>
           </p>
         </form>
 

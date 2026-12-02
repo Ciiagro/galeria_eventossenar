@@ -191,7 +191,7 @@ export default function EscolasPage() {
   }
 
   return (
-    <div className="p-4 sm:p-8 max-w-[1800px]">
+    <div className="p-4 sm:p-8 max-w-[112.5rem]">
       <div className="bg-white rounded-2xl border border-black/5 shadow-sm p-5 sm:p-7">
         {/* Cabeçalho */}
         <TituloPagina
@@ -382,7 +382,7 @@ function CartaoEscola({
             {municipioNome && <span className="ml-2 align-middle rounded-full bg-[#E2EFFB] px-2 py-0.5 text-xs font-semibold text-[#0F4C85]">{municipioNome}</span>}
           </h2>
 
-          <div className="mt-1.5 flex flex-col gap-y-1 text-[13px] text-brand-dark/80">
+          <div className="mt-1.5 flex flex-col gap-y-1 text-[0.8125rem] text-brand-dark/80">
             {semEndereco ? (
               <span className="inline-flex items-center gap-1 text-amber-800">
                 <MapPinIcon className="w-3.5 h-3.5 shrink-0" /> Endereço não informado
@@ -401,7 +401,7 @@ function CartaoEscola({
             )}
           </div>
 
-          <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[13px]">
+          <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[0.8125rem]">
             {salvo ? (
               <span className="inline-flex items-center gap-1.5 font-semibold text-status-completo">
                 <span className="w-5 h-5 rounded-full bg-status-completo text-white flex items-center justify-center">

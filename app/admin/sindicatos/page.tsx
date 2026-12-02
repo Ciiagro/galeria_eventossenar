@@ -82,7 +82,7 @@ function Pagina() {
   };
 
   return (
-    <div className="max-w-[1800px] p-4 sm:p-8">
+    <div className="max-w-[112.5rem] p-4 sm:p-8">
       <div className="rounded-2xl border border-black/5 bg-white p-5 shadow-sm sm:p-7">
         <TituloPagina
           descricao="Confira o sindicato e o presidente de cada município e escolha o e-mail e o CPF que vão para o termo de adesão, antes de ele ir para o coordenador."
@@ -114,10 +114,10 @@ function Pagina() {
             <div className="rounded-xl border border-dashed border-black/10 p-6 text-center text-sm text-brand-dark/75">Nenhum município encontrado.</div>
           )}
           {filtrada.length > 0 && (
-            <div className="overflow-hidden rounded-2xl border border-black/5 bg-white">
+            <div className="overflow-hidden rounded-2xl border border-black/10 bg-white shadow-md shadow-black/5">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="border-b border-black/5 bg-[#F6F9F7]">
+                  <thead className="bg-[#1E4632]">
                     <tr>
                       <Th col="municipio" ordem={ordem} onOrdem={setOrdem}>Município</Th>
                       <Th col="presidente" ordem={ordem} onOrdem={setOrdem}>Sindicato e presidente</Th>
@@ -126,9 +126,9 @@ function Pagina() {
                       <Th className="text-right">Ações</Th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-black/15">
+                  <tbody className="divide-y divide-black/[0.07]">
                     {filtrada.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA).map((l) => (
-                      <tr key={l.id} className="hover:bg-[#F3FAF6]">
+                      <tr key={l.id} className="transition-colors hover:bg-[#F1F8F3]">
                         <td className="px-4 py-3 align-middle">
                           <div className="font-bold text-brand-dark">{l.nome}</div>
                           <div className="text-xs text-brand-dark/65">{l.regiao_faec ?? "—"}</div>

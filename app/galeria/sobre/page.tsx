@@ -185,7 +185,7 @@ export default function SobreProjetoPage() {
           <Titulo id="titulo-premissas" cor={FAIXAS.laranja}>Premissas</Titulo>
           <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {PREMISSAS.map((p) => (
-              <li key={p.texto} className="flex items-center rounded-xl px-5 py-4 text-sm font-medium leading-snug text-[#1F2A24] sm:text-[15px]" style={{ background: p.cor }}>
+              <li key={p.texto} className="flex items-center rounded-xl px-5 py-4 text-sm font-medium leading-snug text-[#1F2A24] sm:text-[0.9375rem]" style={{ background: p.cor }}>
                 {p.texto}
               </li>
             ))}
@@ -197,7 +197,7 @@ export default function SobreProjetoPage() {
           <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
             <article className="rounded-xl bg-white px-5 py-4 shadow-sm">
               <h3 className="text-base font-bold" style={{ color: "#B0308F" }}>Objetivo geral</h3>
-              <p className="mt-1.5 text-sm leading-relaxed text-brand-dark/90 sm:text-[15px]">{OBJETIVO_GERAL}</p>
+              <p className="mt-1.5 text-sm leading-relaxed text-brand-dark/90 sm:text-[0.9375rem]">{OBJETIVO_GERAL}</p>
             </article>
             <div>
               <h3 className="mb-2 text-base font-bold" style={{ color: "#B0308F" }}>Objetivos específicos</h3>
@@ -205,7 +205,7 @@ export default function SobreProjetoPage() {
                 {OBJETIVOS_ESPECIFICOS.map((texto, i) => (
                   <li key={texto} className="flex items-start gap-3 rounded-xl bg-white px-4 py-3 shadow-sm">
                     <span className="text-2xl font-extrabold leading-none" style={{ color: "#C2409F" }} aria-hidden="true">{i + 1}</span>
-                    <span className="text-sm font-medium leading-snug sm:text-[15px]">{texto}</span>
+                    <span className="text-sm font-medium leading-snug sm:text-[0.9375rem]">{texto}</span>
                   </li>
                 ))}
               </ol>
@@ -268,7 +268,7 @@ export default function SobreProjetoPage() {
           <ul className="mt-3 grid gap-2.5 sm:grid-cols-3">
             {PARCEIROS.map((p) => (
               <li key={p.nome} className="rounded-xl border border-black/10 bg-[#f6f8f5] px-4 py-3">
-                <p className="text-[11px] font-bold uppercase tracking-wide text-brand-dark/60">{p.papel}</p>
+                <p className="text-[0.6875rem] font-bold uppercase tracking-wide text-brand-dark/60">{p.papel}</p>
                 <p className="mt-0.5 text-base font-bold leading-snug">{p.nome}</p>
               </li>
             ))}
@@ -325,7 +325,7 @@ function Item({ icone, titulo, cor, children }: { icone: ReactNode; titulo: stri
       <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white" style={{ background: cor }} aria-hidden="true">{icone}</span>
       <div>
         <h3 className="text-base font-bold leading-tight">{titulo}</h3>
-        <p className="mt-0.5 text-sm leading-relaxed text-brand-dark/90 sm:text-[15px]">{children}</p>
+        <p className="mt-0.5 text-sm leading-relaxed text-brand-dark/90 sm:text-[0.9375rem]">{children}</p>
       </div>
     </article>
   );
@@ -346,10 +346,10 @@ function CartaoValor({ v, centro, className = "" }: { v: ValorProjeto; centro?: 
         </span>
       )}
       {v.dimensao && (
-        <span className="mb-1 inline-block w-fit rounded-md bg-white/80 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-brand-dark/70">{v.dimensao}</span>
+        <span className="mb-1 inline-block w-fit rounded-md bg-white/80 px-2.5 py-0.5 text-[0.6875rem] font-bold uppercase tracking-wide text-brand-dark/70">{v.dimensao}</span>
       )}
       <h3 className={`${centro ? "text-3xl" : "text-xl"} font-extrabold uppercase leading-tight`}>{v.nome}</h3>
-      <p className={`mt-1 leading-snug text-brand-dark/85 ${centro ? "text-base" : "text-sm sm:text-[15px]"}`}>{v.frase}</p>
+      <p className={`mt-1 leading-snug text-brand-dark/85 ${centro ? "text-base" : "text-sm sm:text-[0.9375rem]"}`}>{v.frase}</p>
     </article>
   );
 }
@@ -391,7 +391,7 @@ function CartaoVideo({ video, cor, onAssistir }: { video: VideoProjeto; cor: str
         </span>
       </span>
       <span className="block px-3 py-2">
-        <span className="block text-[10px] font-bold uppercase tracking-wide text-brand-dark/60">{video.rotulo}</span>
+        <span className="block text-[0.625rem] font-bold uppercase tracking-wide text-brand-dark/60">{video.rotulo}</span>
         <span className="block text-sm font-bold leading-snug">{video.titulo}</span>
       </span>
     </button>

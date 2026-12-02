@@ -67,6 +67,7 @@ MUNICIPIOS_CACHE_TTL = 30  # segundos (na Vercel há várias instâncias, cache 
 _CACHE_RESUMO: dict[str, tuple[float, dict]] = {}
 RESUMO_CACHE_TTL = 60
 _CACHE_NOMES_PERFIS: dict[str, tuple[str, float]] = {}  # id -> (nome, expira_em)
+_CACHE_APOIO_REL = {"mapa": {}, "exp": 0.0}  # município -> nomes dos Apoiadores de Relatórios
 
 # Lista de escolas (são ~10 mil): guardada por 5 min, separada por quem pode ver o quê.
 _CACHE_ESCOLAS: dict[str, tuple[float, list]] = {}
@@ -1041,6 +1042,23 @@ def _documentos_projeto():
     return saida
 
 
+def _data_br(created_at):
+    """Data (horário de Brasília) em que o documento foi enviado; None se não der para ler."""
+    try:
+        dt = datetime.strptime(str(created_at)[:19].replace(" ", "T"), "%Y-%m-%dT%H:%M:%S")
+        return (dt - timedelta(hours=3)).date()
+    except (TypeError, ValueError):
+        return None
+
+
+def _dias_atraso(prazo, created_at):
+    """Quantos dias depois do prazo o documento foi enviado (0 ou None = no prazo / sem prazo)."""
+    enviado = _data_br(created_at)
+    if not prazo or not enviado or enviado <= prazo:
+        return 0
+    return (enviado - prazo).days
+
+
 def _documentos_projeto_abertos():
     hoje = _hoje_br()
     return [
@@ -1095,6 +1113,10 @@ def entregas_por_municipio():
     user, jwt = auth
     if not require_admin(jwt, user):
         return jsonify({"error": "Apenas administradores."}), 403
+    chave_entregas = f"entregas:{request.args.get('ciclo_id', '')}"
+    em_cache = _CACHE_RESUMO.get(chave_entregas)
+    if em_cache and time.time() - em_cache[0] < RESUMO_CACHE_TTL:
+        return jsonify(em_cache[1])
     try:
         db = get_client()
         hoje = _hoje_br()
@@ -1139,6 +1161,7 @@ def entregas_por_municipio():
             for r in db.table("escolas").select("id, nome").in_("id", list(todas_ids)[i:i + 100]).execute().data or []:
                 nomes_escolas[str(r["id"])] = r["nome"]
 
+        prazos_col = {d["nome"]: d["prazo"] for d in docs_projeto}
         municipios = []
         for mid, e in sorted(liberados.items(), key=lambda kv: (nomes.get(kv[0]) or "")):
             esp = sorted(esperadas.get(mid, set()), key=lambda i: nomes_escolas.get(i, ""))
@@ -1151,8 +1174,13 @@ def entregas_por_municipio():
                     for d in itens:
                         for i in ([str(d["escola_id"])] if d.get("escola_id") else []) + [str(x) for x in (d.get("escolas_ids") or [])]:
                             por_escola[i] = {"enviado_em": d.get("created_at"), "link": d.get("drive_file_link") or d.get("link_externo")}
+                    prazo_col = prazos_col.get(c["nome"])
+                    for i, info in por_escola.items():
+                        info["fora_prazo"] = _dias_atraso(prazo_col, info.get("enviado_em")) > 0
                     cel[c["nome"]] = {
                         "total": len(itens), "enviado_em": ult.get("created_at"),
+                        "fora_prazo": _dias_atraso(prazo_col, ult.get("created_at")) > 0,
+                        "dias_atraso": _dias_atraso(prazo_col, ult.get("created_at")),
                         "link": ult.get("drive_file_link") or ult.get("link_externo"),
                         "escolas": por_escola,
                     }
@@ -1160,7 +1188,11 @@ def entregas_por_municipio():
                 "id": mid, "nome": nomes.get(mid), "coordenador": e.get("responsavel_nome"), "entregas": cel,
                 "escolas": [{"id": i, "nome": nomes_escolas.get(i, "Escola")} for i in esp],
             })
-        return jsonify({"colunas": colunas, "municipios": municipios})
+        resultado_entregas = {"colunas": colunas, "municipios": municipios}
+        if len(_CACHE_RESUMO) > 100:
+            _CACHE_RESUMO.clear()
+        _CACHE_RESUMO[chave_entregas] = (time.time(), resultado_entregas)
+        return jsonify(resultado_entregas)
     except Exception as e:  # noqa: BLE001
         return jsonify({"error": str(e)}), 500
 
@@ -1207,13 +1239,17 @@ def meus_prazos():
         ids_grupos = [g["id"] for g in grupos]
         enviados = {}  # subtipo -> ids das escolas com envio
         tem_envio = set()
+        enviado_tarde = set()  # subtipos com algum envio depois do prazo
+        prazos_por_nome = {x["nome"]: x["prazo"] for x in _documentos_projeto()}
         if ids_grupos:
             def consulta():
-                return db.table("documentos").select("id, subtipo, escola_id, escolas_ids, ciclo_id, arquivado").in_("acao_pedagogica_id", ids_grupos).eq("municipio_id", mid).order("id")
+                return db.table("documentos").select("id, subtipo, escola_id, escolas_ids, ciclo_id, arquivado, created_at").in_("acao_pedagogica_id", ids_grupos).eq("municipio_id", mid).order("id")
             for d in fetch_all(consulta):
                 if (ciclo_id and d.get("ciclo_id") and d["ciclo_id"] != ciclo_id) or not d.get("subtipo") or d.get("arquivado"):
                     continue
                 tem_envio.add(d["subtipo"])
+                if _dias_atraso(prazos_por_nome.get(d["subtipo"]), d.get("created_at")) > 0:
+                    enviado_tarde.add(d["subtipo"])
                 alvo = enviados.setdefault(d["subtipo"], set())
                 if d.get("escola_id"):
                     alvo.add(str(d["escola_id"]))
@@ -1249,6 +1285,7 @@ def meus_prazos():
             saida.append({
                 "nome": nome, "abre": d["abre"].isoformat(), "prazo": d["prazo"].isoformat() if d["prazo"] else None,
                 "situacao": situacao, "dias": dias, "enviadas": len(feitas), "total_escolas": len(esperadas),
+                "fora_do_prazo": nome in enviado_tarde,
             })
         return jsonify({"documentos": saida})
     except Exception as e:  # noqa: BLE001
@@ -1573,6 +1610,25 @@ def _ids_escolas_no_ciclo(db, ciclo_id, municipio_id=None):
     return [l["escola_id"] for l in encontrados]
 
 
+def _escolas_com_termo_assinado(db, ciclo_id):
+    """IDs das escolas que constam num termo de adesão do ciclo já assinado por TODOS os signatários
+    (pedido de assinatura 'concluido'). Essas escolas não podem sair do programa."""
+    ades = fetch_all(lambda: db.table("adesoes").select("id").eq("ciclo_id", ciclo_id).order("id"))
+    ids_ades = [a["id"] for a in ades]
+    assinadas = set()
+    for i in range(0, len(ids_ades), 100):
+        lote = ids_ades[i:i + 100]
+        for r in db.table("assinatura_pedidos").select("adesao_id").eq("status", "concluido").in_("adesao_id", lote).execute().data or []:
+            assinadas.add(r["adesao_id"])
+    bloqueadas = set()
+    lista = list(assinadas)
+    for i in range(0, len(lista), 100):
+        lote = lista[i:i + 100]
+        for r in fetch_all(lambda: db.table("adesao_escolas").select("escola_id").in_("adesao_id", lote).order("escola_id")):
+            bloqueadas.add(str(r["escola_id"]))
+    return bloqueadas
+
+
 @app.get("/api/escolas-participantes")
 def listar_escolas_participantes():
     """?ciclo_id=&municipio_id= -> ids das escolas do programa. ?resumo=1 -> quantidade por município."""
@@ -1586,6 +1642,9 @@ def listar_escolas_participantes():
         ciclo_id = request.args.get("ciclo_id") or _ciclo_ativo_id(db)
         if not ciclo_id:
             return jsonify({"ciclo_id": None, "escola_ids": [], "por_municipio": {}})
+
+        if request.args.get("bloqueadas") == "1":
+            return jsonify({"ciclo_id": ciclo_id, "escola_ids": sorted(_escolas_com_termo_assinado(get_client(), ciclo_id))})
 
         if request.args.get("resumo") == "1":
             por_municipio = _resumo_programa_por_municipio(ciclo_id)
@@ -1622,6 +1681,15 @@ def salvar_escolas_participantes():
         db = get_client()
         if not (db.table("ciclos").select("id").eq("id", ciclo_id).limit(1).execute().data or []):
             return jsonify({"error": "Edição não encontrada."}), 400
+
+        if not participa:
+            travadas = _escolas_com_termo_assinado(db, ciclo_id) & {str(e) for e in escola_ids}
+            if travadas:
+                return jsonify({"error": (
+                    "Esta escola consta num termo de adesão já assinado por todos e não pode sair do programa."
+                    if len(travadas) == 1 else
+                    f"{len(travadas)} das escolas escolhidas constam em termos de adesão já assinados por todos e não podem sair do programa."
+                ), "escola_ids_bloqueadas": sorted(travadas)}), 409
 
         com_documentos = set()
         for i in range(0, len(escola_ids), 100):
@@ -1923,11 +1991,18 @@ def listar_documentos():
 
         fila_analise = request.args.get("fila_analise") == "1"
         ids_docs = _ids_grupos_documentos(db) if fila_analise else []
+        # o Apoiador de Visitas vê só o que ele enviou: filtra já no banco (antes baixava tudo e filtrava aqui)
+        so_do_usuario = carregar_perfil(user).get("role") == "apoiador_visitas"
 
         def montar_query(somente_documentos=False):
             query = db.table("documentos").select("*, tipos_documento(nome), escolas(nome, endereco), acoes_pedagogicas(nome, exige_pdf)")
             if somente_documentos:
                 return query.in_("acao_pedagogica_id", ids_docs).order("created_at", desc=True).order("id")
+            if so_do_usuario:
+                query = query.eq("responsavel_envio_id", user.id)
+            if fila_analise:
+                # o que o Apoiador de Visitas envia não entra na fila do Apoiador de Relatórios
+                query = query.or_("origem.is.null,origem.neq.visita")
             if municipio_id:
                 query = query.eq("municipio_id", municipio_id)
             if ciclo_id:
@@ -1970,6 +2045,30 @@ def listar_documentos():
             for d in docs:
                 d["validado_por_nome"] = nomes.get(d.get("validado_por"))
                 d["analise_por_nome"] = nomes.get(d.get("analise_por"))
+        # Apoiador(es) de Relatórios do município de cada documento (para saber quem vai analisar)
+        try:
+            agora_ap = time.time()
+            if _CACHE_APOIO_REL["exp"] < agora_ap:
+                db_ap = get_client()
+                aps = db_ap.table("perfis").select("id, nome").eq("role", "apoiador_relatorios").execute().data or []
+                nomes_ap = {x["id"]: x["nome"] for x in aps}
+                mapa = {}
+                if nomes_ap:
+                    for r in fetch_all(lambda: db_ap.table("perfil_municipios").select("perfil_id, municipio_id").in_("perfil_id", list(nomes_ap)).order("perfil_id")):
+                        nm = nomes_ap.get(r["perfil_id"])
+                        if nm:
+                            mapa.setdefault(int(r["municipio_id"]), []).append(nm)
+                _CACHE_APOIO_REL.update(mapa=mapa, exp=agora_ap + 300)
+            for d in docs:
+                if d.get("municipio_id") is not None:
+                    d["apoio_relatorios_nomes"] = _CACHE_APOIO_REL["mapa"].get(int(d["municipio_id"]), [])
+        except Exception:  # noqa: BLE001
+            pass
+        # Relatório / Lista / Portfólio do projeto: informa se foi enviado fora do prazo (e quantos dias depois)
+        prazos_projeto = {x["nome"]: x["prazo"] for x in _documentos_projeto() if x["prazo"]}
+        for d in docs:
+            if d.get("subtipo") in prazos_projeto:
+                d["dias_atraso"] = _dias_atraso(prazos_projeto[d["subtipo"]], d.get("created_at"))
         # documento valendo para várias escolas: devolve os nomes delas
         ids_multi = list({str(i) for d in docs for i in (d.get("escolas_ids") or [])})
         if ids_multi:
@@ -2101,6 +2200,62 @@ def criar_documento():
         _municipios_cache.clear()
         _CACHE_RESUMO.clear()
         return jsonify(created), 201
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.put("/api/documentos")
+def editar_documento():
+    """Quem enviou pode corrigir data, escola e descrição enquanto o Gestor ainda não validou."""
+    auth = require_user()
+    if not auth:
+        return jsonify({"error": "Não autenticado"}), 401
+    user, jwt = auth
+    documento_id = request.args.get("id")
+    if not documento_id:
+        return jsonify({"error": "id do documento é obrigatório."}), 400
+    body = request.get_json(force=True, silent=True) or {}
+
+    try:
+        db = get_client()
+        linhas = (
+            db.table("documentos")
+            .select("id, status, ciclo_id, escolas_ids")
+            .eq("id", documento_id)
+            .eq("responsavel_envio_id", user.id)
+            .limit(1)
+            .execute()
+            .data
+        )
+        if not linhas:
+            return jsonify({"error": "Documento não encontrado ou sem permissão para editar."}), 404
+        doc = linhas[0]
+        if doc.get("status") != "pendente":
+            return jsonify({"error": "Documento já validado: não pode mais ser editado."}), 409
+
+        campos = {}
+        if "data_realizacao" in body:
+            if not data_realizacao_valida(body.get("data_realizacao")):
+                return jsonify({"error": "Data de realização inválida. Confira o ano (ex.: 2026)."}), 400
+            campos["data_realizacao"] = str(body["data_realizacao"])[:10]
+        if "descricao" in body:
+            campos["descricao"] = (body.get("descricao") or "").strip() or None
+        nova_escola = body.get("escola_id")
+        if nova_escola:
+            if len(doc.get("escolas_ids") or []) > 1:
+                return jsonify({"error": "Este envio vale para várias escolas e não pode trocar de escola."}), 400
+            if doc.get("ciclo_id"):
+                participa = db.table("escolas_ciclos").select("escola_id").eq("escola_id", nova_escola).eq("ciclo_id", doc["ciclo_id"]).limit(1).execute().data
+                if not participa:
+                    return jsonify({"error": "Esta escola não faz parte do programa nesta edição."}), 400
+            campos["escola_id"] = nova_escola
+        if not campos:
+            return jsonify({"error": "Nada para alterar."}), 400
+
+        atualizado = db.table("documentos").update(campos).eq("id", documento_id).eq("responsavel_envio_id", user.id).execute().data
+        _municipios_cache.clear()
+        _CACHE_RESUMO.clear()
+        return jsonify(atualizado[0] if atualizado else {"ok": True})
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
@@ -2391,6 +2546,8 @@ def analisar_documento():
         return jsonify({"error": "documento_id e analise_status ('recomendado'|'ajustes'|'analisado') são obrigatórios."}), 400
     if analise_status == "ajustes" and not observacao:
         return jsonify({"error": "Explique o que precisa ser ajustado."}), 400
+    if analise_status == "analisado" and not observacao:
+        return jsonify({"error": "Escreva a sua observação para o administrador: ela é obrigatória."}), 400
 
     try:
         db = get_client()
@@ -4321,6 +4478,12 @@ def _motivo_falha_email(erro):
     return f"Erro do servidor de e-mail: {str(erro)[:200]}"
 
 
+def _exige_codigo_compromisso() -> bool:
+    """Termo de compromisso: por padrão o coordenador assina logado, SEM código por e-mail.
+    Para voltar a exigir o código de 6 dígitos no e-mail, coloque COMPROMISSO_EXIGE_CODIGO=1 no .env / Vercel."""
+    return os.environ.get("COMPROMISSO_EXIGE_CODIGO", "").strip() == "1"
+
+
 def _modo_teste() -> bool:
     """MODO_TESTE=1 no .env (só no seu computador): o código aparece na tela e o link de assinatura no terminal, sem enviar e-mail."""
     return os.environ.get("MODO_TESTE", "").strip() == "1"
@@ -4967,6 +5130,7 @@ def compromisso_status():
             "texto": texto,
             "precisa_cpf": not _cpf_valido(ctx["cpf"]),
             "email_mascarado": _mascarar_email(ctx["email"]),
+            "exige_codigo": _exige_codigo_compromisso(),
             "assinado": bool(linha and linha.get("assinado_em")),
             "assinado_em": linha.get("assinado_em") if linha else None,
             "nome": ctx["nome"],
@@ -4989,6 +5153,8 @@ def compromisso_pedir_codigo():
         ctx = _contexto_compromisso(db, user)
         if not ctx:
             return jsonify({"error": "Não há edição ativa no momento."}), 400
+        if not _exige_codigo_compromisso():
+            return jsonify({"ok": True, "sem_codigo": True})  # assinatura sem código por e-mail
         if not _email_valido(ctx["email"]):
             return jsonify({"error": "Seu cadastro está sem e-mail válido. Fale com o administrador."}), 400
         linha = _linha_compromisso(db, ctx["ciclo_id"], user.id)
@@ -5036,8 +5202,18 @@ def compromisso_assinar():
         if not ctx:
             return jsonify({"error": "Não há edição ativa no momento."}), 400
         linha = _linha_compromisso(db, ctx["ciclo_id"], user.id)
-        if not linha or not linha.get("codigo_hash"):
+        exige_codigo = _exige_codigo_compromisso()
+        if not exige_codigo and not linha:
+            # sem código por e-mail: cria o registro do termo na hora de assinar
+            db.table("compromissos").upsert({
+                "ciclo_id": ctx["ciclo_id"], "coordenador_id": user.id, "municipio_id": ctx["municipio_id"],
+                "nome": ctx["nome"], "email": ctx["email"],
+            }, on_conflict="ciclo_id,coordenador_id").execute()
+            linha = _linha_compromisso(db, ctx["ciclo_id"], user.id)
+        if exige_codigo and (not linha or not linha.get("codigo_hash")):
             return jsonify({"error": "Peça o código de confirmação primeiro."}), 400
+        if not linha:
+            return jsonify({"error": "Não foi possível iniciar a assinatura. Tente de novo."}), 500
         if linha.get("assinado_em"):
             return jsonify({"error": "Você já assinou este termo."}), 409
         if body.get("aceito") is not True:
@@ -5047,16 +5223,17 @@ def compromisso_assinar():
             if not _cpf_valido(cpf_digitado):
                 return jsonify({"error": "Informe o seu CPF (número válido) para assinar."}), 400
             ctx["cpf"] = cpf_digitado
-        if int(linha.get("codigo_tentativas") or 0) >= CODIGO_MAX_TENTATIVAS:
-            return jsonify({"error": "Muitas tentativas erradas. Peça um novo código."}), 429
-        expira = _dt(linha.get("codigo_expira_em"))
-        if not expira or _agora() > expira:
-            return jsonify({"error": "O código expirou. Peça um novo código."}), 400
-        if not hmac.compare_digest(_sha(f"{user.id}:{codigo}"), linha["codigo_hash"]):
-            tentativas = int(linha.get("codigo_tentativas") or 0) + 1
-            db.table("compromissos").update({"codigo_tentativas": tentativas}).eq("id", linha["id"]).execute()
-            restantes = CODIGO_MAX_TENTATIVAS - tentativas
-            return jsonify({"error": "Código incorreto." + (f" Restam {restantes} tentativa(s)." if restantes > 0 else " Peça um novo código.")}), 400
+        if exige_codigo:
+            if int(linha.get("codigo_tentativas") or 0) >= CODIGO_MAX_TENTATIVAS:
+                return jsonify({"error": "Muitas tentativas erradas. Peça um novo código."}), 429
+            expira = _dt(linha.get("codigo_expira_em"))
+            if not expira or _agora() > expira:
+                return jsonify({"error": "O código expirou. Peça um novo código."}), 400
+            if not hmac.compare_digest(_sha(f"{user.id}:{codigo}"), linha["codigo_hash"]):
+                tentativas = int(linha.get("codigo_tentativas") or 0) + 1
+                db.table("compromissos").update({"codigo_tentativas": tentativas}).eq("id", linha["id"]).execute()
+                restantes = CODIGO_MAX_TENTATIVAS - tentativas
+                return jsonify({"error": "Código incorreto." + (f" Restam {restantes} tentativa(s)." if restantes > 0 else " Peça um novo código.")}), 400
 
         # CPF informado agora vira parte do cadastro (identifica quem assinou)
         if ctx["cpf"] and not _cpf_valido(_so_digitos((db.table("coordenadores_cadastro").select("cpf").eq("user_id", user.id).limit(1).execute().data or [{}])[0].get("cpf"))):

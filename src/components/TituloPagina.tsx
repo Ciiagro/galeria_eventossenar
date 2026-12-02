@@ -65,7 +65,7 @@ export function TituloPagina({
           <Icon className="h-6 w-6" />
         </span>
         <div className="min-w-0">
-          <h1 className={`${tamanho} font-bold leading-tight`} style={{ color: cor.texto }}>{children}</h1>
+          <h1 className={`${tamanho} font-bold leading-tight`} style={{ color: "#1E4632" }}>{children}</h1>
           {descricao && <p className="mt-0.5 max-w-2xl text-sm text-brand-dark/75">{descricao}</p>}
         </div>
       </div>
@@ -77,7 +77,7 @@ export function TituloPagina({
 // Quadrinho de número à direita da faixa (mesmo visual em todas as páginas)
 export function Indicador({ valor, rotulo, alerta = false }: { valor: React.ReactNode; rotulo: string; alerta?: boolean }) {
   return (
-    <div className="min-w-[96px] shrink-0 rounded-xl border border-black/5 bg-white/60 px-5 py-2.5 text-center">
+    <div className="min-w-[96px] shrink-0 rounded-xl border border-black/5 bg-white/75 px-5 py-2.5 text-center">
       <p className={`text-3xl font-bold leading-none ${alerta ? "text-status-pendente" : "text-brand-dark"}`}>{valor}</p>
       <p className="mt-1 text-xs text-brand-dark/75">{rotulo}</p>
     </div>

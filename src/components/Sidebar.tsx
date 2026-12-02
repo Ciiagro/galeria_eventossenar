@@ -107,7 +107,7 @@ export function Sidebar() {
         </div>
         <FaixaValores className="mt-2.5" />
         {cicloAtivo && (
-          <p className="mt-2 inline-flex w-fit items-center gap-1.5 whitespace-nowrap rounded-full bg-[#FFF3CC] px-2.5 py-0.5 text-[11px] font-bold text-[#6E4B00]">
+          <p className="mt-2 inline-flex w-fit items-center gap-1.5 whitespace-nowrap rounded-full bg-[#FFF3CC] px-2.5 py-0.5 text-[0.6875rem] font-bold text-[#6E4B00]">
             <Estrela className="h-3 w-3" />
             {cicloAtivo.nome} em andamento
           </p>
@@ -129,9 +129,9 @@ export function Sidebar() {
               </div>
             )}
             <p className="break-words text-sm font-bold leading-tight text-brand-dark">{perfil.nome || perfil.email}</p>
-            <p className="mt-0.5 text-[11px] leading-snug text-slate-500">{papel}</p>
+            <p className="mt-0.5 text-[0.6875rem] leading-snug text-slate-500">{papel}</p>
             {perfil.municipio_nome && (
-              <p className="mt-0.5 inline-flex max-w-full items-center justify-center gap-1 text-[11px] font-semibold leading-tight text-brand-dark/70" title={perfil.municipio_pendente ? "Município escolhido no cadastro (liberado após a aprovação da adesão)" : undefined}>
+              <p className="mt-0.5 inline-flex max-w-full items-center justify-center gap-1 text-[0.6875rem] font-semibold leading-tight text-brand-dark/70" title={perfil.municipio_pendente ? "Município escolhido no cadastro (liberado após a aprovação da adesão)" : undefined}>
                 <MapPinIcon className="h-3 w-3 shrink-0" />
                 <span className="truncate">{perfil.municipio_nome}</span>
               </p>
@@ -155,7 +155,7 @@ export function Sidebar() {
                 key={href}
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={`relative flex items-center gap-3 rounded-xl px-3 py-1.5 text-[14px] leading-tight transition-colors ${active ? "font-bold" : "font-medium text-slate-700 hover:bg-black/[0.05]"}`}
+                className={`relative flex items-center gap-3 rounded-xl px-3 py-1.5 text-[0.875rem] leading-tight transition-colors ${active ? "font-bold" : "font-medium text-slate-700 hover:bg-black/[0.05]"}`}
                 style={active ? { background: `${cor}22`, color: "#1B1B2F" } : undefined}
               >
                 {active && <span className="absolute -left-4 top-1 bottom-1 w-1 rounded-r-full" style={{ background: cor }} aria-hidden />}
@@ -183,7 +183,7 @@ export function Sidebar() {
               href="/galeria"
               target="_blank"
               rel="noreferrer"
-              className="flex items-center gap-3 rounded-xl px-3 py-1.5 text-[14px] font-medium leading-tight text-slate-700 transition-colors hover:bg-black/[0.05]"
+              className="flex items-center gap-3 rounded-xl px-3 py-1.5 text-[0.875rem] font-medium leading-tight text-slate-700 transition-colors hover:bg-black/[0.05]"
             >
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[#D6458F]">
                 <ImageIcon className="h-[18px] w-[18px]" />
@@ -196,7 +196,7 @@ export function Sidebar() {
 
         <button
           onClick={sair}
-          className="flex w-full items-center gap-3 rounded-xl px-3 py-1.5 text-[14px] font-medium leading-tight text-slate-700 transition-colors hover:bg-black/[0.05]"
+          className="flex w-full items-center gap-3 rounded-xl px-3 py-1.5 text-[0.875rem] font-medium leading-tight text-slate-700 transition-colors hover:bg-black/[0.05]"
         >
           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[#6B7280]">
             <LogoutIcon className="h-[18px] w-[18px]" />
@@ -220,7 +220,7 @@ export function Sidebar() {
               height={294}
               className="h-auto w-24"
             />
-            <p className="mt-1 text-[10px] leading-snug text-white/80">Brincando e cultivando os valores humanos</p>
+            <p className="mt-1 text-[0.625rem] leading-snug text-white/80">Brincando e cultivando os valores humanos</p>
           </div>
         </div>
       </div>

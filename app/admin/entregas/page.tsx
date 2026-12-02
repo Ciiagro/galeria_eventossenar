@@ -5,7 +5,7 @@ import { AdminGuard } from "@/components/AdminGuard";
 import { TituloPagina, Indicador } from "@/components/TituloPagina";
 import { apiGet } from "@/lib/api";
 import { RodapeTabela } from "@/components/TabelaCoordenadores";
-import { AlertIcon, BuildingIcon, CalendarIcon, CheckIcon, FileTextIcon } from "@/components/icons";
+import { AlertIcon, BuildingIcon, CalendarIcon, CheckIcon, FileTextIcon, MapPinIcon, SearchIcon } from "@/components/icons";
 
 const Ampulheta = ({ className = "h-3.5 w-3.5" }: { className?: string }) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
@@ -14,7 +14,7 @@ const Ampulheta = ({ className = "h-3.5 w-3.5" }: { className?: string }) => (
 );
 
 type Coluna = { nome: string; abre: string; prazo: string | null; aberto: boolean; atrasado: boolean };
-type Entrega = { total: number; enviado_em: string | null; link: string | null; escolas?: Record<string, { enviado_em: string | null; link: string | null }> };
+type Entrega = { total: number; enviado_em: string | null; link: string | null; fora_prazo?: boolean; dias_atraso?: number; escolas?: Record<string, { enviado_em: string | null; link: string | null; fora_prazo?: boolean }> };
 type Linha = { id: number | string; nome: string | null; coordenador: string | null; entregas: Record<string, Entrega>; escolas: { id: string; nome: string }[] };
 
 const dataBR = (d: string | null) => (d ? d.slice(0, 10).split("-").reverse().join("/") : "");
@@ -35,6 +35,8 @@ function Entregas() {
   const [soPendentes, setSoPendentes] = useState(false);
   const [detalhe, setDetalhe] = useState<{ m: Linha; c: Coluna } | null>(null);
   const [pagina, setPagina] = useState(1);
+  const [aba, setAba] = useState<"grade" | "ranking">("grade");
+  const [formacaoRanking, setFormacaoRanking] = useState(""); // "" = todas as formações
   const porPagina = 10;
 
   useEffect(() => { apiGet("/api/admin/entregas").then(setDados).catch((e) => setErro(e.message)); }, []);
@@ -67,10 +69,83 @@ function Entregas() {
     });
   }, [dados, busca, soPendentes, colunas]);
 
-  useEffect(() => { setPagina(1); }, [busca, soPendentes]);
+  useEffect(() => { setPagina(1); }, [busca, soPendentes, aba, formacaoRanking]);
   const visiveis = linhas.slice((pagina - 1) * porPagina, pagina * porPagina);
+
+  // ---------- Ranking dos coordenadores ----------
+  // Cada documento vale 100 pontos: no prazo e com todas as escolas = 100; fora do prazo perde 5 pontos por dia de atraso
+  // (piso 40); envio parcial vale proporcional às escolas; prazo vencido sem envio = 0. Prazo ainda aberto não conta.
+  const PENALIDADE_DIA = 5;
+  const PISO_ATRASO = 40;
+  type Fase = { nome: string; estado: "no_prazo" | "fora" | "atrasado" | "a_enviar" | "fechado"; detalhe: string };
+  type ItemRanking = { m: Linha; nota: number | null; noPrazo: number; foraPrazo: number; emAtraso: number; atrasoMedio: number; contados: number; fases: Fase[] };
+  const rotuloCurto = (n: string) => (n.startsWith("Lista") ? "Lista" : n.startsWith("Portfólio") ? "Portfólio" : "Relatório");
+  const gruposRanking = grupos.filter(([nome]) => !formacaoRanking || nome === formacaoRanking);
+  const ranking: ItemRanking[] = useMemo(() => {
+    const cols = colunas.filter((c) => !formacaoRanking || c.nome.endsWith(` - ${formacaoRanking}`) || c.nome === formacaoRanking);
+    const itens = (dados?.municipios ?? []).map((m) => {
+      let soma = 0, contados = 0, noPrazo = 0, foraPrazo = 0, emAtraso = 0, somaDias = 0;
+      for (const c of cols) {
+        if (!c.aberto) continue;
+        const cob = cobertura(m, c);
+        const e = m.entregas[c.nome];
+        const dias = e?.dias_atraso ?? 0;
+        const base = e?.fora_prazo ? Math.max(PISO_ATRASO, 100 - PENALIDADE_DIA * dias) : 100;
+        if (cob.completo) {
+          soma += base; contados++;
+          if (e?.fora_prazo) { foraPrazo++; somaDias += dias; } else noPrazo++;
+        } else if (cob.algum) {
+          // parcial: vale só pela parte enviada; se o prazo já venceu, o resto fica zerado
+          if (c.atrasado) { soma += base * (cob.feito / Math.max(1, cob.total)); contados++; emAtraso++; }
+        } else if (c.atrasado) {
+          contados++; emAtraso++; // venceu e nada foi enviado: 0 ponto
+        }
+      }
+      // situação de cada formação (relatório + lista juntos): o pior caso dos dois documentos
+      const fases: Fase[] = gruposRanking.map(([nome, cs]) => {
+        const emFalta = cs.filter((c) => c.aberto && c.atrasado && !cobertura(m, c).completo).map((c) => rotuloCurto(c.nome));
+        if (emFalta.length) return { nome, estado: "atrasado" as const, detalhe: `${emFalta.join(" e ")} em atraso` };
+        const tardios = cs.filter((c) => cobertura(m, c).completo && m.entregas[c.nome]?.fora_prazo);
+        if (tardios.length) {
+          const maior = Math.max(...tardios.map((c) => m.entregas[c.nome]?.dias_atraso ?? 0));
+          return { nome, estado: "fora" as const, detalhe: `${tardios.map((c) => rotuloCurto(c.nome)).join(" e ")} · +${maior} ${maior === 1 ? "dia" : "dias"}` };
+        }
+        const faltando = cs.filter((c) => c.aberto && !cobertura(m, c).completo).map((c) => rotuloCurto(c.nome));
+        if (faltando.length) return { nome, estado: "a_enviar" as const, detalhe: `Falta ${faltando.join(" e ")}` };
+        if (cs.every((c) => !c.aberto)) return { nome, estado: "fechado" as const, detalhe: "" };
+        return { nome, estado: "no_prazo" as const, detalhe: "" };
+      });
+      return { m, nota: contados > 0 ? Math.round(soma / contados) : null, noPrazo, foraPrazo, emAtraso, atrasoMedio: foraPrazo > 0 ? Math.round(somaDias / foraPrazo) : 0, contados, fases };
+    });
+    const q = busca.trim().toLowerCase();
+    return itens
+      .filter((i) => !q || `${i.m.nome ?? ""} ${i.m.coordenador ?? ""}`.toLowerCase().includes(q))
+      .sort((a, b) => (b.nota ?? -1) - (a.nota ?? -1) || a.emAtraso - b.emAtraso || (a.m.nome ?? "").localeCompare(b.m.nome ?? "", "pt-BR"));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dados, colunas, formacaoRanking, busca, grupos]);
+  const rankingPagina = ranking.slice((pagina - 1) * porPagina, pagina * porPagina);
+  const emGrade = aba === "grade";
   const total = dados?.municipios.length ?? 0;
   const atrasados = (dados?.municipios ?? []).reduce((n, m) => n + colunas.filter((c) => c.atrasado && !cobertura(m, c).completo).length, 0);
+
+  // situação de cada município: em atraso > pendente > entregue (cada um conta uma vez)
+  const situacao = (dados?.municipios ?? []).map((m) => {
+    if (colunas.some((c) => c.atrasado && !cobertura(m, c).completo)) return "atrasado";
+    if (colunas.some((c) => c.aberto && !cobertura(m, c).completo)) return "pendente";
+    return "entregue";
+  });
+  const nEntregues = situacao.filter((x) => x === "entregue").length;
+  const nPendentes = situacao.filter((x) => x === "pendente").length;
+  const nAtrasados = situacao.filter((x) => x === "atrasado").length;
+  // entregas completas enviadas depois do prazo (conta cada município x documento)
+  const nForaPrazo = (dados?.municipios ?? []).reduce((n, m) => n + colunas.filter((c) => cobertura(m, c).completo && m.entregas[c.nome]?.fora_prazo).length, 0);
+  const cartoes = [
+    { n: total, rotulo: "Municípios", fundo: "#E3F4EA", icone: <MapPinIcon className="h-6 w-6" />, corIcone: "#1E7A3E", corN: "#0F2A1C" },
+    { n: nEntregues, rotulo: "Entregues", fundo: "#E3F4EA", icone: <CheckIcon className="h-6 w-6" />, corIcone: "#2F9E62", corN: "#0F2A1C" },
+    { n: nPendentes, rotulo: "A enviar", fundo: "#EEF0EE", icone: <Ampulheta className="h-6 w-6" />, corIcone: "#6B756F", corN: "#3F4A44" },
+    { n: nAtrasados, rotulo: "Em atraso", fundo: "#FBE3E1", icone: <AlertIcon className="h-6 w-6" />, corIcone: "#D64545", corN: "#8F1D1D" },
+    { n: nForaPrazo, rotulo: "Enviados fora do prazo", fundo: "#FBE3E1", icone: <CalendarIcon className="h-6 w-6" />, corIcone: "#D64545", corN: "#8F1D1D" },
+  ];
 
   return (
     <div className="p-3 sm:p-5">
@@ -83,48 +158,158 @@ function Entregas() {
         </TituloPagina>
 
         <div className="mt-4 flex flex-wrap items-center gap-3">
-          <input
-            value={busca}
-            onChange={(e) => setBusca(e.target.value)}
-            placeholder="Buscar município ou coordenador..."
-            className="w-full rounded-lg border border-black/10 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-light/30 sm:w-80"
-          />
+          <div className="relative w-full sm:w-80">
+            <SearchIcon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-brand-dark/60" />
+            <input
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+              placeholder="Buscar município ou coordenador..."
+              className="w-full rounded-lg border border-black/10 bg-white py-2.5 pl-9 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand-light/30"
+            />
+          </div>
           <label className="flex items-center gap-2 text-sm text-brand-dark">
             <input type="checkbox" checked={soPendentes} onChange={(e) => setSoPendentes(e.target.checked)} />
             Só quem tem pendência
           </label>
-          <div className="ml-auto flex flex-wrap items-center gap-3 text-xs text-brand-dark/75">
-            <span><b className="text-[#17613B]">✓</b> entregue</span>
-            <span><b className="text-[#8A6D00]">2/3</b> parcial</span>
-            <span><b className="text-[#9B2C25]">Atrasado</b></span>
-            <span><b className="text-[#8A6D00]">Pendente</b></span>
-            <span><b className="text-brand-dark/45">—</b> ainda não abriu</span>
+          <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-brand-dark/80">
+            <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-[#2F9E62]" />Entregue no prazo</span>
+            <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-[#D64545]" />Entregue fora do prazo</span>
+            <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-[#F2B705]" />Parcial</span>
+            <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-[#E5484D]" />Atrasado</span>
+            <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-[#9AA39D]" />A enviar</span>
+            <span className="inline-flex items-center gap-1.5"><b className="text-brand-dark/45">—</b>Ainda não abriu</span>
           </div>
         </div>
 
+        {dados && (
+          <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
+            {cartoes.map((c) => (
+              <div key={c.rotulo} className="flex items-center gap-3 rounded-2xl px-4 py-3" style={{ background: c.fundo }}>
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white shadow-sm" style={{ color: c.corIcone }}>{c.icone}</span>
+                <span className="leading-tight">
+                  <b className="block text-2xl font-extrabold" style={{ color: c.corN }}>{c.n}</b>
+                  <span className="text-sm text-brand-dark/80">{c.rotulo}</span>
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {dados && (
+          <div className="mt-4 flex flex-wrap items-center gap-1 border-b border-black/10">
+            {([["grade", "Grade de entregas"], ["ranking", "Ranking dos coordenadores"]] as const).map(([valor, rotulo]) => (
+              <button
+                key={valor}
+                onClick={() => setAba(valor)}
+                className={`-mb-px border-b-2 px-4 py-2 text-sm font-semibold ${aba === valor ? "border-[#1E4632] text-[#1E4632]" : "border-transparent text-brand-dark/70 hover:text-brand-dark"}`}
+              >
+                {rotulo}
+              </button>
+            ))}
+            {!emGrade && (
+              <select
+                value={formacaoRanking}
+                onChange={(e) => setFormacaoRanking(e.target.value)}
+                className="ml-auto mb-1 rounded-lg border border-black/10 bg-white px-3 py-1.5 text-sm"
+                aria-label="Formação"
+              >
+                <option value="">Todas as formações</option>
+                {grupos.map(([nome]) => (<option key={nome} value={nome}>{nome}</option>))}
+              </select>
+            )}
+          </div>
+        )}
+
+        {!emGrade && dados && (
+          <div className="mt-4">
+            <p className="mb-2 text-xs text-brand-dark/70">
+              Nota de 0 a 100 por documento: no prazo e com todas as escolas = 100; fora do prazo perde {PENALIDADE_DIA} pontos por dia de atraso (mínimo {PISO_ATRASO}); envio parcial vale pela parte enviada; prazo vencido sem envio = 0. Prazo ainda aberto não pesa.
+            </p>
+            <div className="overflow-x-auto rounded-2xl border border-[#CFE6D8] shadow-sm">
+              <table className="w-full min-w-[900px] border-collapse text-left text-sm">
+                <thead className="bg-[#1E4632] text-white">
+                  <tr>
+                    <th className="px-4 py-2.5 text-center font-bold">#</th>
+                    <th className="px-4 py-2.5 font-bold">Município / Coordenador</th>
+                    <th className="px-4 py-2.5 font-bold">Nota</th>
+                    {gruposRanking.map(([nome]) => (<th key={nome} className="border-l border-white/15 px-3 py-2.5 text-center font-bold">{nome}</th>))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#DCEBE2]">
+                  {rankingPagina.map((i, idx) => {
+                    const pos = (pagina - 1) * porPagina + idx + 1;
+                    const nota = i.nota;
+                    const cor = nota === null ? "#9AA39D" : nota >= 85 ? "#2F9E62" : nota >= 60 ? "#E0A100" : "#D64545";
+                    return (
+                      <tr key={String(i.m.id)} className="hover:bg-[#F3FAF6]">
+                        <td className="px-4 py-2 text-center font-extrabold text-brand-dark">{nota === null ? "—" : pos}</td>
+                        <td className="px-4 py-2">
+                          <span className="block text-[0.9375rem] font-bold text-brand-dark">{i.m.nome}</span>
+                          <span className="block text-xs leading-tight text-brand-dark/65">{i.m.coordenador}</span>
+                        </td>
+                        <td className="px-4 py-2">
+                          {nota === null ? (
+                            <span className="text-xs text-brand-dark/55">Sem prazo vencido ainda</span>
+                          ) : (
+                            <span className="flex items-center gap-2">
+                              <span className="h-2 w-28 overflow-hidden rounded-full bg-black/[0.07]"><span className="block h-full rounded-full" style={{ width: `${nota}%`, background: cor }} /></span>
+                              <b className="w-9 text-right" style={{ color: cor }}>{nota}</b>
+                            </span>
+                          )}
+                        </td>
+                        {i.fases.map((f) => {
+                          const est = {
+                            no_prazo: { t: "No prazo", c: "text-[#17613B]" },
+                            fora: { t: "Fora do prazo", c: "text-[#B42318]" },
+                            atrasado: { t: "Em atraso", c: "text-[#B42318]" },
+                            a_enviar: { t: "A enviar", c: "text-brand-dark/55" },
+                            fechado: { t: "—", c: "text-brand-dark/35" },
+                          }[f.estado];
+                          return (
+                            <td key={f.nome} className="border-l border-[#E3EFE8] px-2 py-1.5 text-center">
+                              <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${est.c}`}>{est.t}</span>
+                              {f.detalhe && <span className="mt-0.5 block text-[0.6875rem] leading-tight text-brand-dark/70">{f.detalhe}</span>}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    );
+                  })}
+                  {ranking.length === 0 && (
+                    <tr><td colSpan={3 + gruposRanking.length} className="px-4 py-6 text-center text-sm text-brand-dark/70">Nenhum município encontrado.</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+            {ranking.length > porPagina && (
+              <div className="mt-2"><RodapeTabela pagina={pagina} total={ranking.length} porPagina={porPagina} onChange={setPagina} /></div>
+            )}
+          </div>
+        )}
+
         {erro && <p className="mt-4 text-sm text-status-pendente">{erro}</p>}
         {!dados && !erro && <p className="mt-4 text-sm text-brand-dark/75">Carregando...</p>}
-        {dados && linhas.length === 0 && <p className="mt-4 rounded-xl border border-dashed border-black/10 p-6 text-center text-sm text-brand-dark/75">Nenhum município encontrado.</p>}
+        {emGrade && dados && linhas.length === 0 && <p className="mt-4 rounded-xl border border-dashed border-black/10 p-6 text-center text-sm text-brand-dark/75">Nenhum município encontrado.</p>}
 
-        {dados && linhas.length > 0 && (
+        {emGrade && dados && linhas.length > 0 && (
           <div className="mt-5 overflow-x-auto rounded-2xl border border-[#CFE6D8] shadow-sm">
             <table className="w-full min-w-[900px] border-collapse text-left text-sm">
-              <thead className="bg-[#E8F5EE]">
+              <thead className="bg-[#1E4632]">
                 <tr>
-                  <th rowSpan={2} className="sticky left-0 z-10 bg-[#E8F5EE] px-5 py-2 align-middle text-base font-bold text-brand-dark"><span className="inline-flex items-center gap-2.5"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#CDEBDA] text-[#1E6B45]"><BuildingIcon className="h-5 w-5" /></span>Município</span></th>
+                  <th rowSpan={2} className="sticky left-0 z-10 bg-[#1E4632] px-5 py-2 align-middle text-base font-bold text-white"><span className="inline-flex items-center gap-2.5"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 text-white"><BuildingIcon className="h-5 w-5" /></span>Município</span></th>
                   {grupos.map(([nome, cols]) => (
-                    <th key={nome} colSpan={cols.length} className="border-l border-[#CFE6D8] px-3 py-2 text-center font-bold text-brand-dark">
-                      <span className="inline-flex items-center gap-1.5 text-[15px]">
-                        {cols[0].prazo ? <CalendarIcon className="h-5 w-5 text-[#1E8F5A]" /> : <FileTextIcon className="h-5 w-5 text-[#1E8F5A]" />}
+                    <th key={nome} colSpan={cols.length} className="border-l border-white/15 px-3 py-2 text-center font-bold text-white">
+                      <span className="inline-flex items-center gap-1.5 text-[0.9375rem]">
+                        {cols[0].prazo ? <CalendarIcon className="h-5 w-5 text-[#9EE0B8]" /> : <FileTextIcon className="h-5 w-5 text-[#9EE0B8]" />}
                         {nome}
                       </span>
-                      <span className="mt-0.5 block text-xs font-normal text-brand-dark/65">{cols[0].prazo ? `até ${mesBR(cols[0].prazo)}` : "documento final"}</span>
+                      <span className="mt-0.5 block text-xs font-normal text-white/70">{cols[0].prazo ? `até ${mesBR(cols[0].prazo)}` : "documento final"}</span>
                     </th>
                   ))}
                 </tr>
                 <tr>
                   {grupos.flatMap(([, cols]) => cols).map((c) => (
-                    <th key={c.nome} className="border-l border-[#CFE6D8] border-t border-t-[#CFE6D8] bg-[#F1F9F4] px-3 py-1 text-center text-xs font-semibold text-brand-dark/85">
+                    <th key={c.nome} className="border-l border-white/15 border-t border-t-white/15 bg-[#1E4632] px-3 py-1 text-center text-xs font-semibold text-white/90">
                       {c.nome.startsWith("Relatório") ? "Relatório" : c.nome.startsWith("Lista") ? "Lista" : "Portfólio"}
                     </th>
                   ))}
@@ -134,7 +319,7 @@ function Entregas() {
                 {visiveis.map((m) => (
                   <tr key={m.id} className="hover:bg-[#F3FAF6]">
                     <td className="sticky left-0 z-10 bg-white px-5 py-2">
-                      <span className="block text-[15px] font-bold text-brand-dark">{m.nome}</span>
+                      <span className="block text-[0.9375rem] font-bold text-brand-dark">{m.nome}</span>
                       <span className="block text-xs leading-tight text-brand-dark/65">{m.coordenador}</span>
                     </td>
                     {grupos.flatMap(([, cols]) => cols).map((c) => {
@@ -142,19 +327,20 @@ function Entregas() {
                       return (
                         <td key={c.nome} className="border-l border-[#E3EFE8] px-2 py-1.5 text-center">
                           {cob.completo ? (
-                            <button type="button" onClick={() => setDetalhe({ m, c })} title="Ver as escolas" className="inline-flex min-w-[84px] flex-col items-center rounded-lg bg-[#DDF2E6] px-3 py-0.5 text-[#17613B] hover:ring-2 hover:ring-[#17613B]/30">
-                              <CheckIcon className="h-4 w-4" /><span className="text-[10px] font-semibold leading-tight">{dataBR(m.entregas[c.nome]?.enviado_em ?? null)}</span>
+                            <button type="button" onClick={() => setDetalhe({ m, c })} title={m.entregas[c.nome]?.fora_prazo ? "Enviado fora do prazo. Clique para ver as escolas." : "Enviado no prazo. Clique para ver as escolas."} className={`inline-flex min-w-[96px] flex-col items-center rounded-lg px-3 py-0.5 hover:ring-2 ${m.entregas[c.nome]?.fora_prazo ? "text-[#B42318] hover:ring-[#B42318]/30" : "text-[#17613B] hover:ring-[#17613B]/30"}`}>
+                              <CheckIcon className="h-4 w-4" /><span className="text-xs font-bold leading-tight">{dataBR(m.entregas[c.nome]?.enviado_em ?? null)}</span>
+                              {m.entregas[c.nome]?.fora_prazo && <span className="text-xs font-bold leading-tight">fora do prazo</span>}
                             </button>
                           ) : cob.algum ? (
-                            <button type="button" onClick={() => setDetalhe({ m, c })} title="Entrega parcial: veja quais escolas faltam" className="inline-flex min-w-[84px] flex-col items-center rounded-lg bg-[#FFF0BF] px-3 py-0.5 text-[#8A6D00] hover:ring-2 hover:ring-[#8A6D00]/30">
-                              <b className="text-sm leading-tight">{cob.feito}/{cob.total}</b><span className="text-[10px] font-semibold">parcial</span>
+                            <button type="button" onClick={() => setDetalhe({ m, c })} title="Entrega parcial: veja quais escolas faltam" className="inline-flex min-w-[96px] flex-col items-center rounded-lg px-3 py-0.5 text-[#8A6D00] hover:ring-2 hover:ring-[#8A6D00]/30">
+                              <b className="text-base leading-tight">{cob.feito}/{cob.total}</b><span className="text-xs font-bold">parcial</span>
                             </button>
                           ) : !c.aberto ? (
                             <span className="text-lg text-brand-dark/35" title={`Abre em ${mesBR(c.abre)}`}>—</span>
                           ) : c.atrasado ? (
-                            <button type="button" onClick={() => setDetalhe({ m, c })} className="inline-flex items-center gap-1.5 rounded-full bg-[#F8E1DF] px-3 py-1 text-xs font-bold text-[#9B2C25]"><AlertIcon className="h-3.5 w-3.5" />Atrasado</button>
+                            <button type="button" onClick={() => setDetalhe({ m, c })} className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold text-[#B42318]"><AlertIcon className="h-3.5 w-3.5" />Atrasado</button>
                           ) : (
-                            <button type="button" onClick={() => setDetalhe({ m, c })} className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF0BF] px-3 py-1 text-xs font-bold text-[#8A6D00]"><Ampulheta />Pendente</button>
+                            <button type="button" onClick={() => setDetalhe({ m, c })} className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold text-brand-dark/55"><Ampulheta />A enviar</button>
                           )}
                         </td>
                       );
@@ -175,7 +361,7 @@ function Entregas() {
             </table>
           </div>
         )}
-        {dados && linhas.length > porPagina && (
+        {emGrade && dados && linhas.length > porPagina && (
           <div className="mt-2"><RodapeTabela pagina={pagina} total={linhas.length} porPagina={porPagina} onChange={setPagina} /></div>
         )}
       </div>
@@ -190,11 +376,11 @@ function Entregas() {
                 const ok = detalhe.m.entregas[detalhe.c.nome]?.escolas?.[esc.id];
                 return (
                   <li key={esc.id} className="flex items-center gap-3 px-3 py-2.5 text-sm">
-                    <span className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${ok ? "bg-[#E3F4EA] text-[#17613B]" : detalhe.c.atrasado ? "bg-[#F8E1DF] text-[#9B2C25]" : "bg-[#FFF3CC] text-[#8A6D00]"}`}>{ok ? "✓" : "•"}</span>
+                    <span className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${ok ? "bg-[#E3F4EA] text-[#17613B]" : detalhe.c.atrasado ? "bg-[#F8E1DF] text-[#9B2C25]" : "bg-[#DCEBFA] text-[#0F4C85]"}`}>{ok ? "✓" : "•"}</span>
                     <span className="min-w-0 flex-1 font-medium text-brand-dark">{esc.nome}</span>
                     {ok ? (
                       <span className="shrink-0 text-xs text-brand-dark/70">
-                        {dataBR(ok.enviado_em)} {ok.link && <a href={ok.link} target="_blank" rel="noreferrer" className="ml-1 font-semibold text-brand-light hover:underline">Abrir PDF</a>}
+                        {dataBR(ok.enviado_em)} {ok.fora_prazo && <b className="text-[#9B2C25]">· fora do prazo</b>} {ok.link && <a href={ok.link} target="_blank" rel="noreferrer" className="ml-1 font-semibold text-brand-light hover:underline">Abrir PDF</a>}
                       </span>
                     ) : <span className="shrink-0 text-xs font-semibold text-brand-dark/60">{detalhe.c.atrasado ? "Atrasado" : "Falta enviar"}</span>}
                   </li>

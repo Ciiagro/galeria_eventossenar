@@ -78,7 +78,7 @@ function CiclosPage() {
   const proximoAno = Math.max(new Date().getFullYear(), ...ciclos.map((c) => Number(c.data_fim.slice(0, 4)))) + (ciclos.length ? 1 : 0);
 
   return (
-    <div className="p-4 sm:p-8 max-w-5xl">
+    <div className="p-4 sm:p-8 max-w-[112.5rem]">
       <div className="bg-white rounded-2xl border border-black/5 shadow-sm p-5 sm:p-7">
         <TituloPagina
           descricao="Cada ano é uma edição do projeto. Ao ativar uma edição nova, os números do painel recomeçam do zero e as anteriores ficam guardadas."

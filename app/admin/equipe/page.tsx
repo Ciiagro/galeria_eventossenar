@@ -5,8 +5,8 @@ import { TituloPagina, Indicador } from "@/components/TituloPagina";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiDelete, apiGet, apiPost, MembroEquipe, Municipio, ROTULO_PAPEL } from "@/lib/api";
 import { AdminGuard } from "@/components/AdminGuard";
-import { LockIcon, MailIcon, MapPinIcon, SearchIcon, UserIcon, XIcon } from "@/components/icons";
-import { MenuAcoes, Ordem, Pilula, RodapeTabela, Th, ordenar } from "@/components/TabelaCoordenadores";
+import { FileTextIcon, LockIcon, MailIcon, MapPinIcon, SearchIcon, UserIcon, XIcon } from "@/components/icons";
+import { MenuAcoes, Ordem, RodapeTabela, ordenar } from "@/components/TabelaCoordenadores";
 import { BarraFiltros, CampoBusca } from "@/components/Filtros";
 import { FotoCoordenador, atualizarFotos } from "@/components/FotoCoordenador";
 import { reduzirFoto } from "@/lib/reduzirFoto";
@@ -45,6 +45,44 @@ function iniciais(nome: string) {
 }
 
 const POR_PAGINA_TABELA = 10;
+
+const ic = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" } as const;
+function UsersIcon({ className = "h-4 w-4" }: { className?: string }) {
+  return (<svg {...ic} className={className} aria-hidden><circle cx="9" cy="8" r="3.2" /><path d="M2.8 19.5a6.2 6.2 0 0112.4 0" /><path d="M16 5.2a3.2 3.2 0 010 5.6M18 14.2a6.2 6.2 0 013.2 5.3" /></svg>);
+}
+function ShieldIcon({ className = "h-4 w-4" }: { className?: string }) {
+  return (<svg {...ic} className={className} aria-hidden><path d="M12 3l7.5 3v5.5c0 4.4-3 8-7.5 9.5-4.5-1.5-7.5-5.1-7.5-9.5V6L12 3z" /><path d="m9 12 2.2 2.2L15.2 10" /></svg>);
+}
+function BriefcaseIcon({ className = "h-4 w-4" }: { className?: string }) {
+  return (<svg {...ic} className={className} aria-hidden><rect x="3" y="7.5" width="18" height="12" rx="2" /><path d="M9 7.5V6a2 2 0 012-2h2a2 2 0 012 2v1.5M3 13h18" /></svg>);
+}
+function IconePapel({ papel, className }: { papel: PapelApoio | "todos"; className?: string }) {
+  if (papel === "apoiador_visitas") return <UsersIcon className={className} />;
+  if (papel === "apoiador_relatorios") return <FileTextIcon className={className ?? "h-4 w-4"} />;
+  if (papel === "admin") return <ShieldIcon className={className} />;
+  return null;
+}
+
+// Cabeçalho verde da tabela: texto branco, ícone e setinhas de ordenação.
+function ThVerde({ col, ordem, onOrdem, icone, children, className = "" }: {
+  col?: string; ordem?: Ordem; onOrdem?: (o: Ordem) => void; icone?: React.ReactNode; children: React.ReactNode; className?: string;
+}) {
+  const ativo = col && ordem?.col === col;
+  const conteudo = (<><span className="opacity-90">{icone}</span>{children}</>);
+  return (
+    <th className={`px-4 py-2.5 text-sm font-bold text-white ${className}`} aria-sort={ativo ? (ordem!.dir === "asc" ? "ascending" : "descending") : undefined}>
+      {col && onOrdem ? (
+        <button type="button" onClick={() => onOrdem({ col, dir: ativo && ordem!.dir === "asc" ? "desc" : "asc" })}
+          className="group inline-flex items-center gap-2 text-sm font-bold text-white hover:text-white/80">
+          {conteudo}
+          <span className={`text-[0.5625rem] leading-none ${ativo ? "text-white" : "text-white/40 group-hover:text-white/80"}`} aria-hidden>
+            {ativo ? (ordem!.dir === "asc" ? "▲" : "▼") : "⇅"}
+          </span>
+        </button>
+      ) : <span className="inline-flex items-center gap-2">{conteudo}</span>}
+    </th>
+  );
+}
 
 const CAMPO =
   "w-full rounded-lg border border-black/10 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-light/30";
@@ -240,7 +278,7 @@ function EquipePage() {
   }
 
   return (
-    <div className="max-w-[1800px] p-4 sm:p-8">
+    <div className="max-w-[112.5rem] p-4 sm:p-8">
       <div className="rounded-2xl border border-black/5 bg-white p-5 shadow-sm sm:p-7">
         <TituloPagina
           descricao="Cadastre o Apoiador de Visitas e o Apoiador de Relatórios (você escolhe os municípios em que atuam) e também outros Administradores, com acesso total."
@@ -391,7 +429,7 @@ function EquipePage() {
         )}
 
         {equipe && equipe.length > 0 && (
-          <div className="mt-6 flex flex-wrap gap-2" role="group" aria-label="Filtrar por perfil">
+          <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Filtrar por perfil">
             {([{ valor: "todos", titulo: "Todos", cor: "#1D3B2F", fundo: "#EEF3EF" }, ...PAPEIS] as { valor: PapelApoio | "todos"; titulo: string; cor: string; fundo: string }[]).map((p) => {
               const qtd = p.valor === "todos" ? equipe.length : equipe.filter((m) => m.role === p.valor).length;
               const ativo = filtroPapel === p.valor;
@@ -401,10 +439,12 @@ function EquipePage() {
                   type="button"
                   onClick={() => setFiltroPapel(p.valor)}
                   aria-pressed={ativo}
-                  className="rounded-full border-2 px-4 py-1.5 text-sm font-bold transition hover:brightness-95"
-                  style={ativo ? { borderColor: p.cor, background: p.fundo, color: p.cor } : { borderColor: "rgba(0,0,0,0.1)", background: "#fff", color: "#3d4a43" }}
+                  className="inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-bold shadow-sm transition hover:-translate-y-0.5"
+                  style={ativo ? { borderColor: "#1E4632", background: "#1E4632", color: "#fff" } : { borderColor: "rgba(0,0,0,0.1)", background: "#fff", color: "#3d4a43" }}
                 >
-                  {p.titulo} <span className="ml-1 font-semibold opacity-70">{qtd}</span>
+                  <IconePapel papel={p.valor} className="h-4 w-4" />
+                  {p.titulo}
+                  <span className="rounded-full px-2 py-0.5 text-xs font-bold" style={ativo ? { background: "rgba(255,255,255,0.22)", color: "#fff" } : { background: p.fundo, color: p.cor }}>{qtd}</span>
                 </button>
               );
             })}
@@ -417,13 +457,13 @@ function EquipePage() {
             colunas="grid-cols-1 sm:max-w-md"
             mostrarLimpar={Boolean(buscaEquipe.trim())}
             onLimpar={() => setBuscaEquipe("")}
-            resumo={buscaEquipe.trim() ? `${equipeFiltrada?.length ?? 0} de ${equipe.length}` : `${equipe.length} ${equipe.length === 1 ? "pessoa" : "pessoas"}`}
+            resumo={<span className="inline-flex items-center gap-1.5 font-semibold"><UsersIcon className="h-4 w-4 text-brand-light" />{buscaEquipe.trim() ? `${equipeFiltrada?.length ?? 0} de ${equipe.length}` : `${equipe.length} ${equipe.length === 1 ? "pessoa" : "pessoas"}`}</span>}
           >
             <CampoBusca value={buscaEquipe} onChange={setBuscaEquipe} placeholder="Pesquisar por nome, e-mail, função ou município..." ariaLabel="Pesquisar na equipe de apoio" />
           </BarraFiltros>
         )}
 
-        <div className="mt-4 space-y-3">
+        <div className="mt-3 space-y-3">
           {!equipe && <p className="text-sm text-brand-dark/75">Carregando...</p>}
           {equipe && equipe.length > 0 && equipeFiltrada?.length === 0 && (
             <div className="rounded-xl border border-dashed border-black/10 p-6 text-center text-sm text-brand-dark/75">
@@ -436,44 +476,48 @@ function EquipePage() {
             </div>
           )}
           {equipeFiltrada && equipeFiltrada.length > 0 && (
-            <div className="overflow-hidden rounded-2xl border border-black/5 bg-white">
+            <div className="overflow-hidden rounded-2xl border border-black/10 bg-white shadow-md shadow-black/5">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="border-b border-black/5 bg-[#F6F9F7]">
+                  <thead className="bg-[#1E4632]">
                     <tr>
-                      <Th col="nome" ordem={ordemTabela} onOrdem={setOrdemTabela}>Nome</Th>
-                      <Th col="email" ordem={ordemTabela} onOrdem={setOrdemTabela}>E-mail</Th>
-                      <Th col="funcao" ordem={ordemTabela} onOrdem={setOrdemTabela}>Função</Th>
-                      <Th>Municípios</Th>
-                      <Th className="text-right">Ações</Th>
+                      <ThVerde col="nome" ordem={ordemTabela} onOrdem={setOrdemTabela} icone={<UserIcon className="h-4 w-4" />}>Nome</ThVerde>
+                      <ThVerde col="email" ordem={ordemTabela} onOrdem={setOrdemTabela} icone={<MailIcon className="h-4 w-4" />}>E-mail</ThVerde>
+                      <ThVerde col="funcao" ordem={ordemTabela} onOrdem={setOrdemTabela} icone={<BriefcaseIcon />}>Função</ThVerde>
+                      <ThVerde icone={<MapPinIcon className="h-4 w-4" />}>Municípios</ThVerde>
+                      <ThVerde className="text-right">Ações</ThVerde>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-black/15">
+                  <tbody className="divide-y divide-black/[0.07]">
                     {ordenar(equipeFiltrada, ordemTabela, (m, col) => col === "email" ? m.email ?? "" : col === "funcao" ? PAPEIS.find((p) => p.valor === m.role)?.titulo ?? "" : m.nome)
                       .slice((paginaTabela - 1) * POR_PAGINA_TABELA, paginaTabela * POR_PAGINA_TABELA)
                       .map((m) => {
                         const info = PAPEIS.find((p) => p.valor === m.role)!;
                         return (
-                          <tr key={m.id} className="hover:bg-[#F3FAF6]">
-                            <td className="px-4 py-[18px]">
+                          <tr key={m.id} className="transition-colors hover:bg-[#F1F8F3]">
+                            <td className="px-4 py-2.5">
                               <div className="flex items-center gap-3">
-                                <FotoCoordenador userId={m.id} nome={m.nome} tamanho={40} />
+                                <FotoCoordenador userId={m.id} nome={m.nome} tamanho={34} />
                                 <span>
                                   <span className="block font-bold text-brand-dark">{m.nome}</span>
                                   {m.cpf && <span className="block text-xs text-brand-dark/70">CPF: {mascararCpf(m.cpf)}</span>}
                                 </span>
                               </div>
                             </td>
-                            <td className="whitespace-nowrap px-4 py-[18px] text-brand-dark">{m.email ?? "sem e-mail"}</td>
-                            <td className="px-4 py-[18px]"><Pilula texto={info.titulo} fundo={info.fundo} cor={info.cor} /></td>
-                            <td className="px-4 py-[18px]">
+                            <td className="whitespace-nowrap px-4 py-2.5 text-brand-dark">{m.email ?? "sem e-mail"}</td>
+                            <td className="px-4 py-2.5">
+                              <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold" style={{ background: info.fundo, color: info.cor }}>
+                                <IconePapel papel={m.role} className="h-3.5 w-3.5" />{info.titulo}
+                              </span>
+                            </td>
+                            <td className="px-4 py-2.5">
                               {m.role === "admin" ? (
                                 <span className="text-xs font-semibold text-brand-dark/70">Todos os municípios</span>
                               ) : (
                                 <MunicipiosDoApoiador ids={m.municipio_ids} nomes={nomes} />
                               )}
                             </td>
-                            <td className="px-4 py-[18px] text-right">
+                            <td className="px-4 py-2.5 text-right">
                               <MenuAcoes rotulo={m.nome} itens={[
                                 { rotulo: "Editar dados", onClick: () => editar(m) },
                                 ...(m.role !== "admin" ? [{ rotulo: "Gerar documento para as escolas", onClick: () => window.open(`/admin/equipe/documento?id=${m.id}`, "_blank") }] : []),

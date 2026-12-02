@@ -6,7 +6,7 @@ import { VALORES } from "@/lib/valores";
 export default function ValoresPage() {
   return (
     <AdminGuard>
-      <div className="p-4 sm:p-8 max-w-4xl">
+      <div className="p-4 sm:p-8 max-w-[112.5rem]">
         <div className="bg-white rounded-2xl border border-black/5 shadow-sm p-5 sm:p-7">
           <h1 className="text-2xl sm:text-3xl font-bold text-brand-dark">Valores do projeto</h1>
           <p className="text-sm text-brand-dark/80 mt-1 max-w-2xl">

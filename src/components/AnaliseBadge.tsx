@@ -20,11 +20,11 @@ export function AnaliseBadge({ doc, compacto, validado }: { doc: Pick<Documento,
   if (compacto) {
     return (
       <>
-        {origem && <span className="inline-flex items-center rounded-full bg-[#E4D7F0] px-2 py-0.5 text-[11px] font-semibold text-[#5B3485]">{origem}</span>}
+        {origem && <span className="inline-flex items-center rounded-full bg-[#E4D7F0] px-2 py-0.5 text-[0.6875rem] font-semibold text-[#5B3485]">{origem}</span>}
         {doc.analise_status && (
           <span
             title={doc.analise_obs ?? undefined}
-            className="inline-flex items-center gap-1 rounded-full bg-[#E2EFFB] px-2 py-0.5 text-[11px] font-bold text-[#0F4C85]"
+            className="inline-flex items-center gap-1 rounded-full bg-[#E2EFFB] px-2 py-0.5 text-[0.6875rem] font-bold text-[#0F4C85]"
           >
             <CheckIcon className="h-3 w-3" />
             {validado ? "Validado pelo Apoiador de Relatórios" : "Analisado"}
@@ -43,7 +43,7 @@ export function AnaliseBadge({ doc, compacto, validado }: { doc: Pick<Documento,
       )}
       {doc.analise_status && (
         <div
-          className="rounded-xl border border-[#2678C4]/30 bg-[#E2EFFB] px-3 py-2 text-[13px] text-[#0F4C85]"
+          className="rounded-xl border border-[#2678C4]/30 bg-[#E2EFFB] px-3 py-2 text-[0.8125rem] text-[#0F4C85]"
         >
           <p className="flex flex-wrap items-center gap-1.5 font-bold">
             <CheckIcon className="h-4 w-4" />

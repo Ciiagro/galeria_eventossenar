@@ -157,7 +157,7 @@ export default function AdesaoPublicaPage() {
                 <li key={p.titulo} className="flex items-center gap-2.5">
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold" style={{ background: p.cor.barra, color: p.cor.sobre }}>{i + 1}</span>
                   <div className="leading-tight">
-                    <p className="text-[13px] font-bold" style={{ color: p.cor.texto }}>{p.titulo}</p>
+                    <p className="text-[0.8125rem] font-bold" style={{ color: p.cor.texto }}>{p.titulo}</p>
                     <p className="text-xs text-brand-dark/70">{p.texto}</p>
                   </div>
                 </li>
@@ -202,7 +202,7 @@ export default function AdesaoPublicaPage() {
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={foto} alt="Sua foto" className="h-full w-full object-cover" />
                       ) : (
-                        <span className="text-[11px] font-semibold text-brand-dark/50">Foto</span>
+                        <span className="text-[0.6875rem] font-semibold text-brand-dark/50">Foto</span>
                       )}
                     </div>
                     <label htmlFor="foto" className="mt-1 inline-block cursor-pointer text-xs font-bold text-brand-light underline">

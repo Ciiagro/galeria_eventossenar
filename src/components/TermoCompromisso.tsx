@@ -7,7 +7,7 @@ import { FileTextIcon } from "@/components/icons";
 
 type Texto = { titulo: string; identificacao: [string, string][]; paragrafos: [string, boolean][][]; municipio?: string; escolas?: string[] };
 type Estado = {
-  sem_edicao: boolean; texto?: Texto; precisa_cpf?: boolean; email_mascarado?: string; assinado?: boolean; assinado_em?: string | null; nome?: string;
+  sem_edicao: boolean; texto?: Texto; precisa_cpf?: boolean; exige_codigo?: boolean; email_mascarado?: string; assinado?: boolean; assinado_em?: string | null; nome?: string;
 };
 
 const CAMPO = "w-full rounded-lg border border-black/10 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-light/30";
@@ -41,7 +41,7 @@ export function TermoCompromisso({ onMudou }: { onMudou?: (assinado: boolean) =>
 
   // o código sai sozinho ao abrir o termo (no máximo um a cada 10 minutos), para a pessoa só precisar digitar
   useEffect(() => {
-    if (!estado || estado.assinado || estado.sem_edicao || !estado.texto) return;
+    if (!estado || estado.assinado || estado.sem_edicao || !estado.texto || estado.exige_codigo === false) return;
     let recente = false;
     try {
       const ultimo = Number(window.sessionStorage.getItem("codigo_compromisso_em") || 0);
@@ -67,7 +67,8 @@ export function TermoCompromisso({ onMudou }: { onMudou?: (assinado: boolean) =>
 
   async function assinar() {
     setErro(null); setMsg(null);
-    if (codigo.replace(/\D/g, "").length !== 6) return setErro("Digite o código de 6 dígitos que chegou no seu e-mail.");
+    if (estado?.exige_codigo !== false && codigo.replace(/\D/g, "").length !== 6) return setErro("Digite o código de 6 dígitos que chegou no seu e-mail.");
+    if (estado?.precisa_cpf && cpf.replace(/\D/g, "").length !== 11) return setErro("Informe o seu CPF para assinar.");
     if (!aceito) return setErro("Marque a declaração de que leu e concorda com o termo.");
     setOcupado(true);
     try {
@@ -144,15 +145,21 @@ export function TermoCompromisso({ onMudou }: { onMudou?: (assinado: boolean) =>
       ) : (
         <div className="space-y-3 rounded-2xl border border-black/10 bg-white p-4">
           <h3 className="text-base font-bold text-brand-dark">Assinar</h3>
-          <p className="text-sm text-brand-dark">
-            Enviamos um código de 6 dígitos para o e-mail {estado.email_mascarado ? <strong>{estado.email_mascarado}</strong> : "do seu cadastro"}.
-            Digite o código abaixo, marque que leu e clique em assinar.{" "}
-            <button type="button" disabled={ocupado} onClick={pedirCodigo} className="font-semibold text-brand-light underline disabled:opacity-50">
-              Não chegou? Enviar de novo
-            </button>
-          </p>
+          {estado.exige_codigo === false ? (
+            <p className="text-sm text-brand-dark">Leia o termo, marque a declaração abaixo e clique em assinar. Não precisa de código por e-mail.</p>
+          ) : (
+            <p className="text-sm text-brand-dark">
+              Enviamos um código de 6 dígitos para o e-mail {estado.email_mascarado ? <strong>{estado.email_mascarado}</strong> : "do seu cadastro"}.
+              Digite o código abaixo, marque que leu e clique em assinar.{" "}
+              <button type="button" disabled={ocupado} onClick={pedirCodigo} className="font-semibold text-brand-light underline disabled:opacity-50">
+                Não chegou? Enviar de novo
+              </button>
+            </p>
+          )}
           <div className="grid gap-2 sm:max-w-md sm:grid-cols-2">
-            <input inputMode="numeric" maxLength={6} placeholder="Código de 6 dígitos" value={codigo} onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ""))} className={CAMPO} aria-label="Código" />
+            {estado.exige_codigo !== false && (
+              <input inputMode="numeric" maxLength={6} placeholder="Código de 6 dígitos" value={codigo} onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ""))} className={CAMPO} aria-label="Código" />
+            )}
             {estado.precisa_cpf && (
               <input inputMode="numeric" placeholder="Seu CPF" value={cpf} onChange={(e) => setCpf(mascaraCpf(e.target.value))} className={CAMPO} aria-label="CPF" />
             )}
@@ -161,9 +168,9 @@ export function TermoCompromisso({ onMudou }: { onMudou?: (assinado: boolean) =>
             <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0" checked={aceito} onChange={(e) => setAceito(e.target.checked)} />
             <span>Li o termo de compromisso e concordo com todas as cláusulas.</span>
           </label>
-          <button type="button" disabled={ocupado || codigo.replace(/\D/g, "").length !== 6} onClick={assinar}
+          <button type="button" disabled={ocupado || (estado.exige_codigo !== false && codigo.replace(/\D/g, "").length !== 6)} onClick={assinar}
             className="rounded-lg bg-brand-light px-5 py-2 font-semibold text-white shadow-sm hover:bg-brand-accent disabled:opacity-50"
-            title={codigo.replace(/\D/g, "").length !== 6 ? "Digite o código de 6 dígitos que chegou no e-mail" : undefined}>
+            title={estado.exige_codigo !== false && codigo.replace(/\D/g, "").length !== 6 ? "Digite o código de 6 dígitos que chegou no e-mail" : undefined}>
             {ocupado ? "Aguarde..." : "Assinar termo"}
           </button>
         </div>

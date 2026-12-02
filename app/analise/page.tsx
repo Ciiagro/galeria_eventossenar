@@ -5,7 +5,7 @@ import { TituloPagina, Indicador } from "@/components/TituloPagina";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useCiclos } from "@/lib/ciclos";
-import { apiGet, apiPost, Documento, ehDocumentoPdf, Municipio } from "@/lib/api";
+import { apiGet, apiPost, Documento, ehDocumentoPdf, Municipio, apiGetCache } from "@/lib/api";
 
 // O apoio analisa tudo (relatórios, imagens e vídeos) do mesmo jeito: só escreve uma observação para o administrador.
 const SO_OBSERVACAO = true as boolean;
@@ -13,8 +13,8 @@ import { usePerfil } from "@/lib/usePerfil";
 import { normalizarLink } from "@/lib/linkIncorporavel";
 import PreviewLink from "@/components/PreviewLink";
 import { AnaliseBadge } from "@/components/AnaliseBadge";
-import { AlertIcon, CalendarIcon, CheckIcon, FolderIcon, MapPinIcon, UserIcon, XIcon } from "@/components/icons";
-import { EscolaIcon, Info, Miniatura } from "@/components/DocumentoUI";
+import { AlertIcon, CalendarIcon, CheckIcon, FileTextIcon, FolderIcon, MapPinIcon, UserIcon, XIcon } from "@/components/icons";
+import { EscolaIcon, Info, Miniatura, SeloPrazo } from "@/components/DocumentoUI";
 import { Abas, BarraFiltros, CampoBusca, CLASSE_SELECT, SeletorOrdem } from "@/components/Filtros";
 import { MESES } from "@/lib/periodo";
 
@@ -22,7 +22,7 @@ type Aba = "para_analisar" | "analisados" | "arquivados" | "todos";
 type Ordem = "data_acao" | "recentes" | "antigos";
 
 // Mesma altura e formato nos três botões de ação
-const BOTAO = "inline-flex h-10 items-center justify-center gap-1.5 rounded-lg px-4 text-sm font-semibold transition disabled:opacity-50";
+const BOTAO = "inline-flex h-8 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition disabled:opacity-50";
 
 function semAcento(texto?: string | null) {
   return (texto ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -92,7 +92,7 @@ function FilaAnalise() {
 
   useEffect(() => {
     carregar();
-    apiGet("/api/municipios").then(setMunicipios).catch(() => null);
+    apiGetCache("/api/municipios", 30_000).then(setMunicipios).catch(() => null);
   }, [carregar]);
 
   // Documentos novos chegam sem precisar recarregar a página: confere a cada 30 s e ao voltar para a aba
@@ -196,7 +196,7 @@ function FilaAnalise() {
   }
 
   return (
-    <div className="p-4 sm:p-8 max-w-[1800px]">
+    <div className="p-4 sm:p-8 max-w-[112.5rem]">
       <div className="rounded-2xl border border-black/5 bg-white p-5 shadow-sm sm:p-7">
         <TituloPagina
           descricao="Confira os relatórios e os registros das ações (imagens e vídeos) e escreva suas observações: o administrador faz a validação final com a sua análise."
@@ -205,7 +205,7 @@ function FilaAnalise() {
 
         {erro && <div className="mt-4 rounded-lg bg-status-pendente/10 px-4 py-3 text-sm text-status-pendente" role="alert">{erro}</div>}
 
-        <div className="mt-5 inline-flex rounded-xl bg-black/[0.05] p-1" role="tablist" aria-label="Tipo de envio">
+        <div className="mt-5 inline-flex gap-1 rounded-2xl bg-black/[0.04] p-1" role="tablist" aria-label="Tipo de envio">
           {([["documento", "Relatórios"], ["acao", "Ações pedagógicas"]] as ["acao" | "documento", string][]).map(([valor, rotulo]) => (
             <button
               key={valor}
@@ -213,8 +213,13 @@ function FilaAnalise() {
               role="tab"
               aria-selected={grupo === valor}
               onClick={() => setGrupo(valor)}
-              className={`flex items-center gap-2 rounded-lg px-4 py-1.5 text-sm font-semibold transition-colors ${grupo === valor ? "bg-white text-brand-dark shadow-sm" : "text-brand-dark/70 hover:text-brand-dark"}`}
+              className={`flex items-center gap-2 rounded-xl border-b-[3px] px-4 py-1.5 text-sm font-bold transition-colors ${grupo === valor ? "border-[#1E9E4A] bg-white text-[#14612E] shadow-sm" : "border-transparent text-brand-dark/70 hover:text-brand-dark"}`}
             >
+              {valor === "documento" ? (
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5" aria-hidden><rect x="3" y="12" width="4" height="8" rx="1" /><rect x="10" y="7" width="4" height="13" rx="1" /><rect x="17" y="3" width="4" height="17" rx="1" /></svg>
+              ) : (
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5" aria-hidden><path d="M2 9.5 12 5l10 4.5L12 14 2 9.5z" /><path d="M6 11.5V16c0 1.4 2.7 3 6 3s6-1.6 6-3v-4.5" /><path d="M22 9.5V15" /></svg>
+              )}
               {rotulo}
               {paraAnalisarPorGrupo[valor] > 0 && <span className="rounded-full bg-status-pendente px-2 py-0.5 text-xs font-bold text-white">{paraAnalisarPorGrupo[valor]}</span>}
             </button>
@@ -355,18 +360,22 @@ function CartaoAnalise({
   const travado = Boolean(doc.analise_status) && !alterando;
 
   return (
-    <article className="rounded-xl border border-black/25 bg-white shadow-sm p-3 transition-shadow hover:shadow-md sm:p-4">
-      <div className="flex flex-col gap-4 sm:flex-row">
-        {!ehDocumentoPdf(doc) && <Miniatura doc={doc} onClick={temArquivo ? onVisualizar : undefined} />}
+    <article className="rounded-2xl border border-black/10 bg-white px-3 py-2.5 shadow-sm transition-shadow hover:shadow-md sm:px-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        {/* a imagem de prévia é só para ações (vídeo/imagem); documentos PDF mostram um ícone */}
+        {ehDocumentoPdf(doc)
+          ? <span className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#DDF3E3] to-[#BFE6CB] text-[#1E7A3E] sm:flex"><FileTextIcon className="h-6 w-6" /></span>
+          : <Miniatura doc={doc} onClick={temArquivo ? onVisualizar : undefined} />}
 
         <div className="min-w-0 flex-1">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
             <div className="min-w-0">
-              <h2 className="text-lg font-bold leading-snug text-brand-dark">
+              <h2 className="text-base font-bold leading-snug text-[#0F2A1C]">
                 {ehDocumentoPdf(doc) && doc.subtipo ? doc.subtipo.replace("Relatório de Formação", "Relatório") : doc.tipos_documento?.nome ?? "Documento"}
                 {doc.acao_evento && <span className="font-semibold text-brand-dark/85"> — {doc.acao_evento}</span>}
+                {ehDocumentoPdf(doc) && <span className="ml-2 align-middle"><SeloPrazo diasAtraso={doc.dias_atraso} /></span>}
               </h2>
-              <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[13px] text-brand-dark/80">
+              <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[0.8125rem] text-brand-dark/80">
                 <Info icone={MapPinIcon} texto={municipio} forte />
                 {doc.escolas_ids && doc.escolas_ids.length > 1
                   ? <Info icone={EscolaIcon} texto={(doc.escolas_nomes ?? []).join(" · ") || `${doc.escolas_ids.length} escolas`} forte />
@@ -374,6 +383,7 @@ function CartaoAnalise({
                 {!ehDocumentoPdf(doc) && doc.acoes_pedagogicas?.nome && <Info icone={FolderIcon} texto={`${doc.acoes_pedagogicas.nome}${doc.subtipo ? ` · ${doc.subtipo}` : ""}`} forte />}
                 <Info icone={CalendarIcon} texto={`Realizado em ${formatarData(doc.data_realizacao)}`} />
                 {doc.responsavel_nome && <Info icone={UserIcon} texto={`Enviado por ${doc.responsavel_nome}`} />}
+                {ehDocumentoPdf(doc) && descricao && <span className="flex basis-full items-start gap-1.5 whitespace-normal text-brand-dark/75"><span aria-hidden className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-brand-dark/40 text-[0.625rem] font-bold leading-none">i</span>{descricao.replace(/\s*\n\s*/g, " · ")}</span>}
               </div>
             </div>
 
@@ -419,10 +429,10 @@ function CartaoAnalise({
             )}
           </div>
 
-          {descricao && (
+          {descricao && !ehDocumentoPdf(doc) && (
             <p className={`mt-2 whitespace-pre-line text-sm text-brand-dark/85 ${!expandido && longa ? "line-clamp-2" : ""}`}>{descricao}</p>
           )}
-          {longa && (
+          {longa && !ehDocumentoPdf(doc) && (
             <button onClick={() => setExpandido((v) => !v)} className="mt-1 text-sm font-semibold text-brand-light hover:underline">
               {expandido ? "ver menos" : "ver mais"}
             </button>
@@ -432,7 +442,7 @@ function CartaoAnalise({
 
           {abrindoAjustes && (
             <div className="mt-3 rounded-xl border border-[#F2B705]/50 bg-[#FFF8E1] p-3">
-              <label htmlFor={`obs-${doc.id}`} className="block text-sm font-bold text-[#6E4B00]">Suas observações para o administrador (opcional)</label>
+              <label htmlFor={`obs-${doc.id}`} className="block text-sm font-bold text-[#6E4B00]">Suas observações para o administrador <span className="text-[#B42318]">*</span></label>
               <textarea
                 id={`obs-${doc.id}`}
                 value={observacao}
@@ -444,7 +454,7 @@ function CartaoAnalise({
                 className="mt-1.5 w-full rounded-lg border border-black/10 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#F2B705]/40"
               />
               <div className="mt-2 flex gap-2">
-                <button onClick={onEnviarAjustes} disabled={salvando || (!SO_OBSERVACAO && !observacao.trim())}
+                <button onClick={onEnviarAjustes} disabled={salvando || !observacao.trim()}
                   className="rounded-lg bg-[#F26122] px-4 py-2 text-sm font-bold text-white shadow-sm hover:brightness-110 disabled:opacity-50">
                   {salvando ? "Salvando..." : "Enviar análise"}
                 </button>

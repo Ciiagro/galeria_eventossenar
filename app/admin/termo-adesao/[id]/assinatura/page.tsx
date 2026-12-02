@@ -92,7 +92,7 @@ function Conteudo({ id }: { id: string }) {
                   <p className="text-sm font-semibold text-brand-dark">{s.nome} <span className="font-normal text-brand-dark/60">· {PAPEL[s.papel] ?? s.papel}</span></p>
                   <p className="truncate text-xs text-brand-dark/70">{s.email}{s.cpf ? ` · CPF ${mascaraCpf(s.cpf)}` : ""}</p>
                   {s.assinado_em && (
-                    <p className="text-[11px] text-brand-dark/60">
+                    <p className="text-[0.6875rem] text-brand-dark/60">
                       IP {s.ip ?? "—"}
                     </p>
                   )}

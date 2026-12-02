@@ -8,7 +8,8 @@ import { AdminGuard } from "@/components/AdminGuard";
 import { normalizarTexto } from "@/components/DocumentoUI";
 import { useCiclos } from "@/lib/ciclos";
 import { CriancasPulando, Estrela } from "@/components/Desenhos";
-import { BuildingIcon, XIcon } from "@/components/icons";
+import { BuildingIcon, LockIcon, MapPinIcon, TrashIcon } from "@/components/icons";
+import { Paginacao } from "@/components/Paginacao";
 import { Abas, BarraFiltros, CampoBusca, CLASSE_SELECT } from "@/components/Filtros";
 
 const POR_PAGINA = 40; // dá para ver ~40 escolas por vez (20 linhas em 2 colunas)
@@ -27,6 +28,13 @@ function Conteudo() {
   const { ciclos, ativo, carregando: carregandoCiclos } = useCiclos();
   // sempre o ciclo ativo (o seletor de ciclo saiu desta tela)
   const cicloId = ativo?.id ?? "";
+  // municípios recolhidos na lista "No programa" (tudo começa aberto)
+  // escolas que constam num termo de adesão já assinado por todos: não podem sair do programa
+  const [bloqueadas, setBloqueadas] = useState<Set<string>>(new Set());
+  const [paginaMun, setPaginaMun] = useState(1);
+  const [porPaginaMun, setPorPaginaMun] = useState(10);
+  const [recolhidos, setRecolhidos] = useState<Set<string>>(new Set());
+  const alternarMun = (nome: string) => setRecolhidos((a) => { const n = new Set(a); if (n.has(nome)) n.delete(nome); else n.add(nome); return n; });
 
   const [municipios, setMunicipios] = useState<Municipio[]>([]);
   const [municipioId, setMunicipioId] = useState("");
@@ -54,6 +62,9 @@ function Conteudo() {
 
   function carregarResumo() {
     if (!cicloId) return;
+    apiGet(`/api/escolas-participantes?bloqueadas=1&ciclo_id=${cicloId}`)
+      .then((r) => setBloqueadas(new Set<string>((r.escola_ids ?? []).map(String))))
+      .catch(() => null);
     apiGet(`/api/escolas-participantes?resumo=1&ciclo_id=${cicloId}`)
       .then((r) => setPorMunicipio(r.por_municipio ?? {}))
       .catch(() => null);
@@ -160,6 +171,20 @@ function Conteudo() {
     );
   }, [precisaMunicipio, visao, conhecidas, escolas, noPrograma, municipioId, busca, nomeMunicipio]);
 
+  // lista "No programa" agrupada por município e paginada (por município)
+  const grupos = useMemo(
+    () => Array.from(
+      lista.reduce((mapa, e) => {
+        const nome = nomeMunicipio.get(String(e.municipio_id)) ?? "Sem município";
+        mapa.set(nome, [...(mapa.get(nome) ?? []), e]);
+        return mapa;
+      }, new Map<string, Escola[]>())
+    ).sort((x, y) => x[0].localeCompare(y[0], "pt-BR")),
+    [lista, nomeMunicipio]
+  );
+  const paginaMunAtual = Math.min(paginaMun, Math.max(1, Math.ceil(grupos.length / porPaginaMun)));
+  const gruposPagina = grupos.slice((paginaMunAtual - 1) * porPaginaMun, paginaMunAtual * porPaginaMun);
+
   const totalPaginas = Math.max(1, Math.ceil(lista.length / POR_PAGINA));
   const paginaAtual = Math.min(pagina, totalPaginas);
   const inicio = (paginaAtual - 1) * POR_PAGINA;
@@ -209,8 +234,10 @@ function Conteudo() {
     aplicar(ids, true);
   }
   function desmarcarLista() {
-    const ids = lista.filter((e) => noPrograma.has(e.id)).map((e) => e.id);
-    if (ids.length > 1 && !window.confirm(`Tirar ${ids.length} escolas do programa nesta edição?`)) return;
+    const ids = lista.filter((e) => noPrograma.has(e.id) && !bloqueadas.has(e.id)).map((e) => e.id);
+    const travadas = lista.filter((e) => noPrograma.has(e.id) && bloqueadas.has(e.id)).length;
+    if (!ids.length) { setAviso(travadas ? "Todas as escolas desta lista constam em termos de adesão já assinados por todos e não podem sair do programa." : null); return; }
+    if (ids.length > 1 && !window.confirm(`Tirar ${ids.length} escolas do programa nesta edição?${travadas ? ` (${travadas} ficam, pois o termo de adesão já foi assinado por todos)` : ""}`)) return;
     aplicar(ids, false);
   }
 
@@ -220,7 +247,7 @@ function Conteudo() {
 
   return (
     <>
-      <div className="relative p-4 sm:p-8 max-w-[1800px]">
+      <div className="relative p-4 sm:p-8 max-w-[112.5rem]">
        <div className="rounded-2xl border border-black/5 bg-white p-5 shadow-sm sm:p-7">
         {/* ============ topo (mesmo padrão das outras páginas) ============ */}
         <TituloPagina
@@ -270,7 +297,7 @@ function Conteudo() {
                     <button
                       type="button"
                       onClick={desmarcarLista}
-                      disabled={salvando || !lista.some((e) => noPrograma.has(e.id))}
+                      disabled={salvando || !lista.some((e) => noPrograma.has(e.id) && !bloqueadas.has(e.id))}
                       className="rounded-lg border border-black/10 bg-white px-3 py-2 text-sm font-semibold text-brand-dark hover:bg-black/[0.03] disabled:opacity-40"
                     >
                       Desmarcar lista ({lista.length})
@@ -284,7 +311,7 @@ function Conteudo() {
                 mostrarLimpar={Boolean(municipioId || busca.trim())}
                 onLimpar={() => { setMunicipioId(""); setBusca(""); setPagina(1); }}
               >
-                <CampoBusca value={busca} onChange={(v) => { setBusca(v); setPagina(1); }} placeholder="Buscar escola ou município..." />
+                <CampoBusca value={busca} onChange={(v) => { setBusca(v); setPagina(1); setPaginaMun(1); }} placeholder="Buscar escola ou município..." />
                 <select id="municipio-escolas" value={municipioId} onChange={(e) => setMunicipioId(e.target.value)} className={CLASSE_SELECT} aria-label="Município">
                   <option value="">Todos os municípios</option>
                   {municipios.filter((m) => visao !== "no_programa" || Number(porMunicipio[String(m.id)] ?? 0) > 0).map((m) => (
@@ -322,25 +349,28 @@ function Conteudo() {
                 <>
                   {visao === "no_programa" && !municipioId && lista.length > 0 && (
                     <div className="mt-3 space-y-3">
-                      {Array.from(
-                        lista.reduce((mapa, e) => {
-                          const nome = nomeMunicipio.get(String(e.municipio_id)) ?? "Sem município";
-                          mapa.set(nome, [...(mapa.get(nome) ?? []), e]);
-                          return mapa;
-                        }, new Map<string, typeof lista>())
-                      ).sort((a, b) => a[0].localeCompare(b[0])).map(([nomeMun, escolasMun]) => (
-                        <section key={nomeMun} className="overflow-hidden rounded-xl border border-black/10 bg-white">
-                          <header className="flex items-center justify-between bg-brand-light/[0.06] px-4 py-2.5">
-                            <h3 className="text-sm font-bold text-brand-dark">{nomeMun}</h3>
-                            <span className="text-xs font-semibold text-brand-dark/75">{escolasMun.length} {escolasMun.length === 1 ? "escola" : "escolas"}</span>
-                          </header>
-                          <ul className="divide-y divide-black/5">
+                      {gruposPagina.map(([nomeMun, escolasMun]) => (
+                        <section key={nomeMun} className="overflow-hidden rounded-2xl border border-black/10 bg-white shadow-md shadow-black/5">
+                          <button type="button" onClick={() => alternarMun(nomeMun)} aria-expanded={!recolhidos.has(nomeMun)}
+                            className="flex w-full items-center gap-2.5 bg-[#1E4632] px-4 py-2.5 text-left transition hover:bg-[#245A3E]">
+                            <MapPinIcon className="h-5 w-5 shrink-0 text-white" />
+                            <h3 className="min-w-0 flex-1 truncate text-sm font-bold text-white">{nomeMun}</h3>
+                            <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-bold text-white">{escolasMun.length} {escolasMun.length === 1 ? "escola" : "escolas"}</span>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden className={`h-4 w-4 shrink-0 text-white transition-transform ${recolhidos.has(nomeMun) ? "rotate-180" : ""}`}><path d="m6 15 6-6 6 6" /></svg>
+                          </button>
+                          <ul className={`divide-y divide-black/5 ${recolhidos.has(nomeMun) ? "hidden" : ""}`}>
                             {escolasMun.map((escola) => (
                               <li key={escola.id} className="flex items-center justify-between gap-3 px-4 py-2 text-sm text-brand-dark">
                                 <span className="flex min-w-0 items-center gap-2.5">
                                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#E3F4EA] text-[#2F9E62]"><BuildingIcon className="h-4 w-4" /></span>
                                   <span className="min-w-0 truncate capitalize" title={escola.nome}>{escola.nome.toLowerCase()}</span>
                                 </span>
+                                {bloqueadas.has(escola.id) ? (
+                                  <span title="O termo de adesão deste município já foi assinado por todos: a escola não pode sair do programa" aria-label={`${escola.nome} não pode sair do programa: termo de adesão já assinado por todos`}
+                                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-black/[0.04] text-brand-dark/45">
+                                    <LockIcon className="h-4 w-4" />
+                                  </span>
+                                ) : (
                                 <button
                                   type="button"
                                   disabled={salvando}
@@ -349,13 +379,22 @@ function Conteudo() {
                                   aria-label={`Tirar ${escola.nome} do programa`}
                                   className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-black/10 bg-white text-brand-dark/55 transition-colors hover:border-[#E03A3E]/40 hover:bg-[#FDE8E8] hover:text-[#E03A3E] disabled:opacity-50"
                                 >
-                                  <XIcon className="h-4 w-4" />
+                                  <TrashIcon className="h-4 w-4" />
                                 </button>
+                                )}
                               </li>
                             ))}
                           </ul>
                         </section>
                       ))}
+                      <Paginacao
+                        pagina={paginaMunAtual}
+                        total={grupos.length}
+                        porPagina={porPaginaMun}
+                        onChange={(n) => { setPaginaMun(n); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+                        onChangePorPagina={(v) => { setPorPaginaMun(v); setPaginaMun(1); }}
+                        opcoesPorPagina={[5, 10, 20]}
+                      />
                     </div>
                   )}
                   <ul className={`mt-3 grid gap-1.5 lg:grid-cols-2 ${visao === "no_programa" && !municipioId && lista.length > 0 ? "hidden" : ""}`}>

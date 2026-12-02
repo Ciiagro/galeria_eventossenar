@@ -11,12 +11,12 @@ export function Th({ col, ordem, onOrdem, children, className = "" }: {
 }) {
   const ativo = col && ordem?.col === col;
   return (
-    <th className={`px-4 py-3.5 text-sm font-bold text-brand-dark ${className}`} aria-sort={ativo ? (ordem!.dir === "asc" ? "ascending" : "descending") : undefined}>
+    <th className={`px-4 py-2.5 text-sm font-bold text-white ${className}`} aria-sort={ativo ? (ordem!.dir === "asc" ? "ascending" : "descending") : undefined}>
       {col && onOrdem ? (
         <button type="button" onClick={() => onOrdem({ col, dir: ativo && ordem!.dir === "asc" ? "desc" : "asc" })}
-          className="group inline-flex items-center gap-1 text-sm font-bold normal-case tracking-normal text-brand-dark hover:text-brand-light">
+          className="group inline-flex items-center gap-1.5 text-sm font-bold normal-case tracking-normal text-white hover:text-white/80">
           {children}
-          <span className={`text-[9px] leading-none ${ativo ? "text-brand-light" : "text-brand-dark/25 group-hover:text-brand-dark/60"}`} aria-hidden>
+          <span className={`text-[0.5625rem] leading-none ${ativo ? "text-white" : "text-white/40 group-hover:text-white/80"}`} aria-hidden>
             {ativo ? (ordem!.dir === "asc" ? "▲" : "▼") : "⇅"}
           </span>
         </button>

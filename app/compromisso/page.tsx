@@ -9,7 +9,7 @@ import { supabaseBrowser } from "@/lib/supabaseBrowserClient";
 export default function CompromissoPage() {
   const { perfil, carregando } = usePerfil();
   return (
-    <div className="max-w-4xl p-4 sm:p-8">
+    <div className="max-w-[112.5rem] p-4 sm:p-8">
       <div className="rounded-2xl border border-black/5 bg-white p-4 shadow-sm sm:p-5">
         <TituloPagina descricao="Leia o termo e assine com o código enviado ao seu e-mail.">Termo de compromisso</TituloPagina>
         <div className="mt-4">

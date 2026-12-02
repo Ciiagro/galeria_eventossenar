@@ -5,7 +5,7 @@ import { TituloPagina } from "@/components/TituloPagina";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { AcaoPedagogica, AcaoResumo, apiGet, EscolaParticipante, Municipio, ResumoDashboard } from "@/lib/api";
+import { AcaoPedagogica, AcaoResumo, apiGet, EscolaParticipante, Municipio, ResumoDashboard, apiGetCache } from "@/lib/api";
 import { usePerfil } from "@/lib/usePerfil";
 import { AlertIcon, CheckIcon, ClipboardListIcon, FileTextIcon, FolderIcon, ImageIcon, MapPinIcon, SearchIcon, UploadCloudIcon, VideoIcon } from "@/components/icons";
 import MapaMunicipios from "@/components/MapaMunicipios";
@@ -31,7 +31,7 @@ export default function HomePage() {
 
   useEffect(() => {
     if (!ehAdmin) return;
-    apiGet("/api/acoes-pedagogicas").then(setAcoes).catch(() => setAcoes([]));
+    apiGetCache("/api/acoes-pedagogicas", 30_000).then(setAcoes).catch(() => setAcoes([]));
   }, [ehAdmin]);
 
   useEffect(() => {
@@ -283,7 +283,7 @@ function Dashboard({ resumo, acoes, ciclos, cicloEfetivo, filtros, onFiltrosChan
   const totalTipos = rankingTipos.reduce((total, tipo) => total + tipo.total, 0);
 
   return (
-    <div className="p-5 sm:p-8 max-w-[1500px]">
+    <div className="p-5 sm:p-8 max-w-[112.5rem]">
       <TituloPagina
         className="mb-5"
         descricao={<>Projeto Valores Humanos · {descricaoPeriodo}. Acompanhe a participação dos municípios e as ações pedagógicas realizadas.</>}

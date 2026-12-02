@@ -18,15 +18,15 @@ const VERDE_ESCURO = "#1E4632";
 function Campo({ rotulo, valor }: { rotulo: string; valor?: string | null }) {
   return (
     <div className="break-inside-avoid">
-      <span className="block text-[9px] uppercase tracking-wide text-[#6E6555]">{rotulo}</span>
-      <span className="text-[12px] font-bold">{valor || "—"}</span>
+      <span className="block text-[0.5625rem] uppercase tracking-wide text-[#6E6555]">{rotulo}</span>
+      <span className="text-[0.75rem] font-bold">{valor || "—"}</span>
     </div>
   );
 }
 
 function Secao({ n, titulo }: { n: number; titulo: string }) {
   return (
-    <h2 className="mb-2.5 mt-5 break-after-avoid border-l-4 bg-[#F1EFE3] px-2.5 py-1.5 text-[13px] font-bold" style={{ borderColor: VERDE, color: VERDE_ESCURO }}>
+    <h2 className="mb-2.5 mt-5 break-after-avoid border-l-4 bg-[#F1EFE3] px-2.5 py-1.5 text-[0.8125rem] font-bold" style={{ borderColor: VERDE, color: VERDE_ESCURO }}>
       {n}. {titulo}
     </h2>
   );
@@ -36,11 +36,11 @@ function Assinatura({ nome, cargo, assinadoEm, extra }: { nome?: string | null; 
   return (
     <div className="break-inside-avoid pt-9">
       <div className="border-t border-[#2A2620] pt-1">
-        {nome ? <div className="text-[12px] font-bold">{nome}</div> : <div className="h-[14px]" />}
-        <div className="text-[10px] text-[#6E6555]">{cargo}</div>
-        {extra && <div className="text-[10px] text-[#6E6555]">{extra}</div>}
+        {nome ? <div className="text-[0.75rem] font-bold">{nome}</div> : <div className="h-[14px]" />}
+        <div className="text-[0.625rem] text-[#6E6555]">{cargo}</div>
+        {extra && <div className="text-[0.625rem] text-[#6E6555]">{extra}</div>}
         {assinadoEm && (
-          <div className="mt-0.5 text-[10px] font-semibold" style={{ color: VERDE }}>
+          <div className="mt-0.5 text-[0.625rem] font-semibold" style={{ color: VERDE }}>
             ✓ Assinado eletronicamente em {new Date(assinadoEm).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}
           </div>
         )}
@@ -76,9 +76,9 @@ export function TermoConteudo({ a, assinaturas }: { a: Adesao; assinaturas?: Ass
           <img src="/logo-valores-termo.png" alt="Projeto Valores — Brincando e cultivando os valores humanos" width={298} height={136} className="h-9 w-auto" />
           <img src="/logo-senar-termo.png" alt="SENAR" width={370} height={140} className="h-11 w-auto" />
         </div>
-        <span className="mb-2 inline-block rounded px-2.5 py-0.5 text-[10px] font-bold tracking-wide text-white" style={{ background: VERDE }}>FAEC · SENAR CEARÁ</span>
-        <h1 className="text-[20px] font-bold leading-tight" style={{ color: VERDE_ESCURO }}>Termo de Adesão · Projeto Valores {ano && `· ${ano}`}</h1>
-        <p className="text-[11px] text-[#6E6555]">Projeto Valores Humanos — Brincando e cultivando os valores humanos</p>
+        <span className="mb-2 inline-block rounded px-2.5 py-0.5 text-[0.625rem] font-bold tracking-wide text-white" style={{ background: VERDE }}>FAEC · SENAR CEARÁ</span>
+        <h1 className="text-[1.25rem] font-bold leading-tight" style={{ color: VERDE_ESCURO }}>Termo de Adesão · Projeto Valores {ano && `· ${ano}`}</h1>
+        <p className="text-[0.6875rem] text-[#6E6555]">Projeto Valores Humanos — Brincando e cultivando os valores humanos</p>
       </header>
 
       <Secao n={1} titulo="Identificação do Município" />
@@ -116,7 +116,7 @@ export function TermoConteudo({ a, assinaturas }: { a: Adesao; assinaturas?: Ass
         <Campo rotulo="Total de escolas participantes" valor={String(a.escolas.length)} />
         <Campo rotulo="Total de professores" valor={String(totalProf)} />
       </div>
-      <table className="mt-2.5 w-full break-inside-avoid border-collapse text-center text-[11px]">
+      <table className="mt-2.5 w-full break-inside-avoid border-collapse text-center text-[0.6875rem]">
         <thead>
           <tr className="bg-[#F1EFE3]" style={{ color: VERDE_ESCURO }}>
             {["Infantil 3", "Infantil 4", "Infantil 5", "Total de alunos"].map((h) => <th key={h} className="border border-[#D8D0B8] px-2 py-1">{h}</th>)}
@@ -134,13 +134,13 @@ export function TermoConteudo({ a, assinaturas }: { a: Adesao; assinaturas?: Ass
 
       <Secao n={5} titulo="Escolas participantes" />
       {a.escolas.length === 0 ? (
-        <p className="text-[12px]">Nenhuma escola cadastrada nesta adesão.</p>
+        <p className="text-[0.75rem]">Nenhuma escola cadastrada nesta adesão.</p>
       ) : (
         a.escolas.map((e, i) => (
           <div key={e.escola_id} className="mb-2.5 break-inside-avoid rounded-md border border-[#D8D0B8] px-3 py-2">
-            <h3 className="text-[12px] font-bold" style={{ color: VERDE_ESCURO }}>{i + 1}. {e.nome}</h3>
-            {(e.tipo || e.endereco) && <p className="text-[10.5px] text-[#4A453A]">{[e.tipo, e.endereco].filter(Boolean).join(" · ")}</p>}
-            <table className="mt-1.5 w-full border-collapse text-center text-[10.5px]">
+            <h3 className="text-[0.75rem] font-bold" style={{ color: VERDE_ESCURO }}>{i + 1}. {e.nome}</h3>
+            {(e.tipo || e.endereco) && <p className="text-[0.65625rem] text-[#4A453A]">{[e.tipo, e.endereco].filter(Boolean).join(" · ")}</p>}
+            <table className="mt-1.5 w-full border-collapse text-center text-[0.65625rem]">
               <thead>
                 <tr className="bg-[#F1EFE3]" style={{ color: VERDE_ESCURO }}>
                   {["Professores", "Infantil 3", "Infantil 4", "Infantil 5", "Total de alunos"].map((h) => <th key={h} className="border border-[#D8D0B8] px-1.5 py-0.5">{h}</th>)}
@@ -162,25 +162,25 @@ export function TermoConteudo({ a, assinaturas }: { a: Adesao; assinaturas?: Ass
 
       <div className="break-before-page">
         <Secao n={6} titulo="Termo de Adesão e Compromisso" />
-        <div className="rounded-md border border-[#E1D8C0] bg-[#FBFAF3] px-4 py-3 text-justify text-[12px] leading-relaxed">
+        <div className="rounded-md border border-[#E1D8C0] bg-[#FBFAF3] px-4 py-3 text-justify text-[0.75rem] leading-relaxed">
           Pelo presente termo, o município de <strong>{a.municipio_nome}</strong>, por meio de seus representantes abaixo assinados, formaliza
           sua adesão ao <strong>Projeto Valores</strong>{ano && <> para a <strong>{ano.charAt(0).toLowerCase() + ano.slice(1)}</strong></>}, comprometendo-se a viabilizar a execução do
           programa junto às escolas listadas neste documento, garantindo a participação de gestores, professores e alunos nas atividades previstas,
           bem como o correto envio das informações de acompanhamento solicitadas pela coordenação do projeto.
         </div>
 
-        <div className="mt-2.5 break-inside-avoid rounded-md border border-[#E1D8C0] bg-[#FBFAF3] px-4 py-3 text-justify text-[12px] leading-relaxed">
+        <div className="mt-2.5 break-inside-avoid rounded-md border border-[#E1D8C0] bg-[#FBFAF3] px-4 py-3 text-justify text-[0.75rem] leading-relaxed">
           Declaramos, para os devidos fins, que os municípios participantes do Projeto Valores estão cientes de que, no decorrer das ações do projeto, serão realizadas visitas de acompanhamento pelos apoiadores às escolas participantes, com o objetivo de acompanhar as atividades desenvolvidas, fortalecer as orientações pedagógicas e conhecer as experiências vivenciadas pelas unidades escolares.
         </div>
 
-        <div className="mt-2.5 break-inside-avoid rounded-md border border-[#E1D8C0] bg-[#FBFAF3] px-4 py-3 text-justify text-[12px] leading-relaxed">
+        <div className="mt-2.5 break-inside-avoid rounded-md border border-[#E1D8C0] bg-[#FBFAF3] px-4 py-3 text-justify text-[0.75rem] leading-relaxed">
           <strong>Da veracidade e do uso dos dados.</strong> O município declara que as informações prestadas neste Termo são verdadeiras e
           atualizadas, responsabilizando-se por sua exatidão e por comunicar eventuais alterações à coordenação do projeto. Os dados pessoais aqui
           informados serão tratados pela FAEC/SENAR exclusivamente para as finalidades do Projeto Valores, em conformidade com a Lei nº 13.709/2018
           (LGPD). A informação inverídica poderá ensejar a suspensão ou o cancelamento da adesão.
         </div>
 
-        <div className="mt-2.5 break-inside-avoid space-y-2 rounded-md border border-[#E1D8C0] bg-[#FBFAF3] px-4 py-3 text-justify text-[12px] leading-relaxed">
+        <div className="mt-2.5 break-inside-avoid space-y-2 rounded-md border border-[#E1D8C0] bg-[#FBFAF3] px-4 py-3 text-justify text-[0.75rem] leading-relaxed">
           <p><strong>Da captação e do uso de imagem e voz.</strong></p>
           <p>
             O Município está ciente de que, durante as atividades do Projeto Valores, poderão ser feitos registros audiovisuais (fotografias, filmagens e gravações de voz) de gestores, professores e alunos, para documentar, acompanhar, divulgar e prestar contas das ações do projeto.
@@ -197,7 +197,7 @@ export function TermoConteudo({ a, assinaturas }: { a: Adesao; assinaturas?: Ass
         </div>
 
         <div className="break-inside-avoid">
-        <p className="mb-1 mt-5 text-[11px] font-bold text-[#6E6555]">Assinaturas</p>
+        <p className="mb-1 mt-5 text-[0.6875rem] font-bold text-[#6E6555]">Assinaturas</p>
         <div className="grid grid-cols-2 gap-x-6">
           <Assinatura nome={a.prefeito_nome} cargo={`Prefeito(a) Municipal${a.prefeito_cpf ? ` — CPF ${mascaraCpf(a.prefeito_cpf)}` : ""}`} assinadoEm={quando("prefeito")} />
           <Assinatura nome={a.secretario_nome} cargo={`Secretário(a) de Educação${a.secretario_cpf ? ` — CPF ${mascaraCpf(a.secretario_cpf)}` : ""}`} assinadoEm={quando("secretario")} />
@@ -217,7 +217,7 @@ export function TermoConteudo({ a, assinaturas }: { a: Adesao; assinaturas?: Ass
         </div>
         </div>
 
-        <p className="mt-6 border-t border-[#D8D0B8] pt-2 text-[9.5px] text-[#6E6555]">
+        <p className="mt-6 border-t border-[#D8D0B8] pt-2 text-[0.59375rem] text-[#6E6555]">
           Documento gerado pelo Painel do Projeto Valores Humanos em {new Date().toLocaleDateString("pt-BR")}.
           {assinaturas ? " Documento enviado para assinatura eletrônica por e-mail." : aprovada ? ` Adesão aprovada em ${aprovada}.` : a.status === "rascunho" ? " Adesão ainda não enviada para aprovação." : " Adesão ainda aguardando aprovação."}
           {a.responsavel_preenchimento ? ` Responsável pelo preenchimento: ${a.responsavel_preenchimento}.` : ""}

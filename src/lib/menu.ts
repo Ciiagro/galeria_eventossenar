@@ -73,5 +73,5 @@ export const CORES_ICONES = ["#8E5BB5", "#E03A3E", "#2F9E62", "#C98A00", "#2678C
 
 export function corDoItem(indice: number) {
   const c = CORES_ICONES[indice % CORES_ICONES.length];
-  return { barra: c, fundo: `${c}22`, texto: `color-mix(in srgb, ${c} 62%, #000)`, sobre: "#FFFFFF" };
+  return { barra: c, fundo: `${c}44`, texto: `color-mix(in srgb, ${c} 55%, #000)`, sobre: "#FFFFFF" };
 }

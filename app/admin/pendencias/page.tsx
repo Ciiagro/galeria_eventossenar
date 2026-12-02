@@ -4,7 +4,7 @@ import { TituloPagina, Indicador } from "@/components/TituloPagina";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnaliseBadge } from "@/components/AnaliseBadge";
-import { apiGet, apiPost, Documento, ehDocumentoPdf, Municipio, TipoDocumento } from "@/lib/api";
+import { apiGet, apiPost, Documento, ehDocumentoPdf, Municipio, TipoDocumento, apiGetCache } from "@/lib/api";
 import { AdminGuard } from "@/components/AdminGuard";
 import PreviewLink from "@/components/PreviewLink";
 import { normalizarLink } from "@/lib/linkIncorporavel";
@@ -12,6 +12,7 @@ import { MESES } from "@/lib/periodo";
 import { noCicloEMes, useFiltroCiclo } from "@/lib/ciclos";
 import { urlsMiniatura } from "@/lib/miniatura";
 import { Paginacao } from "@/components/Paginacao";
+import { SeloPrazo } from "@/components/DocumentoUI";
 import { Abas, BarraFiltros, CampoBusca, CLASSE_SELECT, SeletorOrdem } from "@/components/Filtros";
 import {
   CalendarIcon,
@@ -148,8 +149,8 @@ function PainelAprovacao() {
   );
 
   useEffect(() => {
-    apiGet("/api/municipios").then(setMunicipios).catch(() => null);
-    apiGet("/api/tipos-documento").then(setTipos).catch(() => null);
+    apiGetCache("/api/municipios", 30_000).then(setMunicipios).catch(() => null);
+    apiGetCache("/api/tipos-documento", 30_000).then(setTipos).catch(() => null);
   }, []);
 
   const nomeMunicipio = useMemo(() => {
@@ -302,7 +303,7 @@ function PainelAprovacao() {
   const ocupado = Boolean(documentoParaAprovar || visualizando);
 
   return (
-    <div className="p-4 sm:p-8 max-w-[1800px]" {...(ocupado ? { "data-painel-ocupado": "" } : {})}>
+    <div className="p-4 sm:p-8 max-w-[112.5rem]" {...(ocupado ? { "data-painel-ocupado": "" } : {})}>
       <div className="bg-white rounded-2xl border border-black/5 shadow-sm p-5 sm:p-7">
         {/* Cabeçalho */}
         <TituloPagina
@@ -312,7 +313,7 @@ function PainelAprovacao() {
 
         {/* Ações (imagens e vídeos) × Documentos (PDF) */}
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-xl bg-black/[0.05] p-1" role="tablist" aria-label="Tipo de envio">
+        <div className="inline-flex gap-1 rounded-2xl bg-black/[0.04] p-1" role="tablist" aria-label="Tipo de envio">
           {([["documento", "Relatórios"], ["acao", "Ações pedagógicas"]] as ["acao" | "documento", string][]).map(([valor, rotulo]) => (
             <button
               key={valor}
@@ -320,8 +321,13 @@ function PainelAprovacao() {
               role="tab"
               aria-selected={grupo === valor}
               onClick={() => { setGrupo(valor); setSelecionado(0); if (valor === "documento") setFiltroTipo(""); }}
-              className={`flex items-center gap-2 rounded-lg px-4 py-1.5 text-sm font-semibold transition-colors ${grupo === valor ? "bg-white text-brand-dark shadow-sm" : "text-brand-dark/70 hover:text-brand-dark"}`}
+              className={`flex items-center gap-2 rounded-xl border-b-[3px] px-4 py-1.5 text-sm font-bold transition-colors ${grupo === valor ? "border-[#1E9E4A] bg-white text-[#14612E] shadow-sm" : "border-transparent text-brand-dark/70 hover:text-brand-dark"}`}
             >
+              {valor === "documento" ? (
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5" aria-hidden><rect x="3" y="12" width="4" height="8" rx="1" /><rect x="10" y="7" width="4" height="13" rx="1" /><rect x="17" y="3" width="4" height="17" rx="1" /></svg>
+              ) : (
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5" aria-hidden><path d="M2 9.5 12 5l10 4.5L12 14 2 9.5z" /><path d="M6 11.5V16c0 1.4 2.7 3 6 3s6-1.6 6-3v-4.5" /><path d="M22 9.5V15" /></svg>
+              )}
               {rotulo}
               {pendPorGrupo[valor] > 0 && <span className="rounded-full bg-status-pendente px-2 py-0.5 text-xs font-bold text-white">{pendPorGrupo[valor]}</span>}
             </button>
@@ -603,7 +609,140 @@ type CartaoProps = {
   onVisualizar: () => void;
 };
 
+// ================================================================
+// Linha compacta (visual novo): uma linha por item, status único, ações fixas e menu ⋮
+// ================================================================
+function LinhaCompacta(p: CartaoProps) {
+  const { doc } = p;
+  const pdf = ehDocumentoPdf(doc);
+  const [menu, setMenu] = useState(false);
+  const [obsAberta, setObsAberta] = useState(false);
+  const origem = doc.origem === "visita" ? "Apoiador de Visitas" : doc.origem === "apoio_relatorios" ? "Apoiador de Relatórios" : null;
+  const titulo = pdf && doc.subtipo ? doc.subtipo.replace("Relatório de Formação", "Relatório") : pdf ? "Relatório da Visita - PDF" : doc.tipos_documento?.nome ?? "Documento";
+
+  // um único status por linha (cor da barra lateral e da etiqueta)
+  let status: { texto: string; barra: string; fundo: string; cor: string };
+  if (doc.arquivado) status = { texto: "Arquivado", barra: "#9AA39D", fundo: "#E8EAE8", cor: "#3F4A44" };
+  else if (doc.status === "aprovado") status = { texto: doc.na_galeria ? "Validado · Na galeria" : "Validado", barra: "#1E7A3E", fundo: "#CDEBD4", cor: "#0E5A2D" };
+  else if (validaApoio(doc)) status = doc.analise_status
+    ? { texto: "Analisado", barra: "#2678C4", fundo: "#D6E8FA", cor: "#0F4C85" }
+    : { texto: "Em análise", barra: "#9AA39D", fundo: "#E8EAE8", cor: "#3F4A44" };
+  else status = { texto: "Aguardando validação", barra: "#E0A100", fundo: "#FFE3A0", cor: "#6B4000" };
+
+  const podeArquivar = !doc.arquivado && (pdf || (doc.status === "aprovado" && !doc.na_galeria));
+  const itensMenu: { rotulo: string; onClick: () => void }[] = [];
+  if (doc.status === "aprovado" && !pdf && !doc.arquivado) itensMenu.push({ rotulo: doc.na_galeria ? "Editar publicação na galeria" : "Publicar na galeria", onClick: p.onAprovar });
+  if (podeArquivar) itensMenu.push({ rotulo: "Arquivar", onClick: p.onArquivar });
+  if (doc.arquivado) itensMenu.push({ rotulo: "Desarquivar", onClick: p.onDesarquivar });
+  const descricao = (doc.descricao ?? "").replace(/\s*\n\s*/g, " · ");
+  const temLinkPdf = Boolean(doc.drive_file_link || doc.link_externo);
+  const btn = "inline-flex h-8 items-center justify-center rounded-lg px-3 text-sm font-semibold transition";
+
+  return (
+    <article
+      ref={p.refFn}
+      onClick={p.onSelecionar}
+      style={{ borderLeftColor: status.barra }}
+      className={`relative rounded-xl border border-l-[5px] bg-white px-3 py-2 transition-shadow ${p.selecionado ? "border-black/10 ring-2 ring-brand-light/25 shadow-md" : "border-black/10 shadow-sm hover:shadow-md"}`}
+    >
+      <div className="flex items-center gap-3">
+        {pdf ? (
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E3F4EA] text-[#1E7A3E]"><FileTextIcon className="h-5 w-5" /></span>
+        ) : (
+          <Miniatura doc={doc} onClick={p.onVisualizar} pequena />
+        )}
+
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <h2 className="text-[0.9375rem] font-bold leading-tight text-brand-dark">
+              {titulo}
+              {doc.acao_evento && <span className="font-semibold text-brand-dark/85"> — {doc.acao_evento}</span>}
+            </h2>
+            {ehDocumentoPdf(doc) && <SeloPrazo diasAtraso={doc.dias_atraso} />}
+            {origem && <span className="rounded-full bg-[#E4D7F0] px-2 py-0.5 text-[0.6875rem] font-semibold text-[#5B3485]">{origem}</span>}
+          </div>
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-brand-dark/80">
+            <Info icone={MapPinIcon} texto={p.municipio} forte />
+            {doc.escolas_ids && doc.escolas_ids.length > 1
+              ? <Info icone={HomeEscola} texto={(doc.escolas_nomes ?? []).join(" · ") || `${doc.escolas_ids.length} escolas`} />
+              : doc.escolas?.nome && <Info icone={HomeEscola} texto={doc.escolas.nome} />}
+            {!pdf && doc.acoes_pedagogicas?.nome && <Info icone={FolderIcon} texto={`${doc.acoes_pedagogicas.nome}${doc.subtipo ? ` · ${doc.subtipo}` : ""}`} />}
+            <Info icone={CalendarIcon} texto={formatarData(doc.data_realizacao)} />
+          </div>
+          {doc.responsavel_nome && (
+            <div className="mt-0.5 text-xs text-brand-dark/80"><Info icone={UserIcon} texto={doc.responsavel_nome} forte /></div>
+          )}
+          {descricao && <p className="mt-0.5 line-clamp-1 text-[0.8125rem] text-brand-dark/75" title={descricao}>{descricao}</p>}
+        </div>
+
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+          {doc.analise_obs && (
+            <button type="button" title="Ver observação do analista" aria-label="Ver observação do analista" aria-expanded={obsAberta}
+              onClick={(e) => { e.stopPropagation(); setObsAberta((v) => !v); }}
+              className={`${btn} w-8 border border-black/10 px-0 ${obsAberta ? "bg-[#FFF3CC] text-[#6B4000]" : "bg-white text-brand-dark/70 hover:bg-black/5"}`}>
+              💬
+            </button>
+          )}
+          <div className="flex w-40 flex-col items-end gap-0.5 text-right">
+          <span className="inline-flex h-6 items-center whitespace-nowrap rounded-full px-2.5 text-[0.6875rem] font-bold" title={status.texto === "Em análise" ? "Aguardando o Apoiador de Relatórios" : status.texto === "Analisado" ? "Validado pelo Apoiador de Relatórios" : undefined} style={{ background: status.fundo, color: status.cor }}>
+            {status.texto}
+          </span>
+          {validaApoio(doc) && !doc.arquivado && doc.status !== "aprovado" && (
+            <span className="max-w-full truncate text-xs text-brand-dark/75" title="Apoiador de Relatórios">
+              {doc.analise_por_nome || (doc.apoio_relatorios_nomes?.length ? doc.apoio_relatorios_nomes.join(", ") : "Sem apoiador definido")}
+            </span>
+          )}
+          </div>
+          {pdf ? (
+            temLinkPdf && <button type="button" onClick={(e) => { e.stopPropagation(); p.onVisualizar(); }} className={`${btn} !h-7 !px-2.5 !text-xs border border-brand-light text-brand-light hover:bg-brand-light/5`}>Abrir PDF</button>
+          ) : (
+            <button type="button" onClick={(e) => { e.stopPropagation(); p.onVisualizar(); }} className={`${btn} !h-7 !px-2.5 !text-xs border border-brand-light text-brand-light hover:bg-brand-light/5`}>Visualizar</button>
+          )}
+          {doc.status === "pendente" && !validaApoio(doc) && !doc.arquivado && (
+            <button type="button" disabled={p.processando}
+              onClick={(e) => { e.stopPropagation(); p.onSelecionar(); p.onAprovar(); }}
+              className={`${btn} gap-1.5 bg-[#1E4632] text-white shadow-sm hover:bg-[#245A3E] disabled:opacity-50`}>
+              <CheckIcon className="h-4 w-4" /> Validar
+            </button>
+          )}
+          {itensMenu.length > 0 && (
+            <div className="relative">
+              <button type="button" aria-label="Mais ações" aria-haspopup="menu" aria-expanded={menu}
+                onClick={(e) => { e.stopPropagation(); setMenu((v) => !v); }}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-black/[0.04] text-lg font-bold leading-none text-brand-dark hover:bg-black/10">⋮</button>
+              {menu && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={(e) => { e.stopPropagation(); setMenu(false); }} />
+                  <div role="menu" className="absolute right-0 top-9 z-50 w-60 overflow-hidden rounded-xl border border-black/10 bg-white py-1 shadow-xl">
+                    {itensMenu.map((i) => (
+                      <button key={i.rotulo} role="menuitem" type="button" disabled={p.processando}
+                        onClick={(e) => { e.stopPropagation(); setMenu(false); i.onClick(); }}
+                        className="block w-full px-4 py-2 text-left text-sm font-medium text-brand-dark hover:bg-black/5 disabled:opacity-50">
+                        {i.rotulo}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+      {obsAberta && doc.analise_obs && (
+        <p className="mt-2 whitespace-pre-line rounded-lg bg-[#FFF8E1] px-3 py-1.5 text-xs text-[#6B4000]">
+          <strong>Observação do analista{doc.analise_por_nome ? ` (${doc.analise_por_nome})` : ""}:</strong> {doc.analise_obs}
+        </p>
+      )}
+    </article>
+  );
+}
+
 function CartaoDocumento(p: CartaoProps) {
+  if (p.compacto) return <LinhaCompacta {...p} />;
+  return <CartaoDetalhado {...p} />;
+}
+
+function CartaoDetalhado(p: CartaoProps) {
   const { doc } = p;
   const [expandido, setExpandido] = useState(false);
   const descricao = doc.descricao ?? "";
@@ -624,11 +763,11 @@ function CartaoDocumento(p: CartaoProps) {
         <div className="min-w-0 flex-1">
           <div className={`flex ${compacto ? "flex-row items-start justify-between gap-2" : "flex-col lg:flex-row lg:items-start lg:justify-between gap-3"}`}>
             <div className="min-w-0">
-              <h2 className={`${compacto ? "text-[15px]" : "text-lg"} font-bold text-brand-dark leading-snug`}>
+              <h2 className={`${compacto ? "text-[0.9375rem]" : "text-lg"} font-bold text-brand-dark leading-snug`}>
                 {ehDocumentoPdf(doc) && doc.subtipo ? doc.subtipo.replace("Relatório de Formação", "Relatório") : ehDocumentoPdf(doc) ? "Relatório da Visita - PDF" : doc.tipos_documento?.nome ?? "Documento"}
                 {doc.acao_evento && <span className="font-semibold text-brand-dark/85"> — {doc.acao_evento}</span>}
               </h2>
-              <div className={`${compacto ? "mt-0.5 text-xs" : "mt-1.5 text-[13px]"} flex flex-wrap items-center gap-x-3 gap-y-1 text-brand-dark/80`}>
+              <div className={`${compacto ? "mt-0.5 text-xs" : "mt-1.5 text-[0.8125rem]"} flex flex-wrap items-center gap-x-3 gap-y-1 text-brand-dark/80`}>
                 <Info icone={MapPinIcon} texto={p.municipio} forte />
                 {doc.escolas_ids && doc.escolas_ids.length > 1
                   ? <Info icone={HomeEscola} texto={(doc.escolas_nomes ?? []).join(" · ") || `${doc.escolas_ids.length} escolas`} forte />
@@ -670,7 +809,7 @@ function CartaoDocumento(p: CartaoProps) {
           {(doc.status === "pendente" || ehDocumentoPdf(doc)) && (!compacto || expandido) && <AnaliseBadge doc={doc} validado />}
 
           {descricao && !ehDocumentoPdf(doc) && (
-            <p className={`${compacto ? "mt-1 text-[13px]" : "mt-2 text-sm"} text-brand-dark/85 whitespace-pre-line ${!expandido && longa ? (compacto ? "line-clamp-1" : "line-clamp-2") : ""}`}>
+            <p className={`${compacto ? "mt-1 text-[0.8125rem]" : "mt-2 text-sm"} text-brand-dark/85 whitespace-pre-line ${!expandido && longa ? (compacto ? "line-clamp-1" : "line-clamp-2") : ""}`}>
               {descricao}
             </p>
           )}
@@ -682,7 +821,7 @@ function CartaoDocumento(p: CartaoProps) {
 
           {/* Documento (PDF): não passa por aprovação, então só mostra arquivar/desarquivar */}
           {ehDocumentoPdf(doc) && (
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-[13px]">
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-[0.8125rem]">
               {(doc.drive_file_link || doc.link_externo) && (
                 <button onClick={(e) => { e.stopPropagation(); p.onVisualizar(); }} className="rounded-lg border border-brand-light px-3 py-1 text-xs font-semibold text-brand-light hover:bg-brand-light/5">
                   Abrir PDF
@@ -701,7 +840,7 @@ function CartaoDocumento(p: CartaoProps) {
 
           {/* Pendente que foi arquivado na análise: o admin pode devolver à fila */}
           {doc.status === "pendente" && doc.arquivado && (
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-[13px]">
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-[0.8125rem]">
               <span className="rounded-full bg-black/5 px-2.5 py-0.5 text-xs font-semibold text-brand-dark/75">📁 Arquivado antes da aprovação</span>
               <button
                 onClick={(e) => { e.stopPropagation(); p.onDesarquivar(); }}
@@ -715,7 +854,7 @@ function CartaoDocumento(p: CartaoProps) {
 
           {/* Situação */}
           {doc.status === "aprovado" && !ehDocumentoPdf(doc) && (
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-[13px]">
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-[0.8125rem]">
               <span className="inline-flex items-center gap-1.5 text-brand-dark/85">
                 <span className="w-5 h-5 rounded-full bg-status-completo text-white flex items-center justify-center"><CheckIcon className="w-3 h-3" /></span>
                 Validado{doc.validado_por_nome ? <> por <strong>{doc.validado_por_nome}</strong></> : ""}

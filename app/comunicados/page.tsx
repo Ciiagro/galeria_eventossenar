@@ -279,7 +279,7 @@ export default function ComunicadosPage() {
   const progresso = envio && envio.resumo.total > 0 ? Math.round(((envio.resumo.enviados + envio.resumo.erros) / envio.resumo.total) * 100) : 0;
 
   return (
-    <div className="p-4 sm:p-8 max-w-4xl">
+    <div className="p-4 sm:p-8 max-w-[112.5rem]">
       <div className="bg-white rounded-2xl border border-black/5 shadow-sm p-5 sm:p-7">
         <TituloPagina
           descricao={descricao}
@@ -438,7 +438,7 @@ export default function ComunicadosPage() {
                                   {" · "}{p.grupo === "coordenadores" ? p.municipio ?? "Coordenador(a)" : "Equipe de apoio"}
                                 </span>
                               </span>
-                              {!p.tem_email && <span className="shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold text-status-pendente">sem e-mail</span>}
+                              {!p.tem_email && <span className="shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-[0.6875rem] font-bold text-status-pendente">sem e-mail</span>}
                             </label>
                           ))}
                         </div>
@@ -537,16 +537,16 @@ export default function ComunicadosPage() {
 
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      {ehNovo && <span className="rounded-full bg-status-pendente px-2 py-0.5 text-[11px] font-bold text-white">Novo</span>}
-                      {c.fixado && <span className="rounded-full bg-[#FFF3CC] px-2 py-0.5 text-[11px] font-bold text-[#6E4B00]">📌 Fixado</span>}
+                      {ehNovo && <span className="rounded-full bg-status-pendente px-2 py-0.5 text-[0.6875rem] font-bold text-white">Novo</span>}
+                      {c.fixado && <span className="rounded-full bg-[#FFF3CC] px-2 py-0.5 text-[0.6875rem] font-bold text-[#6E4B00]">📌 Fixado</span>}
                       {podeEnviar &&
                         DESTINOS.filter((d) => c[d.chave]).map((d) => (
-                          <span key={d.chave} className="rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: d.fundo, color: d.cor }}>
+                          <span key={d.chave} className="rounded-full px-2 py-0.5 text-[0.6875rem] font-bold" style={{ background: d.fundo, color: d.cor }}>
                             {d.curto}
                           </span>
                         ))}
                       {podeEnviar && c.destinatarios_ids && c.destinatarios_ids.length > 0 && (
-                        <span className="rounded-full bg-black/5 px-2 py-0.5 text-[11px] font-bold text-brand-dark/80">
+                        <span className="rounded-full bg-black/5 px-2 py-0.5 text-[0.6875rem] font-bold text-brand-dark/80">
                           {c.destinatarios_ids.length} {c.destinatarios_ids.length === 1 ? "pessoa escolhida" : "pessoas escolhidas"}
                         </span>
                       )}

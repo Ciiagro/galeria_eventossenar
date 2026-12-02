@@ -9,6 +9,7 @@ quando usar a service role (acesso total).
 """
 
 import os
+import threading
 from supabase import create_client, Client, ClientOptions
 
 SUPABASE_URL = os.environ["SUPABASE_URL"]
@@ -22,11 +23,25 @@ SUPABASE_SERVICE_KEY = os.environ["SUPABASE_SERVICE_ROLE_KEY"]
 DB_SCHEMA = os.environ.get("SUPABASE_SCHEMA", "trab_divulgados")
 
 
+_CLIENTE_SERVICO = None  # type: ignore
+_TRAVA_CLIENTE = threading.Lock()
+
+
 def get_client() -> Client:
-    """Client com privilégio total (ignora RLS). Use só depois de checar a role manualmente."""
-    return create_client(
-        SUPABASE_URL, SUPABASE_SERVICE_KEY, options=ClientOptions(schema=DB_SCHEMA)
-    )
+    """Client com privilégio total (ignora RLS). Use só depois de checar a role manualmente.
+
+    É criado uma vez por processo e reaproveitado: criar um cliente novo a cada consulta
+    refazia a conexão segura com o banco (lento). O cliente com a chave de serviço não guarda
+    sessão de usuário, então pode ser compartilhado entre as requisições.
+    """
+    global _CLIENTE_SERVICO
+    if _CLIENTE_SERVICO is None:
+        with _TRAVA_CLIENTE:
+            if _CLIENTE_SERVICO is None:
+                _CLIENTE_SERVICO = create_client(
+                    SUPABASE_URL, SUPABASE_SERVICE_KEY, options=ClientOptions(schema=DB_SCHEMA)
+                )
+    return _CLIENTE_SERVICO
 
 
 def get_client_as_user(jwt: str) -> Client:

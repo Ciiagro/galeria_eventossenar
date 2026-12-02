@@ -5,7 +5,7 @@ import Link from "next/link";
 import { apiGet } from "@/lib/api";
 import { CalendarIcon, CheckIcon } from "@/components/icons";
 
-type Linha = { nome: string; abre: string; prazo: string | null; situacao: "enviado" | "fechado" | "atrasado" | "vence_logo" | "em_dia"; dias: number | null; enviadas: number; total_escolas: number };
+type Linha = { nome: string; abre: string; prazo: string | null; situacao: "enviado" | "fechado" | "atrasado" | "vence_logo" | "em_dia"; dias: number | null; enviadas: number; total_escolas: number; fora_do_prazo?: boolean };
 
 const br = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
 
@@ -22,39 +22,46 @@ const formacaoDe = (nome: string) => (nome.includes(" - ") ? nome.split(" - ").s
 
 function CartaoDoc({ l, municipioId }: { l: Linha; municipioId: string }) {
   const e = ESTILO[l.situacao];
+  const tarde = l.situacao === "enviado" && l.fora_do_prazo;
   const pct = l.total_escolas > 0 ? Math.round((l.enviadas / l.total_escolas) * 100) : l.situacao === "enviado" ? 100 : 0;
   const pendente = l.situacao === "em_dia" || l.situacao === "vence_logo" || l.situacao === "atrasado";
-  const contagem =
-    l.situacao === "enviado" ? "Entregue" :
-    l.situacao === "fechado" ? `Abre em ${br(l.abre)}` :
-    l.dias === null ? "Sem data limite" :
-    l.dias < 0 ? `Venceu há ${-l.dias} dia${l.dias === -1 ? "" : "s"}` :
-    l.dias === 0 ? "Vence hoje" : `Faltam ${l.dias} dia${l.dias === 1 ? "" : "s"}`;
+  // um texto só para o tempo: "venceu há 2 dias", "faltam 29 dias"...
+  const tempo =
+    l.situacao === "enviado" ? "" :
+    l.situacao === "fechado" ? `abre em ${br(l.abre)}` :
+    l.dias === null ? "sem data final" :
+    l.dias < 0 ? `venceu há ${-l.dias} dia${l.dias === -1 ? "" : "s"}` :
+    l.dias === 0 ? "vence hoje" : `faltam ${l.dias} dia${l.dias === 1 ? "" : "s"}`;
+  const rotuloPill = tarde ? "Enviado fora do prazo" : l.situacao === "em_dia" ? "No prazo" : e.texto;
   return (
-    <div className={`flex flex-1 flex-col rounded-xl border bg-white px-3 py-2 ${e.borda}`}>
+    <div className={`flex flex-1 flex-col rounded-xl border bg-white px-3 py-2.5 ${tarde ? "border-[#F2B8B8]" : e.borda}`}>
       <div className="flex items-center justify-between gap-2">
-        <p className="text-sm font-bold text-brand-dark">{rotuloDoc(l.nome)}</p>
-        <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${e.pill}`}>
-          {l.situacao === "enviado" && <CheckIcon className="h-3 w-3" />}{e.texto}
+        <p className="text-base font-bold text-brand-dark">{rotuloDoc(l.nome)}</p>
+        <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold ${tarde ? "bg-[#FDE2E2] text-[#B42318]" : l.situacao === "em_dia" ? "bg-[#DDF3E4] text-[#17613B]" : e.pill}`}>
+          {l.situacao === "enviado" && <CheckIcon className="h-3 w-3" />}{rotuloPill}
         </span>
       </div>
-      <p className="mt-1 text-xs text-brand-dark/70">
-        Início <strong className="text-sm text-brand-dark">{br(l.abre)}</strong>
-        <span className="mx-1.5 text-brand-dark/30">·</span>
-        Fim <strong className="text-sm text-brand-dark">{l.prazo ? br(l.prazo) : "sem data final"}</strong>
+      <p className="mt-1 text-sm text-brand-dark/80">
+        {l.prazo ? <>Enviar até <strong className="text-brand-dark">{br(l.prazo)}</strong></> : <>Sem data final</>}
+        {tempo && l.prazo && <span className={`ml-2 font-semibold ${l.situacao === "atrasado" ? "text-[#B42318]" : "text-brand-dark/60"}`}>· {tempo}</span>}
+        {tempo && !l.prazo && <span className="ml-2 font-semibold text-brand-dark/60">· {tempo}</span>}
       </p>
-      <div className="mt-1.5 flex items-center gap-2">
+      <div className="mt-2 flex items-center gap-3">
         {l.total_escolas > 0 && l.situacao !== "fechado" ? (
           <>
-            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-black/[0.07]"><div className={`h-full rounded-full ${e.barra}`} style={{ width: `${pct}%` }} /></div>
-            <span className="whitespace-nowrap text-[11px] text-brand-dark/65">{l.enviadas}/{l.total_escolas} escolas · {contagem}</span>
+            <div className="h-2 flex-1 overflow-hidden rounded-full bg-black/[0.07]"><div className={`h-full rounded-full ${tarde ? "bg-[#D64545]" : e.barra}`} style={{ width: `${pct}%` }} /></div>
+            <span className="whitespace-nowrap text-xs font-semibold text-brand-dark/75">{l.enviadas} de {l.total_escolas} escolas</span>
           </>
         ) : (
-          <span className="text-[11px] text-brand-dark/65">{contagem}</span>
+          <span className="flex-1" />
         )}
         {pendente && (
-          <Link href={`/municipios/${municipioId}/novo-documento`} className="inline-flex shrink-0 rounded-md bg-brand-light px-2.5 py-1 text-[11px] font-bold text-white hover:bg-brand-accent">
-            Enviar agora
+          <Link
+            href={`/municipios/${municipioId}/novo-documento`}
+            title={l.situacao === "atrasado" ? "O prazo terminou. Você pode enviar, mas o envio fica registrado como fora do prazo." : undefined}
+            className={`inline-flex shrink-0 rounded-md px-3 py-1.5 text-xs font-bold text-white ${l.situacao === "atrasado" ? "bg-[#B42318] hover:brightness-110" : "bg-brand-light hover:bg-brand-accent"}`}
+          >
+            {l.situacao === "atrasado" ? "Enviar mesmo assim" : "Enviar agora"}
           </Link>
         )}
       </div>
@@ -65,6 +72,17 @@ function CartaoDoc({ l, municipioId }: { l: Linha; municipioId: string }) {
 // Quadro do coordenador: mostra só a formação do momento (a primeira que ainda não foi toda enviada). Concluída, passa para a próxima.
 export function PrazosEnvio({ municipioId }: { municipioId: string }) {
   const [linhas, setLinhas] = useState<Linha[] | null>(null);
+  // mostrar/esconder o quadro (a escolha fica guardada neste navegador)
+  const [visivel, setVisivel] = useState(true);
+  useEffect(() => {
+    try { if (localStorage.getItem("prazos-envio-escondido") === "1") setVisivel(false); } catch { /* sem armazenamento */ }
+  }, []);
+  function alternar() {
+    setVisivel((v) => {
+      try { localStorage.setItem("prazos-envio-escondido", v ? "1" : "0"); } catch { /* sem armazenamento */ }
+      return !v;
+    });
+  }
 
   useEffect(() => {
     apiGet(`/api/meus-prazos?municipio_id=${municipioId}`)
@@ -101,12 +119,25 @@ export function PrazosEnvio({ municipioId }: { municipioId: string }) {
           <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#CDEBDA] text-[#1E6B45]"><CalendarIcon className="h-4 w-4" /></span>
           Prazos de envio
         </h2>
-        {concluidas > 0 && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-[#DDF3E4] px-2.5 py-0.5 text-xs font-bold text-[#17613B]">
-            <CheckIcon className="h-3 w-3" /> {concluidas} {concluidas === 1 ? "formação concluída" : "formações concluídas"}
-          </span>
-        )}
+        <div className="flex items-center gap-2">
+          {concluidas > 0 && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#DDF3E4] px-2.5 py-0.5 text-xs font-bold text-[#17613B]">
+              <CheckIcon className="h-3 w-3" /> {concluidas} {concluidas === 1 ? "formação concluída" : "formações concluídas"}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={alternar}
+            aria-expanded={visivel}
+            className="inline-flex items-center gap-1 rounded-full border border-[#CFE6D8] bg-white px-3 py-1 text-xs font-bold text-[#1E6B45] transition hover:bg-[#E8F5EE]"
+          >
+            {visivel ? "Esconder" : "Mostrar"}
+            <span aria-hidden className={`inline-block transition-transform ${visivel ? "rotate-180" : ""}`}>▾</span>
+          </button>
+        </div>
       </div>
+
+      {visivel && (<>
 
       {abertas.map((g) => (
         <div key={g.nome} className="mt-2">
@@ -130,6 +161,7 @@ export function PrazosEnvio({ municipioId }: { municipioId: string }) {
           A <strong>{proxima.nome}</strong> abre em <strong>{br(proxima.docs[0].abre)}</strong>.
         </p>
       )}
+      </>)}
     </section>
   );
 }

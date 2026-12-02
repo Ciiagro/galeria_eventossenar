@@ -333,7 +333,7 @@ export default function MapaCearaGaleria({
               {ampliado ? "✕" : "⤢"}
             </button>
           </div>
-          <span className="pointer-events-none absolute left-2 top-2 text-[10px] font-semibold text-brand-dark/50 leading-none text-center">N<br />▲</span>
+          <span className="pointer-events-none absolute left-2 top-2 text-[0.625rem] font-semibold text-brand-dark/50 leading-none text-center">N<br />▲</span>
         </>
       )}
       {dica && (
