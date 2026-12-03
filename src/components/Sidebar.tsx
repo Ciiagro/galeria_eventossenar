@@ -149,8 +149,8 @@ export function Sidebar() {
             <p className="break-words text-sm font-bold leading-tight text-brand-dark">{perfil.nome || perfil.email}</p>
             <p className="mt-0.5 text-[0.6875rem] leading-snug text-slate-500">{papel}</p>
             {perfil.municipio_nome && (
-              <p className="mt-0.5 inline-flex max-w-full items-center justify-center gap-1 text-[0.6875rem] font-semibold leading-tight text-brand-dark/70" title={perfil.municipio_pendente ? "Município escolhido no cadastro (liberado após a aprovação da adesão)" : undefined}>
-                <MapPinIcon className="h-3 w-3 shrink-0" />
+              <p className="mt-0.5 inline-flex max-w-full items-center justify-center gap-1 text-sm font-bold leading-tight text-brand-dark/80" title={perfil.municipio_pendente ? "Município escolhido no cadastro (liberado após a aprovação da adesão)" : undefined}>
+                <MapPinIcon className="h-4 w-4 shrink-0" />
                 <span className="truncate">{perfil.municipio_nome}</span>
               </p>
             )}

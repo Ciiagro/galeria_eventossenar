@@ -422,7 +422,7 @@ export default function AdesaoPage() {
             </div>
           </div>
 
-          <div className="mt-5 rounded-xl bg-[var(--tab-fundo,#E3F4EA)] px-4 py-3 text-sm text-brand-dark">
+          <div className="mt-5 rounded-xl border border-black/5 bg-[#E3F4EA] px-4 py-3 text-sm text-[#17613B]">
             <strong>{totais.escolas}</strong> escola(s) · <strong>{totais.professores}</strong> professor(es) ·
             Infantil 3: <strong>{totais.i3}</strong> · Infantil 4: <strong>{totais.i4}</strong> · Infantil 5: <strong>{totais.i5}</strong> alunos
           </div>
