@@ -23,7 +23,7 @@ function Linha({ tipo, valor, rotulo }: { tipo: "mun" | "escola" | "prof" | "alu
     <li className="flex items-center gap-2.5">
       <Icone tipo={tipo} />
       <div className="leading-tight">
-        <p className="text-lg font-extrabold text-brand-dark">{valor}</p>
+        <p className="whitespace-nowrap text-lg font-extrabold text-brand-dark">{valor}</p>
         <p className="text-xs text-brand-dark/70">{rotulo}</p>
       </div>
     </li>
@@ -78,7 +78,7 @@ export function AlcancePrograma({ municipios }: { municipios: Mun[] }) {
             </div>
           </div>
           <div className="hidden h-24 w-px bg-black/10 sm:block" />
-          <ul className="grid min-w-[220px] flex-1 grid-cols-2 gap-x-4 gap-y-4">
+          <ul className="grid min-w-[240px] flex-1 grid-cols-[auto_auto] justify-start gap-x-8 gap-y-4">
             <Linha tipo="mun" valor={`${part.length} de ${total}`} rotulo="municípios" />
             <Linha tipo="escola" valor={fmt(escolas)} rotulo="escolas" />
             <Linha tipo="prof" valor={fmt(prof)} rotulo="professores" />
