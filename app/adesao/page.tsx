@@ -197,16 +197,17 @@ export default function AdesaoPublicaPage() {
               <div className="space-y-3">
                 <div className="flex items-center gap-4">
                   <div className="shrink-0 text-center">
-                    <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border border-black/10 bg-white">
+                    <label htmlFor="foto" title={foto ? "Trocar foto" : "Escolher foto"}
+                      className="group relative flex h-24 w-24 cursor-pointer items-center justify-center overflow-hidden rounded-full border-2 border-dashed border-brand-light/50 bg-white transition hover:border-brand-light hover:bg-brand-light/5">
                       {foto ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={foto} alt="Sua foto" className="h-full w-full object-cover" />
+                        <>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={foto} alt="Sua foto" className="h-full w-full object-cover" />
+                          <span className="absolute inset-x-0 bottom-0 bg-black/55 py-1 text-[0.6875rem] font-bold text-white opacity-0 transition group-hover:opacity-100">Trocar foto</span>
+                        </>
                       ) : (
-                        <span className="text-[0.6875rem] font-semibold text-brand-dark/50">Foto</span>
+                        <span className="px-2 text-center text-xs font-bold leading-tight text-brand-light">Escolher foto *</span>
                       )}
-                    </div>
-                    <label htmlFor="foto" className="mt-1 inline-block cursor-pointer text-xs font-bold text-brand-light underline">
-                      {foto ? "Trocar foto" : "Escolher foto *"}
                     </label>
                     <input id="foto" type="file" accept="image/*" className="sr-only"
                       onChange={(ev) => { escolherFoto(ev.target.files?.[0] ?? null); ev.target.value = ""; }} />

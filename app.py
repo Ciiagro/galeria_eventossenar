@@ -3469,8 +3469,17 @@ def cadastro_municipios():
             ciclo_id = _ciclo_ativo_id(db)
             com_termo = set()
             if ciclo_id:
-                linhas = db.table("adesoes").select("municipio_id").eq("ciclo_id", ciclo_id).in_("status", ["enviada", "aprovada"]).execute().data or []
+                # qualquer adesão do ciclo (rascunho, devolvida, em análise ou aprovada) já "reserva" o município
+                linhas = db.table("adesoes").select("municipio_id").eq("ciclo_id", ciclo_id).execute().data or []
                 com_termo = {l["municipio_id"] for l in linhas if l.get("municipio_id")}
+            # município já escolhido por outro coordenador no cadastro (e que não foi desativado) também sai da lista
+            try:
+                inativos = {p["id"] for p in (db.table("perfis").select("id").eq("ativo", False).execute().data or [])}
+            except Exception:  # noqa: BLE001 - coluna ativo ainda não criada
+                inativos = set()
+            for c in fetch_all(lambda: db.table("coordenadores_cadastro").select("user_id, municipio_id").order("user_id")):
+                if c.get("municipio_id") and c["user_id"] not in inativos:
+                    com_termo.add(c["municipio_id"])
             return [
                 {"id": m["id"], "nome": m["nome"], "ocupado": m["id"] in com_coordenador}
                 for m in municipios if m["id"] not in com_termo
@@ -3894,7 +3903,7 @@ def adesao_municipios():
         if ciclo_id:
             linhas = (
                 db.table("adesoes").select("municipio_id, coordenador_id")
-                .eq("ciclo_id", ciclo_id).in_("status", ["enviada", "aprovada"]).execute().data or []
+                .eq("ciclo_id", ciclo_id).execute().data or []
             )
             ocupados = {l["municipio_id"] for l in linhas if l["coordenador_id"] != getattr(user, "id", None)}
         # município com termo assinado de OUTRA pessoa sai da lista (o do próprio coordenador continua, para ele ver a escolha)
@@ -4268,7 +4277,7 @@ def salvar_adesao():
                 print(f"[compromisso] tabela indisponível: {e_comp}")
                 return jsonify({"error": "O termo de compromisso ainda não foi configurado no banco. Avise o administrador (migration_termo_compromisso.sql)."}), 500
             if not (comp and comp[0].get("assinado_em")):
-                return jsonify({"error": "Assine o termo de compromisso (aba Termo de compromisso) antes de enviar a adesão."}), 400
+                return jsonify({"error": "Assine o termo de compromisso (aba 5 - Termo de compromisso) antes de enviar a adesão."}), 400
 
         agora = datetime.now(timezone.utc).isoformat()
         dados = {

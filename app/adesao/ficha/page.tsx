@@ -49,7 +49,7 @@ type Resposta = {
   adesao: AdesaoApi | null;
 };
 
-const ABAS = ["Município e prefeitura", "Secretaria de Educação", "Coordenador(a)", "Escolas", "Termo de compromisso", "Termo assinado"];
+const ABAS = ["Município e prefeitura", "Secretaria de Educação", "Coordenador(a)", "Escolas", "Termo de compromisso", "Termo de Adesão Assinado"];
 
 export default function AdesaoPage() {
   const { perfil, carregando: carregandoPerfil } = usePerfil();
@@ -93,6 +93,15 @@ export default function AdesaoPage() {
     });
     setSel(s);
   }
+
+  // ao trocar de aba, confere de novo o termo assinado e o compromisso (para o "Enviar adesão" não ficar apagado por dado velho)
+  useEffect(() => {
+    if (aba < 4) return;
+    let ativo = true;
+    apiGet("/api/adesao").then((r: Resposta) => { if (ativo) { setTermo(r.adesao?.termo_assinado ?? null); } }).catch(() => null);
+    apiGet("/api/compromisso").then((r: { assinado?: boolean }) => { if (ativo && typeof r?.assinado === "boolean") setCompromissoAssinado(r.assinado); }).catch(() => null);
+    return () => { ativo = false; };
+  }, [aba]);
 
   // carrega a adesão (se já existir). Quando o município já é conhecido (cadastro do coordenador), as escolas
   // são pedidas ao mesmo tempo, sem esperar a adesão chegar, e a lista com todos os municípios nem é baixada.
@@ -213,12 +222,6 @@ export default function AdesaoPage() {
   async function salvar(acao: "rascunho" | "enviar") {
     setErro(null);
     setMensagem(null);
-    if (acao === "enviar" && compromissoAssinado === false) {
-      setErro("Assine o termo de compromisso (etapa 5) para enviar a adesão.");
-      setAba(4);
-      window.scrollTo({ top: 0, behavior: "smooth" });
-      return;
-    }
     if (acao === "enviar" && !confirm("Enviar a adesão, com o termo assinado, para aprovação do administrador?")) return;
     setSalvando(true);
     try {
@@ -379,16 +382,16 @@ export default function AdesaoPage() {
       : status === "enviada"
         ? { cor: "#0F4C85", fundo: "#E2EFFB", texto: "Adesão enviada — aguardando a aprovação do administrador. Você ainda pode corrigir e reenviar." }
         : assinando
-          ? { cor: "#6E4B00", fundo: "#FFF3CC", texto: "Em assinatura — aguardando a assinatura do(a) coordenador(a). Depois de assinar, clique em Enviar adesão." }
+          ? { cor: "#17613B", fundo: "#E3F4EA", texto: "Em assinatura — aguardando a assinatura do(a) coordenador(a). Depois de assinar, clique em Enviar adesão." }
         : observacao
           ? { cor: "#8A2A00", fundo: "#FFE8D9", texto: "Adesão devolvida para correção — veja o recado do administrador abaixo." }
-          : { cor: "#6E4B00", fundo: "#FFF3CC", texto: "Rascunho — a adesão ainda não foi enviada." };
+          : { cor: "#17613B", fundo: "#E3F4EA", texto: "Rascunho — a adesão ainda não foi enviada." };
 
   // Depois de enviada, a ficha vira consulta: só as escolas escolhidas e o acesso ao termo (PDF)
   if ((status === "enviada" || status === "aprovada") && !editando) {
     return (
       <div className="p-3 sm:p-5 max-w-[112.5rem]">
-        <div className="bg-white rounded-2xl border border-black/5 shadow-sm p-5 sm:p-7">
+        <div className="min-h-[calc(100vh-2.5rem)] bg-white rounded-2xl border border-black/5 shadow-sm p-6 sm:p-10">
           <TituloPagina
             descricao="Acompanhe a situação da adesão e consulte o termo assinado."
             acao={<Indicador valor={totais.escolas} rotulo={totais.escolas === 1 ? "escola participante" : "escolas participantes"} />}
@@ -480,7 +483,7 @@ export default function AdesaoPage() {
 
   return (
     <div className="p-3 sm:p-5 max-w-[112.5rem]">
-      <div className="bg-white rounded-2xl border border-black/5 shadow-sm p-5 sm:p-7">
+      <div className="min-h-[calc(100vh-2.5rem)] bg-white rounded-2xl border border-black/5 shadow-sm p-6 sm:p-10">
         <TituloPagina
           descricao="Escolha o município, informe os dados da prefeitura e da secretaria e marque as escolas que vão participar."
           acao={<Indicador valor={totais.escolas} rotulo={totais.escolas === 1 ? "escola marcada" : "escolas marcadas"} />}
@@ -845,8 +848,8 @@ export default function AdesaoPage() {
                 className="rounded-lg border border-[var(--tab-cor,#2F6B4F)] px-4 py-2 text-sm font-semibold text-[var(--tab-cor,#2F6B4F)] hover:bg-black/5 disabled:opacity-50">
                 Salvar rascunho
               </button>
-              <button type="button" disabled={salvando || !resp?.ciclo || !termo?.atualizado || compromissoAssinado === false} onClick={() => salvar("enviar")}
-                title={!termo?.atualizado ? "Envie o termo para assinatura (etapa 6) para enviar" : compromissoAssinado === false ? "Assine o termo de compromisso (última aba) para enviar" : undefined}
+              <button type="button" disabled={salvando || !resp?.ciclo || !termo} onClick={() => salvar("enviar")}
+                title={!termo ? "Envie o termo para assinatura (etapa 6) para enviar" : undefined}
                 className="rounded-lg bg-[var(--tab-cor,#2F6B4F)] px-4 py-2 text-sm font-semibold text-white shadow-sm hover:brightness-110 disabled:opacity-50">
                 {status === "enviada" ? "Reenviar adesão" : "Enviar adesão"}
               </button>

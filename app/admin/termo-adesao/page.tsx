@@ -272,11 +272,16 @@ function TermoAdesao() {
                     <p className="text-xs text-brand-dark/80">
                       {a.total_escolas_informado ?? 0} escolas · {a.total_professores_informado ?? 0} professores{a.enviada_em ? ` · enviada em ${dataBr(a.enviada_em)}` : ""}
                     </p>
+                    {aberto && a.status === "rascunho" && a.observacao_admin && (
+                      <p className="mt-1.5 rounded-lg bg-[#FFE8D9] px-2.5 py-1.5 text-xs text-[#8A2A00]" title={a.observacao_admin}>
+                        <strong>Recado enviado ao coordenador:</strong> <span className="line-clamp-2">{a.observacao_admin}</span>
+                      </p>
+                    )}
                   </div>
                 </button>
                 <div className="flex shrink-0 flex-wrap items-center gap-2">
                   {!(a.status === "rascunho" && a.assinatura?.status === "pendente") && (
-                  <span className={`${SELO} w-32`}
+                  <span className={`${SELO} !h-auto min-h-8 w-32 !whitespace-normal py-1 text-center leading-tight`}
                     title={faltaParaValer(a).length > 0 ? `Falta: ${faltaParaValer(a).join("; ")}` : undefined}
                     style={a.status === "rascunho" && a.observacao_admin ? { background: "#FFE8D9", color: "#8A2A00" } : faltaParaValer(a).length > 0 ? { background: "#FFE3A0", color: "#6B4000" } : { background: r.fundo, color: r.cor }}>
                     {a.status === "rascunho" && a.observacao_admin ? "Devolvida para correção" : faltaParaValer(a).length > 0 ? "Pendente" : r.texto}
