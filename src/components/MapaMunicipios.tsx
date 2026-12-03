@@ -161,7 +161,7 @@ export default function MapaMunicipios({ municipios, escolas }: Props) {
 
       <div className="flex flex-1 flex-col gap-3">
         <div className="order-1 relative min-h-[260px] min-w-0 flex-1 md:pl-52">
-        <div className="absolute left-2 top-[38%] z-10 flex flex-col gap-1.5 rounded-xl border border-black/5 bg-white/90 px-3 py-2 text-xs text-brand-dark/90 shadow-sm">
+        <div className="relative z-10 mb-2 flex w-fit flex-col gap-1.5 md:absolute md:left-2 md:top-[38%] md:mb-0 rounded-xl border border-black/5 bg-white/90 px-3 py-2 text-xs text-brand-dark/90 shadow-sm">
           <span className="flex items-center gap-1.5">
             <svg viewBox="-10 -30 20 31" className="h-4 w-3" aria-hidden><path d="M0,0 C-5,-8 -10,-12 -10,-19 a10,10 0 1 1 20,0 c0,7 -5,11 -10,19 z" fill={COR_SITUACAO.aprovada} /><circle cx={0} cy={-19} r={4} fill="#fff" /></svg>
             Aderiu ao Programa <b>({contagem.aprovada})</b>
@@ -280,7 +280,7 @@ export default function MapaMunicipios({ municipios, escolas }: Props) {
           const n = numeros[String(id)];
           const fixo = fixoId === id;
           return (
-            <div className={`absolute right-2 top-2 w-[380px] max-w-[calc(100%-1rem)] rounded-2xl border border-[#BFE3CB] bg-white/95 p-3 text-xs shadow-lg lg:right-[3%] lg:top-6 ${fixo ? "" : "pointer-events-none"}`}>
+            <div className={`relative mx-auto mt-3 w-[380px] max-w-full md:absolute md:right-2 md:top-2 md:mt-0 md:max-w-[calc(100%-1rem)] rounded-2xl border border-[#BFE3CB] bg-white/95 p-3 text-xs shadow-lg lg:right-[3%] lg:top-6 ${fixo ? "" : "pointer-events-none"}`}>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-brand-dark/60"><MapPinIcon className="h-3.5 w-3.5 text-[#12A04A]" />Município selecionado</p>
