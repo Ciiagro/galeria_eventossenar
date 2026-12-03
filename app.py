@@ -3656,7 +3656,7 @@ def meus_dados():
     uid = str(getattr(user, "id", ""))
     try:
         db = get_client()
-        cad = (db.table("coordenadores_cadastro").select("nome, email, telefone1, telefone2").eq("user_id", uid).limit(1).execute().data or [{}])[0]
+        cad = (db.table("coordenadores_cadastro").select("nome, email, cpf, telefone1, telefone2").eq("user_id", uid).limit(1).execute().data or [{}])[0]
     except Exception as e:  # noqa: BLE001
         return jsonify({"error": str(e)}), 500
     try:
@@ -3664,7 +3664,7 @@ def meus_dados():
     except Exception as e:  # noqa: BLE001
         print(f"[foto] não consegui conferir a foto de {uid}: {e}")
         tem_foto = None
-    return jsonify({"nome": cad.get("nome"), "email": cad.get("email") or getattr(user, "email", None),
+    return jsonify({"nome": cad.get("nome"), "email": cad.get("email") or getattr(user, "email", None), "cpf": cad.get("cpf") or "",
                     "telefone1": cad.get("telefone1") or "", "telefone2": cad.get("telefone2") or "", "tem_foto": tem_foto})
 
 
@@ -4514,7 +4514,7 @@ def assinatura_status():
     try:
         db = get_client()
         adesao = _adesao_do_coordenador(db, user)
-        resposta = {"configurado": email_configurado(), "papeis_ativos": _papeis_ativos(), "papeis_opcionais": sorted(_papeis_opcionais()), "pedido": None, "sugestoes": {}}
+        resposta = {"configurado": email_configurado(), "papeis_ativos": _papeis_ativos(), "papeis_opcionais": sorted(_papeis_opcionais()), "modo_teste": _modo_teste(), "pedido": None, "sugestoes": {}}
         if not adesao:
             return jsonify(resposta)
         pedido = _pedido_vigente(db, adesao["id"])
@@ -4607,7 +4607,10 @@ def assinatura_enviar():
         }
         opcionais = _papeis_opcionais()
         previstos = []
+        incluir = body.get("incluir")  # lista de papéis opcionais que o coordenador marcou para assinar
         for p in ativos:
+            if p in opcionais and isinstance(incluir, list) and p not in incluir:
+                continue  # o coordenador não marcou esta pessoa: o nome e o CPF aparecem no termo, sem convite
             if p in opcionais and not (candidatos[p][2] or "").strip():
                 continue  # assinatura opcional sem e-mail: o nome e o CPF aparecem no termo, sem convite
             previstos.append(candidatos[p])
@@ -4647,6 +4650,44 @@ def assinatura_enviar():
             db.table("assinatura_pedidos").update({"status": "cancelado"}).eq("id", pedido["id"]).execute()
             return jsonify({"error": "Não consegui enviar os e-mails. " + falhas[0]["motivo"]}), 502
         return jsonify({"ok": True, "falhas": falhas, "pedido": _resumo_pedido(db, adesao, pedido)})
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"error": str(e)}), 500
+
+
+@app.post("/api/adesao/assinaturas/simular")
+def assinatura_simular():
+    """SÓ NO MODO DE TESTE (MODO_TESTE=1): registra a assinatura de um signatário sem abrir o link, para testar o fluxo."""
+    auth = require_user()
+    if not auth:
+        return jsonify({"error": "Não autenticado"}), 401
+    user, _ = auth
+    if not _modo_teste():
+        return jsonify({"error": "A simulação só existe no modo de teste."}), 403
+    if not _eh_coordenador(user):
+        return jsonify({"error": "Apenas coordenadores."}), 403
+    body = request.get_json(force=True, silent=True) or {}
+    papel = (body.get("papel") or "").strip().lower()
+    try:
+        db = get_client()
+        adesao = _adesao_do_coordenador(db, user)
+        pedido = _pedido_vigente(db, adesao["id"]) if adesao else None
+        if not pedido or pedido["status"] != "pendente":
+            return jsonify({"error": "Não há pedido de assinatura em andamento."}), 404
+        sig = (db.table("assinatura_signatarios").select("*").eq("pedido_id", pedido["id"]).eq("papel", papel).limit(1).execute().data or [None])[0]
+        if not sig:
+            return jsonify({"error": "Esse signatário não está neste pedido."}), 404
+        if not sig.get("assinado_em"):
+            db.table("assinatura_signatarios").update({
+                "assinado_em": _agora().isoformat(), "assinado_nome_digitado": sig["nome"],
+                "ip": "teste", "user_agent": "simulação (modo de teste)", "codigo_hash": None, "codigo_expira_em": None,
+            }).eq("id", sig["id"]).is_("assinado_em", "null").execute()
+        todos = db.table("assinatura_signatarios").select("papel, assinado_em").eq("pedido_id", pedido["id"]).execute().data or []
+        obrig = _so_obrigatorios(todos)
+        if obrig and all(s.get("assinado_em") for s in obrig):
+            _concluir_pedido(db, pedido["id"])
+        _CACHE_RESUMO.clear()
+        pedido = _pedido_vigente(db, adesao["id"]) or pedido
+        return jsonify({"ok": True, "pedido": _resumo_pedido(db, adesao, pedido)})
     except Exception as e:  # noqa: BLE001
         return jsonify({"error": str(e)}), 500
 
@@ -4772,6 +4813,7 @@ def _concluir_pedido(db, pedido_id):
             "termo_assinado_em": agora.isoformat(),
             "termo_assinado_hash": pedido["hash_termo"],
         }).eq("id", adesao["id"]).execute()
+        # a adesão só segue para análise quando o coordenador clicar em "Enviar adesão" (depois de assinar)
         db.table("assinatura_pedidos").update({"pdf_drive_id": novo_id}).eq("id", pedido_id).execute()
         if antigo:
             try:
@@ -4784,6 +4826,9 @@ def _concluir_pedido(db, pedido_id):
         raise
 
     for s in sigs:  # aviso final com o PDF; se algum e-mail falhar, o termo já está guardado
+        if _modo_teste():
+            print(f"[TESTE] Aviso final NÃO enviado para {s['email']} (modo de teste).", flush=True)
+            continue
         try:
             assunto, texto, html = montar_concluido(s["nome"], nome_mun)
             enviar_email(s["email"], assunto, texto, html, anexos=[(nome_arquivo, pdf, "application/pdf")])
@@ -4968,7 +5013,7 @@ def _resumo_assinaturas_por_adesao(db, adesao_ids):
             ss = [{k: x.get(k) for k in ("papel", "nome", "email", "assinado_em")} for x in ss]
             saida[adesao_id] = {
                 "pedido_id": p["id"], "status": p["status"], "criado_em": p["created_at"], "concluido_em": p.get("concluido_em"),
-                "total": len(ss), "assinados": sum(1 for x in ss if x.get("assinado_em")), "signatarios": ss,
+                "total": len(_so_obrigatorios(ss)), "assinados": sum(1 for x in _so_obrigatorios(ss) if x.get("assinado_em")), "signatarios": ss,
             }
         return saida
     except Exception as e:  # noqa: BLE001 - se as tabelas novas ainda não existem, a lista de adesões continua funcionando
@@ -5339,9 +5384,10 @@ def coordenadores_situacao():
         for p in perfis:
             saida[p["id"]] = {"ativo": p.get("ativo") is not False, "compromisso_em": None}
         try:
-            for c in fetch_all(lambda: db.table("coordenadores_cadastro").select("user_id, nome, email, cpf, rg, telefone1, telefone2").order("user_id")):
+            for c in fetch_all(lambda: db.table("coordenadores_cadastro").select("user_id, nome, email, cpf, rg, telefone1, telefone2, created_at").order("user_id")):
                 if c["user_id"] in saida:
                     saida[c["user_id"]].update({k: c.get(k) for k in ("email", "cpf", "rg", "telefone1", "telefone2")})
+                    saida[c["user_id"]]["cadastrado_em"] = c.get("created_at")
         except Exception as e_cad:  # noqa: BLE001
             print(f"[coordenadores] não consegui ler os cadastros: {e_cad}")
         try:  # ficha/termo de adesão de cada coordenador (para o menu "Ver termo de adesão")

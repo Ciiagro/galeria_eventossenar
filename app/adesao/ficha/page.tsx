@@ -7,6 +7,7 @@ import Link from "next/link";
 import { apiAbrirArquivo, apiBaixarArquivo, apiGet, apiPost, apiPostForm, limparCacheApi } from "@/lib/api";
 import { usePerfil } from "@/lib/usePerfil";
 import { FileTextIcon } from "@/components/icons";
+import { EscolaIcon } from "@/components/DocumentoUI";
 import { estaCompleta, FormularioEscola } from "@/components/FormularioEscola";
 import { AssinaturaEmail } from "@/components/AssinaturaEmail";
 import { TermoCompromisso } from "@/components/TermoCompromisso";
@@ -48,7 +49,7 @@ type Resposta = {
   adesao: AdesaoApi | null;
 };
 
-const ABAS = ["Município e prefeitura", "Secretaria de Educação", "Coordenador(a)", "Escolas", "Termo assinado", "Termo de compromisso"];
+const ABAS = ["Município e prefeitura", "Secretaria de Educação", "Coordenador(a)", "Escolas", "Termo de compromisso", "Termo assinado"];
 
 export default function AdesaoPage() {
   const { perfil, carregando: carregandoPerfil } = usePerfil();
@@ -60,8 +61,10 @@ export default function AdesaoPage() {
   const [carregandoEscolas, setCarregandoEscolas] = useState(false);
   const [sel, setSel] = useState<Record<string, Sel>>({});
   const [busca, setBusca] = useState("");
+  const [assinando, setAssinando] = useState(false); // há um pedido de assinatura por e-mail em andamento
   const [editandoEscolaId, setEditandoEscolaId] = useState<string | null>(null); // escola com o formulário de dados aberto
   const [aba, setAba] = useState(0);
+  const [listaEscondida, setListaEscondida] = useState(false); // esconde a lista "1. Marque as escolas" depois de marcar
   const [erro, setErro] = useState<string | null>(null);
   const [mensagem, setMensagem] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
@@ -210,19 +213,9 @@ export default function AdesaoPage() {
   async function salvar(acao: "rascunho" | "enviar") {
     setErro(null);
     setMensagem(null);
-    if (acao === "enviar" && !declaracao) {
-      setErro("Marque a declaração de veracidade (na aba Termo assinado) para enviar a adesão.");
-      window.scrollTo({ top: 0, behavior: "smooth" });
-      return;
-    }
     if (acao === "enviar" && compromissoAssinado === false) {
-      setErro("Assine o termo de compromisso (última aba) para enviar a adesão.");
-      setAba(5);
-      window.scrollTo({ top: 0, behavior: "smooth" });
-      return;
-    }
-    if (acao === "enviar" && !vistoAssinado) {
-      setErro("Abra ou baixe o termo assinado (PDF) para conferir antes de enviar a adesão.");
+      setErro("Assine o termo de compromisso (etapa 5) para enviar a adesão.");
+      setAba(4);
       window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
@@ -272,7 +265,7 @@ export default function AdesaoPage() {
       setTermo(r.termo_assinado ?? null);
       setMensagem(modo === "email"
         ? "Rascunho salvo. Confira o termo na outra aba e volte aqui para enviá-lo para assinatura por e-mail."
-        : "Rascunho salvo. Na outra aba, salve o termo em PDF e colha as assinaturas digitais; depois anexe o PDF assinado aqui, na etapa 5.");
+        : "Rascunho salvo. Na outra aba, salve o termo em PDF e colha as assinaturas digitais; depois anexe o PDF assinado aqui, na etapa 6.");
       if (janela) janela.location.href = "/adesao/termo";
       else window.location.href = "/adesao/termo";
       return true;
@@ -336,7 +329,11 @@ export default function AdesaoPage() {
     try {
       const r: Resposta = await apiGet("/api/adesao");
       setTermo(r.adesao?.termo_assinado ?? null);
-      setMensagem("Todas as assinaturas foram concluídas. Agora é só confirmar a declaração e clicar em \"Enviar adesão\".");
+      if (r.adesao?.status) setStatus(r.adesao.status);
+      setEditando(false);
+      setMensagem(r.adesao?.status === "enviada" || r.adesao?.status === "aprovada"
+        ? "Termo assinado. A adesão já foi enviada para análise."
+        : "Todas as assinaturas foram concluídas. Clique em \"Enviar adesão\".");
     } catch (e: any) {
       setErro(e.message);
     }
@@ -381,6 +378,8 @@ export default function AdesaoPage() {
       ? { cor: "#17613B", fundo: "#E3F4EA", texto: "Adesão aprovada. O seu município já está liberado no programa." }
       : status === "enviada"
         ? { cor: "#0F4C85", fundo: "#E2EFFB", texto: "Adesão enviada — aguardando a aprovação do administrador. Você ainda pode corrigir e reenviar." }
+        : assinando
+          ? { cor: "#6E4B00", fundo: "#FFF3CC", texto: "Em assinatura — aguardando a assinatura do(a) coordenador(a). Depois de assinar, clique em Enviar adesão." }
         : observacao
           ? { cor: "#8A2A00", fundo: "#FFE8D9", texto: "Adesão devolvida para correção — veja o recado do administrador abaixo." }
           : { cor: "#6E4B00", fundo: "#FFF3CC", texto: "Rascunho — a adesão ainda não foi enviada." };
@@ -410,7 +409,7 @@ export default function AdesaoPage() {
             <div className="mt-3 flex flex-col gap-2 sm:flex-row">
               {termo && (
                 <button type="button" onClick={verTermoAssinado}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-brand-light px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-brand-accent">
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[var(--tab-cor,#2F6B4F)] px-4 py-2 text-sm font-semibold text-white shadow-sm hover:brightness-110">
                   <FileTextIcon className="h-4 w-4" /> Ver termo assinado
                 </button>
               )}
@@ -423,35 +422,54 @@ export default function AdesaoPage() {
             </div>
           </div>
 
-          <div className="mt-5 rounded-xl border border-black/5 bg-[#E3F4EA] px-4 py-3 text-sm text-[#17613B]">
+          <div className="mt-5 rounded-xl bg-[var(--tab-fundo,#E3F4EA)] px-4 py-3 text-sm text-brand-dark">
             <strong>{totais.escolas}</strong> escola(s) · <strong>{totais.professores}</strong> professor(es) ·
             Infantil 3: <strong>{totais.i3}</strong> · Infantil 4: <strong>{totais.i4}</strong> · Infantil 5: <strong>{totais.i5}</strong> alunos
           </div>
 
-          <h2 className="mt-6 text-lg font-bold text-brand-dark">Escolas participantes</h2>
+          <h2 className="mt-6 text-2xl font-bold text-brand-dark">Escolas participantes</h2>
           {carregandoEscolas ? (
             <p className="mt-2 text-sm text-brand-dark/75">Carregando escolas...</p>
           ) : (
-            <div className="mt-2 overflow-x-auto rounded-xl border border-black/5">
+            <div className="mt-3 overflow-x-auto rounded-2xl border border-black/10 shadow-sm">
               <table className="w-full text-sm">
-                <thead className="bg-black/[0.03] text-left text-xs text-brand-dark/70">
-                  <tr><th className="px-3 py-2">Escola</th><th className="px-3 py-2">Prof.</th><th className="px-3 py-2">Inf. 3</th><th className="px-3 py-2">Inf. 4</th><th className="px-3 py-2">Inf. 5</th></tr>
+                <thead className="bg-[#E03A3E]/[0.15] text-left text-sm font-bold uppercase tracking-wide text-black">
+                  <tr>
+                    <th className="px-4 py-3">Escola</th>
+                    <th className="px-3 py-3 text-center">Prof.</th>
+                    <th className="px-3 py-3 text-center">Inf. 3</th>
+                    <th className="px-3 py-3 text-center">Inf. 4</th>
+                    <th className="px-3 py-3 text-center">Inf. 5</th>
+                  </tr>
                 </thead>
                 <tbody className="divide-y divide-black/5">
                   {marcadas.map((e) => (
-                    <tr key={e.id}>
-                      <td className="px-3 py-2">
-                        <span className="block font-medium text-brand-dark">{e.nome}</span>
-                        {(e.tipo || e.endereco) && <span className="block text-xs text-brand-dark/70">{[e.tipo, e.endereco].filter(Boolean).join(" · ")}</span>}
+                    <tr key={e.id} className="transition-colors even:bg-black/[0.015] hover:bg-[#E3F4EA]/60">
+                      <td className="px-4 py-3">
+                        <span className="flex items-center gap-2 font-semibold text-brand-dark">
+                          <EscolaIcon className="h-5 w-5 shrink-0 text-[#1E4632]" />{e.nome}
+                        </span>
+                        {e.endereco && <span className="mt-0.5 block pl-7 text-xs text-brand-dark/70">{e.endereco}</span>}
                       </td>
-                      <td className="px-3 py-2">{sel[e.id].professores || 0}</td>
-                      <td className="px-3 py-2">{sel[e.id].i3 || 0}</td>
-                      <td className="px-3 py-2">{sel[e.id].i4 || 0}</td>
-                      <td className="px-3 py-2">{sel[e.id].i5 || 0}</td>
+                      <td className="px-3 py-3 text-center font-semibold text-brand-dark">{sel[e.id].professores || 0}</td>
+                      <td className="px-3 py-3 text-center text-brand-dark">{sel[e.id].i3 || 0}</td>
+                      <td className="px-3 py-3 text-center text-brand-dark">{sel[e.id].i4 || 0}</td>
+                      <td className="px-3 py-3 text-center text-brand-dark">{sel[e.id].i5 || 0}</td>
                     </tr>
                   ))}
-                  {marcadas.length === 0 && <tr><td colSpan={5} className="px-3 py-3 text-brand-dark/75">Nenhuma escola nesta adesão.</td></tr>}
+                  {marcadas.length === 0 && <tr><td colSpan={5} className="px-4 py-4 text-brand-dark/75">Nenhuma escola nesta adesão.</td></tr>}
                 </tbody>
+                {marcadas.length > 0 && (
+                  <tfoot className="bg-[#E3F4EA] text-[#17613B]">
+                    <tr className="font-bold">
+                      <td className="px-4 py-3">Total · {totais.escolas} {totais.escolas === 1 ? "escola" : "escolas"}</td>
+                      <td className="px-3 py-3 text-center">{totais.professores}</td>
+                      <td className="px-3 py-3 text-center">{totais.i3}</td>
+                      <td className="px-3 py-3 text-center">{totais.i4}</td>
+                      <td className="px-3 py-3 text-center">{totais.i5}</td>
+                    </tr>
+                  </tfoot>
+                )}
               </table>
             </div>
           )}
@@ -476,17 +494,25 @@ export default function AdesaoPage() {
           {resp?.ciclo && <span className="mr-2 rounded-full bg-white/70 px-2 py-0.5 text-xs">Ano de referência: {resp.ciclo.nome}</span>}
           {faixa.texto}
         </div>
-        <ol className="mt-2 grid gap-2 rounded-lg bg-black/[0.03] px-4 py-2 text-sm text-brand-dark sm:grid-cols-4">
-          <li><strong>1.</strong> Preencha as etapas 1 a 4.</li>
-          <li><strong>2.</strong> Na etapa 5, abra o termo e confira os dados.</li>
-          <li><strong>3.</strong> Envie o termo para assinatura por e-mail e aguarde as 3 assinaturas.</li>
-          <li><strong>4.</strong> Clique em <em>Enviar adesão</em>.</li>
+        <ol className="mt-2 grid gap-3 rounded-2xl bg-white px-4 py-3 text-sm text-brand-dark shadow-sm ring-1 ring-black/5 sm:grid-cols-4">
+          {[
+            "Preencha as etapas 1 a 5.",
+            "Na etapa 6, abra o termo e confira os dados.",
+            "Envie o termo para o seu e-mail e assine pelo link.",
+            "Depois de assinar, clique em Enviar adesão para ir à análise.",
+          ].map((texto, i, todos) => (
+            <li key={texto} className="flex items-center gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E03A3E]/20 text-sm font-bold text-[#A11F25] ring-1 ring-[#E03A3E]/40">{i + 1}</span>
+              <span className="leading-snug">{texto}</span>
+              {i < todos.length - 1 && <span aria-hidden="true" className="ml-auto hidden h-0.5 w-6 shrink-0 rounded bg-[#E03A3E]/30 sm:block" />}
+            </li>
+          ))}
         </ol>
         {observacao && (
           <div className="mt-3 rounded-lg border border-[#F2B48C] bg-[#FFF4EC] px-4 py-3 text-sm text-[#5A2200]">
             <p className="font-bold">O administrador pediu correções na sua adesão:</p>
             <p className="mt-1 whitespace-pre-line">{observacao}</p>
-            <p className="mt-2 text-xs text-[#5A2200]/80">Ajuste o que foi pedido e envie de novo. Se mudar dados ou escolas, o termo precisa ser assinado e anexado outra vez (etapa 5).</p>
+            <p className="mt-2 text-xs text-[#5A2200]/80">Ajuste o que foi pedido e envie de novo. Se mudar dados ou escolas, o termo precisa ser assinado e anexado outra vez (etapa 6).</p>
           </div>
         )}
         {erro && <div className="mt-3 rounded-lg bg-status-pendente/10 text-status-pendente px-4 py-3 text-sm" role="alert">{erro}</div>}
@@ -496,7 +522,7 @@ export default function AdesaoPage() {
         <div className="mt-3 flex flex-wrap gap-1.5" role="tablist">
           {ABAS.map((nome, i) => (
             <button key={nome} type="button" role="tab" aria-selected={aba === i} onClick={() => setAba(i)}
-              className={`flex-1 whitespace-nowrap rounded-lg px-2.5 py-2 text-[0.8125rem] font-semibold transition-colors ${aba === i ? "bg-brand-light text-white" : "bg-black/5 text-brand-dark hover:bg-black/10"}`}>
+              className={`flex-1 whitespace-nowrap rounded-lg px-2.5 py-2 text-[0.8125rem] font-semibold transition-colors ${aba === i ? "bg-[#E03A3E] text-white shadow-sm" : "bg-[#E03A3E]/[0.12] text-brand-dark hover:bg-[#E03A3E]/[0.22]"}`}>
               <span className="mr-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-white/80 text-xs text-brand-dark">{i + 1}</span>
               {nome}
             </button>
@@ -574,10 +600,22 @@ export default function AdesaoPage() {
                   <section>
                     <div className="flex flex-wrap items-end justify-between gap-2">
                       <h3 className="text-base font-bold text-brand-dark">1. Marque as escolas que vão participar</h3>
-                      {!carregandoEscolas && escolas.length > 0 && <span className="text-xs text-brand-dark/70">{escolas.length} escolas no município</span>}
+                      {!carregandoEscolas && escolas.length > 0 && (
+                        <span className="flex items-center gap-3 text-xs text-brand-dark/70">
+                          {escolas.length} escolas no município
+                          <button type="button" onClick={() => setListaEscondida((v) => !v)} aria-expanded={!listaEscondida}
+                            title={listaEscondida ? "Expandir lista" : "Recolher lista"} aria-label={listaEscondida ? "Expandir lista" : "Recolher lista"}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-black/10 bg-white text-brand-dark shadow-sm hover:bg-black/5">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" className={`h-4 w-4 transition-transform ${listaEscondida ? "" : "rotate-180"}`} aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                          </button>
+                        </span>
+                      )}
                     </div>
-                    <input className={`${CAMPO} mt-2`} placeholder="Buscar escola pelo nome..." value={busca} onChange={(e) => setBusca(e.target.value)} />
-                    {carregandoEscolas ? (
+                    {listaEscondida && escolas.length > 0 && (
+                      <p className="mt-2 rounded-lg bg-black/[0.03] px-3 py-2 text-sm text-brand-dark/80">Lista recolhida. {Object.keys(sel).length} escola(s) marcada(s) — clique em &quot;Expandir lista&quot; para marcar ou desmarcar outras.</p>
+                    )}
+                    {!listaEscondida && <input className={`${CAMPO} mt-2`} placeholder="Buscar escola pelo nome..." value={busca} onChange={(e) => setBusca(e.target.value)} />}
+                    {listaEscondida ? null : carregandoEscolas ? (
                       <p className="mt-3 text-sm text-brand-dark/75">Carregando escolas...</p>
                     ) : escolas.length === 0 ? (
                       <p className="mt-3 text-sm text-brand-dark/75">Nenhuma escola cadastrada para este município. Fale com o administrador.</p>
@@ -643,14 +681,30 @@ export default function AdesaoPage() {
                                     ))}
                                     <td className="whitespace-nowrap px-2 py-2 text-right">
                                       {!somenteLeitura && (
-                                        <>
-                                          <button type="button" onClick={() => setEditandoEscolaId(editandoEscolaId === e.id ? null : e.id)} className="mr-3 text-xs font-semibold text-brand-light hover:underline">
-                                            {editandoEscolaId === e.id ? "Fechar" : "Editar dados"}
+                                        <div className="inline-flex items-center gap-1.5">
+                                          <button
+                                            type="button"
+                                            title={editandoEscolaId === e.id ? "Fechar edição" : "Editar dados da escola"}
+                                            aria-label={editandoEscolaId === e.id ? "Fechar edição" : `Editar dados — ${e.nome}`}
+                                            onClick={() => setEditandoEscolaId(editandoEscolaId === e.id ? null : e.id)}
+                                            className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition ${editandoEscolaId === e.id ? "border-brand-light bg-brand-light/10 text-brand-light" : "border-black/15 bg-white text-brand-light hover:bg-brand-light/10"}`}
+                                          >
+                                            {editandoEscolaId === e.id ? (
+                                              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
+                                            ) : (
+                                              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4 12.5-12.5z" /></svg>
+                                            )}
                                           </button>
-                                          <button type="button" onClick={() => { alternarEscola(e.id); if (editandoEscolaId === e.id) setEditandoEscolaId(null); }} className="text-xs font-semibold text-status-pendente hover:underline">
-                                            Remover
+                                          <button
+                                            type="button"
+                                            title="Remover escola"
+                                            aria-label={`Remover — ${e.nome}`}
+                                            onClick={() => { alternarEscola(e.id); if (editandoEscolaId === e.id) setEditandoEscolaId(null); }}
+                                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-black/15 bg-white text-status-pendente transition hover:bg-status-pendente/10"
+                                          >
+                                            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M19 6l-1 14H6L5 6" /><path d="M10 11v6M14 11v6" /></svg>
                                           </button>
-                                        </>
+                                        </div>
                                       )}
                                     </td>
                                   </tr>
@@ -682,9 +736,10 @@ export default function AdesaoPage() {
               )}
             </div>
           )}
-          {aba === 4 && (
+          {aba === 5 && (
             <div className="space-y-2.5">
               <AssinaturaEmail
+                onEmAndamento={setAssinando}
                 prefeitoNome={dados.prefeito_nome}
                 prefeitoEmail={dados.prefeitura_email}
                 coordenadorNome={c?.nome ?? ""}
@@ -772,7 +827,7 @@ export default function AdesaoPage() {
 
             </div>
           )}
-          {aba === 5 && (
+          {aba === 4 && (
             <div className="space-y-2.5">
               <TermoCompromisso onMudou={setCompromissoAssinado} />
             </div>
@@ -787,12 +842,12 @@ export default function AdesaoPage() {
           {!somenteLeitura && (
             <div className="flex flex-col gap-2 sm:flex-row">
               <button type="button" disabled={salvando || !resp?.ciclo} onClick={() => salvar("rascunho")}
-                className="rounded-lg border border-brand-light px-4 py-2 text-sm font-semibold text-brand-light hover:bg-brand-light/5 disabled:opacity-50">
+                className="rounded-lg border border-[var(--tab-cor,#2F6B4F)] px-4 py-2 text-sm font-semibold text-[var(--tab-cor,#2F6B4F)] hover:bg-black/5 disabled:opacity-50">
                 Salvar rascunho
               </button>
-              <button type="button" disabled={salvando || !resp?.ciclo || !termo?.atualizado || !declaracao || !vistoAssinado || compromissoAssinado === false} onClick={() => salvar("enviar")}
-                title={!termo?.atualizado ? "Envie o termo para assinatura (etapa 5) para enviar" : !declaracao ? "Marque a declaração de veracidade (na aba Termo assinado) para enviar" : !vistoAssinado ? "Abra ou baixe o termo assinado (PDF) para conferir antes de enviar" : compromissoAssinado === false ? "Assine o termo de compromisso (última aba) para enviar" : undefined}
-                className="rounded-lg bg-brand-light px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-brand-accent disabled:opacity-50">
+              <button type="button" disabled={salvando || !resp?.ciclo || !termo?.atualizado || compromissoAssinado === false} onClick={() => salvar("enviar")}
+                title={!termo?.atualizado ? "Envie o termo para assinatura (etapa 6) para enviar" : compromissoAssinado === false ? "Assine o termo de compromisso (última aba) para enviar" : undefined}
+                className="rounded-lg bg-[var(--tab-cor,#2F6B4F)] px-4 py-2 text-sm font-semibold text-white shadow-sm hover:brightness-110 disabled:opacity-50">
                 {status === "enviada" ? "Reenviar adesão" : "Enviar adesão"}
               </button>
             </div>

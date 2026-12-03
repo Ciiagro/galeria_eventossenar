@@ -249,3 +249,11 @@ export function MegaphoneIcon({ className = base }: IconProps) {
     </svg>
   );
 }
+
+export function BellIcon({ className = "h-4 w-4" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+      <path d="M12 2a1.5 1.5 0 0 0-1.5 1.5v.7A6.5 6.5 0 0 0 5.5 10.5v3.3c0 .5-.2 1-.6 1.4l-1 1.1A1 1 0 0 0 4.6 18h14.8a1 1 0 0 0 .7-1.7l-1-1.1c-.4-.4-.6-.9-.6-1.4v-3.3a6.5 6.5 0 0 0-5-6.3v-.7A1.5 1.5 0 0 0 12 2Zm0 20a2.5 2.5 0 0 0 2.4-1.8H9.6A2.5 2.5 0 0 0 12 22Z" />
+    </svg>
+  );
+}

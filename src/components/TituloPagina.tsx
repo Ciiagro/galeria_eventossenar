@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { usePerfil } from "@/lib/usePerfil";
 import { corDoItem, linkAtivo, montarLinks } from "@/lib/menu";
@@ -25,6 +26,15 @@ export function TituloPagina({
 
   const links = montarLinks(perfil);
   const indice = carregando ? -1 : links.findIndex((l) => linkAtivo(l, pathname));
+
+  // cor clarinha do cabeçalho das tabelas da página = a cor do título (usada como var(--tab-fundo))
+  const corTabela = indice >= 0 ? corDoItem(indice).barra : null;
+  useEffect(() => {
+    if (!corTabela) return;
+    document.documentElement.style.setProperty("--tab-fundo", `color-mix(in srgb, ${corTabela} 16%, white)`);
+    document.documentElement.style.setProperty("--tab-cor", corTabela);
+    return () => { document.documentElement.style.removeProperty("--tab-fundo"); document.documentElement.style.removeProperty("--tab-cor"); };
+  }, [corTabela]);
 
   if (carregando) {
     return <div aria-hidden="true" className={`h-[76px] animate-pulse rounded-2xl bg-black/[0.05] ${className}`} />;

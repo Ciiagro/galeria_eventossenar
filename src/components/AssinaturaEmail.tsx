@@ -10,7 +10,7 @@ type Pedido = {
   atualizado: boolean; todos_assinaram: boolean; signatarios: Signatario[];
 };
 type Estado = {
-  configurado: boolean; papeis_ativos?: string[]; papeis_opcionais?: string[]; pedido: Pedido | null;
+  configurado: boolean; modo_teste?: boolean; papeis_ativos?: string[]; papeis_opcionais?: string[]; pedido: Pedido | null;
   sugestoes: Record<string, { nome?: string; email?: string; cpf?: string | null; sindicato_nome?: string | null; fixo?: boolean; cpf_fixo?: boolean }>;
 };
 
@@ -31,12 +31,12 @@ const ROTULO_CAMPO = "mb-1 block text-sm font-medium text-brand-dark";
 
 // Bloco da etapa "Termo assinado": envia o termo por e-mail para os 3 assinarem e acompanha quem já assinou.
 export function AssinaturaEmail({
-  prefeitoNome, prefeitoEmail, secretarioNome, secretarioEmail, coordenadorNome, coordenadorEmail, pronto, motivoBloqueio, somenteLeitura, salvarAntes, onConcluido,
+  prefeitoNome, prefeitoEmail, secretarioNome, secretarioEmail, coordenadorNome, coordenadorEmail, pronto, motivoBloqueio, somenteLeitura, salvarAntes, onConcluido, onEmAndamento,
   abrirTermo, abrindoTermo, declaracao, onDeclaracao, vistoAssinado, onAbrirAssinado, onBaixarAssinado,
 }: {
   prefeitoNome: string; prefeitoEmail: string; secretarioNome: string; secretarioEmail: string; coordenadorNome: string; coordenadorEmail: string;
   pronto: boolean; motivoBloqueio?: string; somenteLeitura: boolean;
-  salvarAntes: () => Promise<void>; onConcluido: () => void;
+  salvarAntes: () => Promise<void>; onConcluido: () => void; onEmAndamento?: (emAndamento: boolean) => void;
   abrirTermo: () => Promise<boolean>; abrindoTermo: boolean;
   declaracao: boolean; onDeclaracao: (aceita: boolean) => void;
   vistoAssinado: boolean; onAbrirAssinado: () => void; onBaixarAssinado: () => void;
@@ -47,6 +47,8 @@ export function AssinaturaEmail({
   const [ocupado, setOcupado] = useState(false);
   const [emailPrefeito, setEmailPrefeito] = useState(prefeitoEmail);
   const [emailSecretario, setEmailSecretario] = useState(secretarioEmail);
+  const [incluir, setIncluir] = useState<Record<string, boolean>>({}); // quem, além do coordenador, vai assinar (escolha do coordenador)
+  const marcou = (papel: string) => Boolean(incluir[papel]);
   const sindFixo = Boolean(estado?.sugestoes?.sindicato?.fixo); // nome e e-mail vêm do cadastro do sindicato (definidos pela administração)
   const sindCpfFixo = Boolean(estado?.sugestoes?.sindicato?.cpf_fixo);
   const [sindNome, setSindNome] = useState("");
@@ -89,6 +91,7 @@ export function AssinaturaEmail({
 
   const pedido = estado?.pedido ?? null;
   const emAndamento = pedido?.status === "pendente";
+  useEffect(() => { onEmAndamento?.(emAndamento); }, [emAndamento]); // eslint-disable-line react-hooks/exhaustive-deps
   const concluido = pedido?.status === "concluido";
 
   // um pedido ativo só existe porque a declaração foi marcada antes do envio: mantém marcada ao reabrir a ficha
@@ -126,7 +129,7 @@ export function AssinaturaEmail({
     await agir(async () => {
       await salvarAntes(); // o termo é montado a partir da ficha salva
       const r = await apiPost("/api/adesao/assinaturas/enviar", {
-        prefeito_email: emailPrefeito, secretario_email: emailSecretario, sindicato_nome: sindNome, sindicato_email: sindEmail, sindicato_cpf: sindCpf,
+        incluir: (["prefeito", "secretario", "sindicato"] as const).filter((p) => marcou(p)), prefeito_email: marcou("prefeito") ? emailPrefeito : "", secretario_email: emailSecretario, sindicato_nome: sindNome, sindicato_email: sindEmail, sindicato_cpf: sindCpf,
       });
       if (r.falhas?.length) {
         setErro(`Não consegui enviar para: ${r.falhas.map((f: any) => f.email).join(", ")}. ${r.falhas[0]?.motivo ?? ""} Confira o endereço e use "Reenviar".`);
@@ -186,9 +189,15 @@ export function AssinaturaEmail({
   const pedeSecretario = ativos.includes("secretario");
   const pedeSindicato = ativos.includes("sindicato");
   const prefeitoOpcional = (estado.papeis_opcionais ?? ["prefeito"]).includes("prefeito");
-  const sosCoordenador = !pedeSecretario && !pedeSindicato && (!pedePrefeito || prefeitoOpcional);
-  const camposOk = (!pedePrefeito || prefeitoOpcional || Boolean(emailPrefeito)) && (!pedeSecretario || Boolean(emailSecretario))
-    && (!pedeSindicato || Boolean(sindNome && sindEmail && sindCpf.replace(/\D/g, "").length === 11));
+  const opcionais = (estado.papeis_opcionais ?? ["prefeito"]) as string[];
+  const secretarioOpcional = opcionais.includes("secretario");
+  const sindicatoOpcional = opcionais.includes("sindicato");
+  const usaPrefeito = pedePrefeito && (!prefeitoOpcional || marcou("prefeito"));
+  const usaSecretario = pedeSecretario && (!secretarioOpcional || marcou("secretario"));
+  const usaSindicato = pedeSindicato && (!sindicatoOpcional || marcou("sindicato"));
+  const sosCoordenador = !usaPrefeito && !usaSecretario && !usaSindicato;
+  const camposOk = (!usaPrefeito || Boolean(emailPrefeito)) && (!usaSecretario || Boolean(emailSecretario))
+    && (!usaSindicato || Boolean(sindNome && sindEmail && sindCpf.replace(/\D/g, "").length === 11));
   const outrosRotulos = [pedePrefeito && !prefeitoOpcional && "prefeito(a)", pedeSecretario && "secretário(a) de educação", pedeSindicato && "presidente do sindicato"].filter(Boolean) as string[];
 
   const mostrarFormulario = !somenteLeitura && (!pedido || pedido.status === "cancelado" || refazendo || (concluido && !pedido.atualizado));
@@ -238,9 +247,6 @@ export function AssinaturaEmail({
                   className="rounded-lg border border-brand-light bg-white px-4 py-2 text-sm font-semibold text-brand-light hover:bg-brand-light/5">
                   Baixar o PDF
                 </button>
-                <span className={`text-xs font-semibold ${vistoAssinado ? "text-[#17613B]" : "text-[#6E4B00]"}`}>
-                  {vistoAssinado ? "✓ Você já abriu o termo assinado" : "Falta abrir ou baixar o termo assinado para poder enviar a adesão"}
-                </span>
               </div>
             </div>
           )}
@@ -275,6 +281,13 @@ export function AssinaturaEmail({
                 ) : emAndamento && !somenteLeitura ? (
                   <div className="flex items-center gap-2">
                     <span className="rounded-full bg-[#EFEDE4] px-3 py-1 text-xs font-semibold text-[#4A453A]">Aguardando</span>
+                    {estado.modo_teste && (
+                      <button type="button" disabled={ocupado} onClick={() => agir(() => apiPost("/api/adesao/assinaturas/simular", { papel: s.papel }), "Assinatura simulada (modo de teste).")}
+                        className="rounded-lg border border-dashed border-amber-600 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+                        title="Só aparece no modo de teste: registra a assinatura sem abrir o e-mail">
+                        Simular assinatura
+                      </button>
+                    )}
                     <button type="button" disabled={ocupado} onClick={() => reenviar(s.papel)} className="text-xs font-semibold text-brand-light underline disabled:opacity-50">Reenviar</button>
                     <button type="button" disabled={ocupado} onClick={() => setCorrigindo({ papel: s.papel, email: s.email })} className="text-xs font-semibold text-brand-dark/70 underline disabled:opacity-50">Trocar e-mail</button>
                   </div>
@@ -343,19 +356,36 @@ export function AssinaturaEmail({
             </h4>
             <fieldset disabled={!conferiu} className="mt-3 space-y-3">
               <div className="grid gap-3 sm:grid-cols-2">
-                {pedePrefeito && (
+                <div className="sm:col-span-2">
+                  <p className={ROTULO_CAMPO}>Quem vai assinar?</p>
+                  <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-brand-dark">
+                    <label className="inline-flex items-center gap-2">
+                      <input type="checkbox" checked disabled className="h-4 w-4 accent-[#1E4632]" />
+                      <span>Coordenador(a) <span className="text-brand-dark/60">(obrigatório)</span></span>
+                    </label>
+                    {([["prefeito", "Prefeito(a)", pedePrefeito && prefeitoOpcional], ["secretario", "Secretário(a) de Educação", pedeSecretario && secretarioOpcional], ["sindicato", "Presidente do sindicato", pedeSindicato && sindicatoOpcional]] as [string, string, boolean][])
+                      .filter(([, , mostra]) => mostra)
+                      .map(([papel, rotulo]) => (
+                        <label key={papel} className="inline-flex cursor-pointer items-center gap-2">
+                          <input type="checkbox" checked={marcou(papel)} onChange={(e) => setIncluir((x) => ({ ...x, [papel]: e.target.checked }))} className="h-4 w-4 accent-[#1E4632]" />
+                          <span>{rotulo} <span className="text-brand-dark/60">(opcional)</span></span>
+                        </label>
+                      ))}
+                  </div>
+                </div>
+                {usaPrefeito && (
                   <label className="sm:col-span-2">
-                    <span className={ROTULO_CAMPO}>E-mail de {prefeitoNome ? <strong>{prefeitoNome}</strong> : "Prefeito(a)"} <span className="font-normal text-brand-dark/60">(Prefeito(a){prefeitoOpcional ? " — assinatura opcional; deixe em branco para não enviar" : ""})</span></span>
+                    <span className={ROTULO_CAMPO}>E-mail de {prefeitoNome ? <strong>{prefeitoNome}</strong> : "Prefeito(a)"} <span className="font-normal text-brand-dark/60">(Prefeito(a))</span></span>
                     <input type="email" value={emailPrefeito} onChange={(e) => setEmailPrefeito(e.target.value)} className={CAMPO} placeholder="email do(a) prefeito(a)" />
                   </label>
                 )}
-                {pedeSecretario && (
+                {usaSecretario && (
                   <label className="sm:col-span-2">
                     <span className={ROTULO_CAMPO}>E-mail de {secretarioNome ? <strong>{secretarioNome}</strong> : "Secretário(a) de Educação"} <span className="font-normal text-brand-dark/60">(Secretário(a) de Educação)</span></span>
                     <input type="email" value={emailSecretario} onChange={(e) => setEmailSecretario(e.target.value)} className={CAMPO} placeholder="email do(a) secretário(a) de educação" />
                   </label>
                 )}
-                {pedeSindicato && (
+                {usaSindicato && (
                   <>
                     {estado.sugestoes?.sindicato?.sindicato_nome && (
                       <p className="text-sm text-brand-dark/80 sm:col-span-2">

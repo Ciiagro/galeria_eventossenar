@@ -16,7 +16,7 @@ const CAMPO =
 // Nome, CPF e e-mail ficam com a administração (aparecem nos termos assinados e o e-mail é o login).
 export default function MeusDadosPage() {
   const { perfil, carregando } = usePerfil();
-  const [dados, setDados] = useState<{ nome: string | null; email: string | null; tem_foto: boolean | null } | null>(null);
+  const [dados, setDados] = useState<{ nome: string | null; cpf?: string | null; email: string | null; tem_foto: boolean | null } | null>(null);
   const [tel1, setTel1] = useState("");
   const [tel2, setTel2] = useState("");
   const [fotoNova, setFotoNova] = useState("");
@@ -72,7 +72,7 @@ export default function MeusDadosPage() {
   }
 
   return (
-    <div className="max-w-2xl p-4 sm:p-8">
+    <div className="max-w-[112.5rem] p-4 sm:p-8">
       <div className="rounded-2xl border border-black/5 bg-white p-4 shadow-sm sm:p-5">
         <TituloPagina descricao="Coloque a sua foto e mantenha seus telefones e sua senha em dia.">Meus dados</TituloPagina>
         {carregando ? null : perfil?.role !== "municipio" ? (
@@ -100,10 +100,13 @@ export default function MeusDadosPage() {
               </div>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="sm:col-span-2 text-sm text-brand-dark/80">
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="sm:col-span-2 xl:col-span-4 text-sm text-brand-dark/80">
                 <p><strong>{dados?.nome ?? perfil?.nome ?? ""}</strong></p>
-                <p className="text-xs text-brand-dark/65">{dados?.email ?? perfil?.email ?? ""} · nome, CPF e e-mail só a administração altera.</p>
+                <p className="text-xs text-brand-dark/65">
+                  {dados?.cpf ? `CPF ${String(dados.cpf).replace(/\D/g, "").replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4")} · ` : ""}
+                  {dados?.email ?? perfil?.email ?? ""} · nome, CPF e e-mail só a administração altera.
+                </p>
               </div>
               <label className="text-sm font-semibold text-brand-dark">Telefone principal
                 <input required inputMode="tel" value={tel1} onChange={(e) => setTel1(mascaraTelefone(e.target.value))} placeholder="(00) 00000-0000" className={`${CAMPO} mt-1 font-normal`} />

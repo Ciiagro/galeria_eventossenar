@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { SearchIcon } from "@/components/icons";
+import { BellIcon, SearchIcon } from "@/components/icons";
 
 // ================================================================
 // Filtros padrão do sistema (modelo: tela de Documentos / Painel de Aprovação).
@@ -17,7 +17,7 @@ export const CLASSE_SELECT =
 const CLASSE_BUSCA =
   "w-full border border-black/10 rounded-lg pl-9 pr-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-light/30";
 
-export type ItemAba<T extends string> = { valor: T; rotulo: string; contagem?: number | string };
+export type ItemAba<T extends string> = { valor: T; rotulo: string; contagem?: number | string; sino?: boolean; destaque?: boolean };
 
 export function Abas<T extends string>({
   abas,
@@ -40,10 +40,11 @@ export function Abas<T extends string>({
             key={a.rotulo}
             type="button"
             onClick={() => onChange(a.valor)}
-            className={`whitespace-nowrap px-3 py-2.5 text-sm font-semibold border-b-2 sm:px-4 transition-colors ${
+            className={`whitespace-nowrap rounded-t-lg px-3 py-2.5 text-sm font-semibold border-b-2 sm:px-4 transition-colors ${a.destaque ? "bg-[#C9E4D6]/60 " : ""}${
               valor === a.valor ? "border-brand-light text-brand-light" : "border-transparent text-brand-dark/75 hover:text-brand-dark"
             }`}
           >
+            {a.sino && <BellIcon className="mr-1.5 inline h-4 w-4 -translate-y-px animate-pulse text-[#E8590C]" />}
             {a.rotulo}
             {a.contagem !== undefined ? ` (${a.contagem})` : ""}
           </button>

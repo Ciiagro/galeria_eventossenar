@@ -198,6 +198,11 @@ export default function EscolasPage() {
           descricao="Complete o cadastro das escolas do programa (nome, tipo, endereço e localização) ou cadastre uma escola que ainda não está na lista."
           acao={
             <div className="flex items-center gap-3">
+          {perfil?.role === "municipio" && (
+            <Link href="/escolas/ficha" className="whitespace-nowrap rounded-lg border border-brand-light px-4 py-2.5 text-sm font-semibold text-brand-light hover:bg-brand-light/5 transition-colors">
+              Ficha com foto (imprimir)
+            </Link>
+          )}
           {municipioId && !criando && (
             <button
               type="button"

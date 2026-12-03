@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabaseBrowserClient";
 import { esquecerPerfilSalvo, usePerfil } from "@/lib/usePerfil";
-import { LogoutIcon, ImageIcon, MapPinIcon } from "@/components/icons";
+import { BellIcon, LogoutIcon, ImageIcon, MapPinIcon } from "@/components/icons";
 import { montarLinks, linkAtivo, CORES_ICONES } from "@/lib/menu";
 import { apiGet, apiGetCache, ROTULO_PAPEL } from "@/lib/api";
 import { FotoCoordenador } from "@/components/FotoCoordenador";
@@ -44,6 +44,24 @@ export function Sidebar() {
     window.addEventListener("focus", atualizar);
     return () => { montado = false; window.clearInterval(intervalo); window.removeEventListener("focus", atualizar); };
   }, [ehApoioRelatorios, pathname]);
+
+  // Administrador: termos de adesão esperando análise (sininho ao lado do item "Termo de Adesão")
+  const [termosParaAnalisar, setTermosParaAnalisar] = useState(0);
+  const ehAdmin = perfil?.role === "admin";
+  useEffect(() => {
+    if (!ehAdmin) { setTermosParaAnalisar(0); return; }
+    let montado = true;
+    function atualizar() {
+      if (document.hidden) return;
+      apiGet("/api/admin/adesoes")
+        .then((r) => { if (montado && Array.isArray(r)) setTermosParaAnalisar(r.filter((a: { status?: string }) => a.status === "enviada").length); })
+        .catch(() => null);
+    }
+    atualizar();
+    const intervalo = window.setInterval(atualizar, 60000);
+    window.addEventListener("focus", atualizar);
+    return () => { montado = false; window.clearInterval(intervalo); window.removeEventListener("focus", atualizar); };
+  }, [ehAdmin, pathname]);
 
   // Comunicados novos (para quem recebe: coordenador e equipe de apoio): contador ao lado do item do menu
   const [comunicadosNovos, setComunicadosNovos] = useState(0);
@@ -166,6 +184,11 @@ export function Sidebar() {
                 {href === "/analise" && paraAnalisar > 0 && (
                   <span className="ml-auto rounded-full bg-status-pendente px-2 py-0.5 text-xs font-bold text-white" title={`${paraAnalisar} para analisar`}>
                     {paraAnalisar}
+                  </span>
+                )}
+                {href === "/admin/termo-adesao" && termosParaAnalisar > 0 && (
+                  <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-[#E8590C] px-2 py-0.5 text-xs font-bold text-white" title={`${termosParaAnalisar} termo(s) para analisar`}>
+                    <BellIcon className="h-3.5 w-3.5 animate-pulse" />{termosParaAnalisar}
                   </span>
                 )}
                 {href === "/comunicados" && comunicadosNovos > 0 && (

@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiAbrirArquivo, apiGet, apiPost } from "@/lib/api";
 import { AdminGuard } from "@/components/AdminGuard";
 import { mascaraCpf } from "@/lib/mascaras";
-import { PdfIcon } from "@/components/icons";
+import { BellIcon, PdfIcon } from "@/components/icons";
 import { Abas, BarraFiltros, CampoBusca, CLASSE_SELECT, SeletorOrdem } from "@/components/Filtros";
 import { Paginacao } from "@/components/Paginacao";
 
@@ -46,7 +46,7 @@ const MOTIVOS = [
   "O termo assinado está incompleto: faltam assinaturas.",
 ];
 // Selos e botão têm o mesmo tamanho (altura 36px) e só cantos arredondados, para alinhar na linha
-const SELO = "inline-flex h-8 items-center justify-center gap-1 rounded-full px-3 text-xs font-bold";
+const SELO = "inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-xs font-bold";
 const BOTAO_TERMO =
   "inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#1E4632] text-white shadow-md transition hover:-translate-y-0.5 hover:bg-[#245A3E]";
 const FILTROS: { valor: Filtro; nome: string }[] = [
@@ -57,6 +57,13 @@ const FILTROS: { valor: Filtro; nome: string }[] = [
   { valor: "rascunho", nome: "Rascunhos" },
   { valor: "todas", nome: "Todas" },
 ];
+
+// "Chegou agora": ficha criada nas últimas 48 horas (ganha fundo verde clarinho e a etiqueta "Novo")
+function chegouAgora(a: Linha) {
+  const c = (a as { created_at?: string | null }).created_at;
+  const t = c ? new Date(c).getTime() : NaN;
+  return !isNaN(t) && Date.now() - t < 48 * 3600 * 1000;
+}
 
 type Ordem = "recentes" | "antigos";
 const POR_PAGINA_PADRAO = 10;
@@ -115,7 +122,7 @@ function Dado({ rotulo, valor }: { rotulo: string; valor?: string | null }) {
 
 function TermoAdesao() {
   const [lista, setLista] = useState<Linha[] | null>(null);
-  const [filtro, setFiltro] = useState<Filtro>("enviada");
+  const [filtro, setFiltro] = useState<Filtro>("todas");
   const [ordem, setOrdem] = useState<Ordem>("recentes");
   const [filtroMunicipio, setFiltroMunicipio] = useState("");
   const [busca, setBusca] = useState("");
@@ -215,6 +222,8 @@ function TermoAdesao() {
             valor: f.valor,
             rotulo: f.nome,
             contagem: doFiltro.filter((a) => combina(a, f.valor)).length,
+            sino: f.valor === "enviada" && doFiltro.some((a) => a.status === "enviada"),
+            destaque: f.valor !== "todas" && f.valor !== "aprovada" && doFiltro.some((a) => combina(a, f.valor) && chegouAgora(a)),
           }))}
           valor={filtro}
           onChange={setFiltro}
@@ -253,21 +262,26 @@ function TermoAdesao() {
                 <div className="flex flex-col gap-2 px-3 py-2 xl:flex-row xl:items-center xl:justify-between">
                 <button type="button" onClick={() => abrir(a.id)} className="min-w-0 flex-1 text-left [overflow-wrap:anywhere]" aria-expanded={aberto}>
                   <div className="min-w-0">
-                    <p className="text-[0.9375rem] font-extrabold text-[#0F2A1C] leading-tight">{a.municipio_nome ?? "Município não escolhido"}</p>
+                    <p className="flex items-center gap-1.5 text-[0.9375rem] font-extrabold text-[#0F2A1C] leading-tight">
+                      {a.municipio_nome ?? "Município não escolhido"}
+                      {a.status === "enviada" && <span title="Aguardando a sua análise"><BellIcon className="h-4 w-4 animate-pulse text-[#E8590C]" /></span>}
+                    </p>
                     <p className="text-[0.8125rem] font-medium text-brand-dark">
                       {a.coordenador_nome ?? "—"}
                     </p>
                     <p className="text-xs text-brand-dark/80">
-                      {a.total_escolas_informado ?? 0} escolas · {a.total_professores_informado ?? 0} professores · {dataBr(a.enviada_em)}
+                      {a.total_escolas_informado ?? 0} escolas · {a.total_professores_informado ?? 0} professores{a.enviada_em ? ` · enviada em ${dataBr(a.enviada_em)}` : ""}
                     </p>
                   </div>
                 </button>
                 <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  {!(a.status === "rascunho" && a.assinatura?.status === "pendente") && (
                   <span className={`${SELO} w-32`}
                     title={faltaParaValer(a).length > 0 ? `Falta: ${faltaParaValer(a).join("; ")}` : undefined}
                     style={a.status === "rascunho" && a.observacao_admin ? { background: "#FFE8D9", color: "#8A2A00" } : faltaParaValer(a).length > 0 ? { background: "#FFE3A0", color: "#6B4000" } : { background: r.fundo, color: r.cor }}>
                     {a.status === "rascunho" && a.observacao_admin ? "Devolvida para correção" : faltaParaValer(a).length > 0 ? "Pendente" : r.texto}
                   </span>
+                  )}
                   {a.status !== "rascunho" && (
                     a.compromisso_assinado_em && a.coordenador_id ? (
                       <button type="button"
@@ -285,7 +299,8 @@ function TermoAdesao() {
                     )
                   )}
                   {a.assinatura?.status === "pendente" && (
-                    <span className={`${SELO} w-28`} style={{ background: "#FFE3A0", color: "#6B4000" }} title="Termo enviado por e-mail; aguardando assinaturas">
+                    <span className={`${SELO} min-w-[8.5rem]`} style={{ background: "#FFE3A0", color: "#6B4000" }} title="Termo enviado por e-mail; aguardando assinaturas">
+                      <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
                       Assinando {a.assinatura.assinados}/{a.assinatura.total}
                     </span>
                   )}
@@ -293,13 +308,9 @@ function TermoAdesao() {
                     <span className="group relative">
                       <span className={`${SELO} min-w-[6rem] cursor-help`}
                         style={a.termo_assinado_nome ? { background: "#CDEBD4", color: "#0E5A2D" } : { background: "#EFEDE4", color: "#4A453A" }}>
-                        {a.termo_assinado_nome
-                          ? (a.assinatura?.status === "concluido" && faltamPorEmail(a).length > 0
-                              ? `✓ Adesão ${PAPEIS_DO_TERMO.length - faltamPorEmail(a).length}/${PAPEIS_DO_TERMO.length}`
-                              : "✓ Adesão")
-                          : "Adesão pendente"}
+                        {a.termo_assinado_nome ? "✓ Adesão" : "Adesão pendente"}
                       </span>
-                      {a.termo_assinado_nome && a.assinatura?.status === "concluido" && faltamPorEmail(a).length > 0 && (
+                      {false && a.termo_assinado_nome && a.assinatura?.status === "concluido" && faltamPorEmail(a).length > 0 && (
                         <span className="pointer-events-none absolute right-0 top-full z-30 mt-1 hidden w-72 rounded-xl border border-black/10 bg-white p-3 text-left text-xs leading-relaxed text-brand-dark shadow-xl group-hover:block">
                           <strong className="block text-sm">Assinaturas do termo de adesão</strong>
                           {PAPEIS_DO_TERMO.map((papel) => {

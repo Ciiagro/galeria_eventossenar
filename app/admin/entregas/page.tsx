@@ -227,12 +227,12 @@ function Entregas() {
             </p>
             <div className="overflow-x-auto rounded-2xl border border-[#CFE6D8] shadow-sm">
               <table className="w-full min-w-[900px] border-collapse text-left text-sm">
-                <thead className="bg-[#1E4632] text-white">
+                <thead className="bg-[var(--tab-fundo,#E8E6FA)] text-black">
                   <tr>
                     <th className="px-4 py-2.5 text-center font-bold">#</th>
                     <th className="px-4 py-2.5 font-bold">Município / Coordenador</th>
                     <th className="px-4 py-2.5 font-bold">Nota</th>
-                    {gruposRanking.map(([nome]) => (<th key={nome} className="border-l border-white/15 px-3 py-2.5 text-center font-bold">{nome}</th>))}
+                    {gruposRanking.map(([nome]) => (<th key={nome} className="border-l border-black/10 px-3 py-2.5 text-center font-bold">{nome}</th>))}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#DCEBE2]">
@@ -294,22 +294,22 @@ function Entregas() {
         {emGrade && dados && linhas.length > 0 && (
           <div className="mt-5 overflow-x-auto rounded-2xl border border-[#CFE6D8] shadow-sm">
             <table className="w-full min-w-[900px] border-collapse text-left text-sm">
-              <thead className="bg-[#1E4632]">
+              <thead className="bg-[var(--tab-fundo,#E8E6FA)]">
                 <tr>
-                  <th rowSpan={2} className="sticky left-0 z-10 bg-[#1E4632] px-5 py-2 align-middle text-base font-bold text-white"><span className="inline-flex items-center gap-2.5"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 text-white"><BuildingIcon className="h-5 w-5" /></span>Município</span></th>
+                  <th rowSpan={2} className="sticky left-0 z-10 bg-[var(--tab-fundo,#E8E6FA)] px-5 py-2 align-middle text-base font-bold text-black"><span className="inline-flex items-center gap-2.5"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-black/10 text-black"><BuildingIcon className="h-5 w-5" /></span>Município</span></th>
                   {grupos.map(([nome, cols]) => (
-                    <th key={nome} colSpan={cols.length} className="border-l border-white/15 px-3 py-2 text-center font-bold text-white">
+                    <th key={nome} colSpan={cols.length} className="border-l border-black/10 px-3 py-2 text-center font-bold text-black">
                       <span className="inline-flex items-center gap-1.5 text-[0.9375rem]">
-                        {cols[0].prazo ? <CalendarIcon className="h-5 w-5 text-[#9EE0B8]" /> : <FileTextIcon className="h-5 w-5 text-[#9EE0B8]" />}
+                        {cols[0].prazo ? <CalendarIcon className="h-5 w-5 text-black/70" /> : <FileTextIcon className="h-5 w-5 text-black/70" />}
                         {nome}
                       </span>
-                      <span className="mt-0.5 block text-xs font-normal text-white/70">{cols[0].prazo ? `até ${mesBR(cols[0].prazo)}` : "documento final"}</span>
+                      <span className="mt-0.5 block text-xs font-normal text-black/60">{cols[0].prazo ? `até ${mesBR(cols[0].prazo)}` : "documento final"}</span>
                     </th>
                   ))}
                 </tr>
                 <tr>
                   {grupos.flatMap(([, cols]) => cols).map((c) => (
-                    <th key={c.nome} className="border-l border-white/15 border-t border-t-white/15 bg-[#1E4632] px-3 py-1 text-center text-xs font-semibold text-white/90">
+                    <th key={c.nome} className="border-l border-black/10 border-t border-t-black/10 bg-[var(--tab-fundo,#E8E6FA)] px-3 py-1 text-center text-xs font-semibold text-black">
                       {c.nome.startsWith("Relatório") ? "Relatório" : c.nome.startsWith("Lista") ? "Lista" : "Portfólio"}
                     </th>
                   ))}

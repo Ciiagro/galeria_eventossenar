@@ -257,7 +257,7 @@ export function TermoDocumento({ id, voltarHref }: { id?: string; voltarHref: st
       {a.status === "rascunho" && (
         <div className="mx-auto mb-3 w-full max-w-[210mm] px-3 print:hidden">
           <div className="rounded-lg bg-[#FFF3CC] px-4 py-2.5 text-sm font-semibold text-[#6E4B00]">
-            Termo para conferência. Para colher as assinaturas, use "Enviar para assinatura por e-mail" na ficha (etapa 5) ou salve em PDF, assine digitalmente (prefeito, secretário de educação, presidente do sindicato e coordenador) e anexe o PDF assinado antes de enviar a adesão.
+            Termo para conferência. Para colher as assinaturas, use "Enviar para assinatura por e-mail" na ficha (etapa 6) ou salve em PDF, assine digitalmente (prefeito, secretário de educação, presidente do sindicato e coordenador) e anexe o PDF assinado antes de enviar a adesão.
           </div>
         </div>
       )}

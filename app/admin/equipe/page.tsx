@@ -70,12 +70,12 @@ function ThVerde({ col, ordem, onOrdem, icone, children, className = "" }: {
   const ativo = col && ordem?.col === col;
   const conteudo = (<><span className="opacity-90">{icone}</span>{children}</>);
   return (
-    <th className={`px-4 py-2.5 text-sm font-bold text-white ${className}`} aria-sort={ativo ? (ordem!.dir === "asc" ? "ascending" : "descending") : undefined}>
+    <th className={`px-4 py-2.5 text-sm font-bold text-black ${className}`} aria-sort={ativo ? (ordem!.dir === "asc" ? "ascending" : "descending") : undefined}>
       {col && onOrdem ? (
         <button type="button" onClick={() => onOrdem({ col, dir: ativo && ordem!.dir === "asc" ? "desc" : "asc" })}
-          className="group inline-flex items-center gap-2 text-sm font-bold text-white hover:text-white/80">
+          className="group inline-flex items-center gap-2 text-sm font-bold text-black hover:text-black/70">
           {conteudo}
-          <span className={`text-[0.5625rem] leading-none ${ativo ? "text-white" : "text-white/40 group-hover:text-white/80"}`} aria-hidden>
+          <span className={`text-[0.5625rem] leading-none ${ativo ? "text-black" : "text-black/40 group-hover:text-black/80"}`} aria-hidden>
             {ativo ? (ordem!.dir === "asc" ? "▲" : "▼") : "⇅"}
           </span>
         </button>
@@ -254,7 +254,7 @@ function EquipePage() {
           aviso = `Os dados foram salvos, mas a foto não: ${errFoto instanceof Error ? errFoto.message : "tente de novo."}`;
         }
       }
-      setMensagem(aviso ?? (editandoId ? "Dados salvos." : "Usuário criado. Passe o e-mail e a senha para a pessoa entrar."));
+      setMensagem(aviso ?? (editandoId ? null : "Usuário criado. Passe o e-mail e a senha para a pessoa entrar."));
       setFormAberto(false);
       await carregar();
     } catch (err) {
@@ -309,7 +309,7 @@ function EquipePage() {
               </button>
             </div>
 
-            <fieldset>
+            <fieldset className={editandoId ? "hidden" : undefined}>
               <legend className="mb-2 text-sm font-semibold text-brand-dark">Perfil</legend>
               <div className="grid gap-2 sm:grid-cols-3">
                 {PAPEIS.map((p) => (
@@ -428,7 +428,7 @@ function EquipePage() {
           </form>
         )}
 
-        {equipe && equipe.length > 0 && (
+        {equipe && equipe.length > 0 && !(formAberto && editandoId) && (
           <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Filtrar por perfil">
             {([{ valor: "todos", titulo: "Todos", cor: "#1D3B2F", fundo: "#EEF3EF" }, ...PAPEIS] as { valor: PapelApoio | "todos"; titulo: string; cor: string; fundo: string }[]).map((p) => {
               const qtd = p.valor === "todos" ? equipe.length : equipe.filter((m) => m.role === p.valor).length;
@@ -440,18 +440,18 @@ function EquipePage() {
                   onClick={() => setFiltroPapel(p.valor)}
                   aria-pressed={ativo}
                   className="inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-bold shadow-sm transition hover:-translate-y-0.5"
-                  style={ativo ? { borderColor: "#1E4632", background: "#1E4632", color: "#fff" } : { borderColor: "rgba(0,0,0,0.1)", background: "#fff", color: "#3d4a43" }}
+                  style={ativo ? { borderColor: "#A9A3E8", background: "var(--tab-fundo, #E8E6FA)", color: "#000" } : { borderColor: "rgba(0,0,0,0.1)", background: "#fff", color: "#3d4a43" }}
                 >
                   <IconePapel papel={p.valor} className="h-4 w-4" />
                   {p.titulo}
-                  <span className="rounded-full px-2 py-0.5 text-xs font-bold" style={ativo ? { background: "rgba(255,255,255,0.22)", color: "#fff" } : { background: p.fundo, color: p.cor }}>{qtd}</span>
+                  <span className="rounded-full px-2 py-0.5 text-xs font-bold" style={ativo ? { background: "#fff", color: "#000" } : { background: p.fundo, color: p.cor }}>{qtd}</span>
                 </button>
               );
             })}
           </div>
         )}
 
-        {equipe && equipe.length > 0 && (
+        {equipe && equipe.length > 0 && !(formAberto && editandoId) && (
           <BarraFiltros
             className="mt-3"
             colunas="grid-cols-1 sm:max-w-md"
@@ -463,7 +463,7 @@ function EquipePage() {
           </BarraFiltros>
         )}
 
-        <div className="mt-3 space-y-3">
+        <div className={formAberto && editandoId ? "hidden" : "mt-3 space-y-3"}>
           {!equipe && <p className="text-sm text-brand-dark/75">Carregando...</p>}
           {equipe && equipe.length > 0 && equipeFiltrada?.length === 0 && (
             <div className="rounded-xl border border-dashed border-black/10 p-6 text-center text-sm text-brand-dark/75">
@@ -479,7 +479,7 @@ function EquipePage() {
             <div className="overflow-hidden rounded-2xl border border-black/10 bg-white shadow-md shadow-black/5">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="bg-[#1E4632]">
+                  <thead className="bg-[var(--tab-fundo,#E8E6FA)]">
                     <tr>
                       <ThVerde col="nome" ordem={ordemTabela} onOrdem={setOrdemTabela} icone={<UserIcon className="h-4 w-4" />}>Nome</ThVerde>
                       <ThVerde col="email" ordem={ordemTabela} onOrdem={setOrdemTabela} icone={<MailIcon className="h-4 w-4" />}>E-mail</ThVerde>

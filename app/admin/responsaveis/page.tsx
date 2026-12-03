@@ -37,7 +37,7 @@ const SITUACAO: Record<CadastroRecebido["adesao_status"], { texto: string; cor: 
   enviada: { texto: "Aguardando aprovação", cor: "#0F4C85", fundo: "#E2EFFB" },
   aprovada: { texto: "Aprovada", cor: "#17613B", fundo: "#E3F4EA" },
 };
-type Situacao = { ativo: boolean; compromisso_em: string | null; email?: string | null; cpf?: string | null; rg?: string | null; telefone1?: string | null; telefone2?: string | null; adesao_id?: string | null; adesao_status?: string | null; adesao_assinada?: boolean };
+type Situacao = { ativo: boolean; compromisso_em: string | null; cadastrado_em?: string | null; email?: string | null; cpf?: string | null; rg?: string | null; telefone1?: string | null; telefone2?: string | null; adesao_id?: string | null; adesao_status?: string | null; adesao_assinada?: boolean };
 // "Parado há N dias": só para quem ainda não enviou a adesão (sem ficha ou preenchendo)
 const diasParado = (iso?: string | null, status?: string | null) => {
   if (status && status !== "rascunho" && status !== "sem_ficha") return "";
@@ -148,7 +148,7 @@ function ResponsaveisPage() {
     return ordenar(lista, ordem, (m, col) => {
       const x = sit(m.responsavel_id);
       return col === "nome" ? m.responsavel_nome ?? "" : col === "email" ? m.responsavel_email ?? "" : col === "municipio" ? m.nome
-        : col === "cpf" ? x?.cpf ?? "" : col === "situacao" ? (x?.ativo === false ? "Desativado" : x?.compromisso_em && x?.adesao_assinada ? "Ativo" : "Pendente") : col === "compromisso" ? x?.compromisso_em ?? "" : "";
+        : col === "cpf" ? x?.cpf ?? "" : col === "situacao" ? (x?.ativo === false ? "Desativado" : x?.compromisso_em && x?.adesao_assinada ? "Ativo" : "Pendente") : col === "compromisso" ? x?.compromisso_em ?? "" : col === "cadastro" ? x?.cadastrado_em ?? "" : "";
     });
   }, [liberadosAtivos, busca, filtroMunicipio, ordem, situacao]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -337,7 +337,7 @@ function ResponsaveisPage() {
       setMensagem(
         r?.novo_usuario
           ? `Coordenador cadastrado${substituindo ? " (o anterior foi desativado e a ficha de adesão passou para o novo)" : ""}. O e-mail do termo de compromisso NÃO foi enviado: quando quiser, clique nos três pontinhos (⋮) dele em Liberados e escolha "Enviar termo de compromisso por e-mail".`
-          : "Responsável salvo."
+          : null
       );
       if (fotoNova) atualizarFotos(); // a foto nova aparece na hora, sem recarregar
       apiGet("/api/admin/coordenadores-situacao").then(setSituacao).catch(() => {});
@@ -645,7 +645,7 @@ ${tabelaEscolas}
         )}
 
         {aba === null && <p className="mt-5 text-sm text-brand-dark/75">Carregando...</p>}
-        {aba !== null && (responsaveis.length > 0 || (cadastros?.length ?? 0) > 0) && (
+        {aba !== null && !mostrarFormulario && (responsaveis.length > 0 || (cadastros?.length ?? 0) > 0) && (
           <>
             <Abas<"aguardando" | "liberados" | "desativados">
               className="mt-5"
@@ -672,7 +672,7 @@ ${tabelaEscolas}
           </>
         )}
 
-        {aba === "aguardando" && (
+        {aba === "aguardando" && !mostrarFormulario && (
           <div className="mt-3 space-y-3">
             <p className="text-sm text-brand-dark/75">
               Coordenadores que se cadastraram pelo link de adesão. O município é liberado quando você aprova a adesão deles em <strong>Termo de Adesão</strong>.
@@ -687,7 +687,7 @@ ${tabelaEscolas}
               <div className="overflow-hidden rounded-2xl border border-black/10 bg-white shadow-md shadow-black/5">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
-                    <thead className="bg-[#1E4632]">
+                    <thead className="bg-[var(--tab-fundo,#E8E6FA)]">
                       <tr>
                         <Th col="nome" ordem={ordem} onOrdem={setOrdem}>Nome</Th>
                         <Th col="email" ordem={ordem} onOrdem={setOrdem}>E-mail e telefone</Th>
@@ -746,7 +746,7 @@ ${tabelaEscolas}
           </div>
         )}
 
-        {aba === "desativados" && (
+        {aba === "desativados" && !mostrarFormulario && (
           <div className="mt-3 space-y-3">
             <p className="text-sm text-brand-dark/75">Coordenadores que perderam o acesso: desativados ou substituídos por outro no município. Nada é apagado.</p>
             {desativados.length === 0 && <div className="rounded-xl border border-dashed border-black/10 p-6 text-center text-sm text-brand-dark/75">Nenhum coordenador desativado.</div>}
@@ -754,7 +754,7 @@ ${tabelaEscolas}
               <div className="overflow-hidden rounded-2xl border border-black/10 bg-white shadow-md shadow-black/5">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
-                    <thead className="bg-[#1E4632]">
+                    <thead className="bg-[var(--tab-fundo,#E8E6FA)]">
                       <tr>
                         <Th>Nome</Th>
                         <Th>E-mail e telefone</Th>
@@ -802,7 +802,7 @@ ${tabelaEscolas}
           </div>
         )}
 
-        {aba === "liberados" && (
+        {aba === "liberados" && !mostrarFormulario && (
         <div className="mt-3 space-y-3">
           {carregando && <p className="text-sm text-brand-dark/75">Carregando...</p>}
           {!carregando && responsaveis.length === 0 && !mostrarFormulario && (
@@ -817,13 +817,14 @@ ${tabelaEscolas}
             <div className="overflow-hidden rounded-2xl border border-black/10 bg-white shadow-md shadow-black/5">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="bg-[#1E4632]">
+                  <thead className="bg-[var(--tab-fundo,#E8E6FA)]">
                     <tr>
                       <Th col="nome" ordem={ordem} onOrdem={setOrdem}>Coordenador</Th>
                       <Th col="email" ordem={ordem} onOrdem={setOrdem}>E-mail e telefone</Th>
                       <Th col="municipio" ordem={ordem} onOrdem={setOrdem}>Município</Th>
                       <Th col="situacao" ordem={ordem} onOrdem={setOrdem}>Acesso</Th>
                       <Th col="compromisso" ordem={ordem} onOrdem={setOrdem}>Compromisso</Th>
+                      <Th col="cadastro" ordem={ordem} onOrdem={setOrdem}>Cadastro</Th>
                       <Th className="text-right">Ações</Th>
                     </tr>
                   </thead>
@@ -863,6 +864,7 @@ ${tabelaEscolas}
                               ? <Pilula texto="Assinado" fundo="#E3F4EA" cor="#17613B" />
                               : <Pilula texto="Pendente" fundo="#FFF3CC" cor="#6E4B00" />}
                           </td>
+                          <td className="whitespace-nowrap px-4 py-2.5 text-brand-dark/80">{x?.cadastrado_em ? dataCurta(x.cadastrado_em) : "—"}</td>
                           <td className="px-4 py-2.5 text-right" onClick={(e) => e.stopPropagation()}><MenuAcoes rotulo={municipio.responsavel_nome ?? municipio.nome} itens={acoesDe(municipio)} /></td>
                         </tr>
                       );

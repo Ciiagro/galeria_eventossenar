@@ -117,7 +117,7 @@ function Pagina() {
             <div className="overflow-hidden rounded-2xl border border-black/10 bg-white shadow-md shadow-black/5">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="bg-[#1E4632]">
+                  <thead className="bg-[var(--tab-fundo,#E8E6FA)]">
                     <tr>
                       <Th col="municipio" ordem={ordem} onOrdem={setOrdem}>Município</Th>
                       <Th col="presidente" ordem={ordem} onOrdem={setOrdem}>Sindicato e presidente</Th>
