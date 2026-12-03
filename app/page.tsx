@@ -323,12 +323,12 @@ function Dashboard({ resumo, acoes, ciclos, cicloEfetivo, filtros, onFiltrosChan
         ))}
       </section>
 
-      <AtencaoProgresso pendentes={indicadores.documentos_pendentes} />
-
       <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[1fr_1.5fr]">
       <AlcancePrograma municipios={municipios} />
       <MapaMunicipios municipios={municipios} escolas={escolasFiltradas} />
       </div>
+
+      <AtencaoProgresso pendentes={indicadores.documentos_pendentes} />
 
       <p className="mb-1.5 px-1 text-xs font-semibold text-brand-dark/65">Os filtros abaixo valem para as ações pedagógicas e o mapa.</p>
       <section className="mb-4 rounded-2xl bg-white/80 px-4 py-3 shadow-sm ring-1 ring-black/5 sm:px-5">
