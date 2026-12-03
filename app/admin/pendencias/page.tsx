@@ -119,11 +119,7 @@ function PainelAprovacao() {
   useEffect(() => {
     carregar().then((lista) => {
       setAba((atual) => (atual === null ? (lista.some((d) => d.status === "pendente") ? "pendente" : "") : atual));
-      // abre no grupo que tem algo para validar (Documentos primeiro)
-      setGrupo((atual) => {
-        const pend = (g: boolean) => lista.some((d) => d.status === "pendente" && !d.arquivado && !validaApoio(d) && ehDocumentoPdf(d) === g);
-        return !pend(true) && pend(false) ? "acao" : atual;
-      });
+      // sempre abre em Relatórios (prioridade); o selo vermelho em Ações pedagógicas avisa se há algo a validar lá
     });
     const intervalo = window.setInterval(() => {
       // não recarrega enquanto a pessoa está aprovando (evita "pular" a tela)

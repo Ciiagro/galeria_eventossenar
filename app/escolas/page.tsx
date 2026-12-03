@@ -195,7 +195,7 @@ export default function EscolasPage() {
       <div className="bg-white rounded-2xl border border-black/5 shadow-sm p-5 sm:p-7">
         {/* Cabeçalho */}
         <TituloPagina
-          descricao="Complete o cadastro das escolas do programa (nome, tipo, endereço e localização) ou cadastre uma escola que ainda não está na lista."
+          descricao="Complete o cadastro das escolas do programa (nome, tipo, endereço e localização)."
           acao={
             <div className="flex items-center gap-3">
           {perfil?.role === "municipio" && (
@@ -203,7 +203,7 @@ export default function EscolasPage() {
               Ficha com foto (imprimir)
             </Link>
           )}
-          {municipioId && !criando && (
+          {ehAdmin && municipioId && !criando && (
             <button
               type="button"
               onClick={() => { setCriando(true); setEditandoId(null); }}

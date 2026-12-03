@@ -17,7 +17,7 @@ export const CLASSE_SELECT =
 const CLASSE_BUSCA =
   "w-full border border-black/10 rounded-lg pl-9 pr-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-light/30";
 
-export type ItemAba<T extends string> = { valor: T; rotulo: string; contagem?: number | string; sino?: boolean; destaque?: boolean };
+export type ItemAba<T extends string> = { valor: T; rotulo: string; contagem?: number | string; sino?: boolean; destaque?: boolean; icone?: ReactNode; corContagem?: { fundo: string; cor: string } };
 
 export function Abas<T extends string>({
   abas,
@@ -25,13 +25,42 @@ export function Abas<T extends string>({
   onChange,
   direita,
   className = "mt-6",
+  estilo = "linha",
 }: {
+  estilo?: "linha" | "pilula";
   abas: ItemAba<T>[];
   valor: T | null;
   onChange: (valor: T) => void;
   direita?: ReactNode;
   className?: string;
 }) {
+  if (estilo === "pilula") {
+    return (
+      <div className={`${className} flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between`}>
+        <nav className="flex min-w-0 flex-wrap gap-2">
+          {abas.map((a) => (
+            <button
+              key={a.rotulo}
+              type="button"
+              onClick={() => onChange(a.valor)}
+              className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-sm font-bold shadow-sm transition hover:-translate-y-0.5"
+              style={valor === a.valor
+                ? { borderColor: "color-mix(in srgb, var(--tab-cor, #7C6FD6) 55%, white)", background: "var(--tab-fundo, #E8E6FA)", color: "#000" }
+                : { borderColor: "rgba(0,0,0,0.1)", background: "#fff", color: "#3d4a43" }}
+            >
+              {a.icone}
+              {a.sino && <BellIcon className="h-4 w-4 animate-pulse text-[#E8590C]" />}
+              {a.rotulo}
+              {a.contagem !== undefined && (
+                <span className="rounded-full px-2 py-0.5 text-xs font-bold" style={valor === a.valor ? { background: "#fff", color: "#000" } : (a.corContagem ? { background: a.corContagem.fundo, color: a.corContagem.cor } : { background: "var(--tab-fundo, #E8E6FA)", color: "#000" })}>{a.contagem}</span>
+              )}
+            </button>
+          ))}
+        </nav>
+        {direita}
+      </div>
+    );
+  }
   return (
     <div className={`${className} flex flex-col-reverse sm:flex-row sm:items-end sm:justify-between gap-3 border-b border-black/10`}>
       <nav className="-mb-px flex min-w-0 flex-wrap gap-x-1">

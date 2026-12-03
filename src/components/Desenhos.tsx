@@ -189,13 +189,15 @@ export function Grama({ className = "" }: Props) {
   );
 }
 
-// Pé da página: só a faixa de grama
+// Pé da página: ondas verdes e uma plantinha no canto
 export function CenarioRodape() {
   return (
     <div className="relative mt-3 select-none" aria-hidden="true">
-      <div>
-        <Grama className="!h-5 sm:!h-6" />
-      </div>
+      <svg viewBox="0 0 800 100" preserveAspectRatio="none" className="block h-12 w-full sm:h-16" focusable="false">
+        <path d="M0 50 C200 10 380 70 800 20 L800 100 L0 100 Z" style={{ fill: "color-mix(in srgb, var(--tab-cor,#12A04A) 14%, white)" }} />
+        <path d="M0 72 C220 42 420 92 800 50 L800 100 L0 100 Z" style={{ fill: "color-mix(in srgb, var(--tab-cor,#12A04A) 38%, white)" }} />
+        <path d="M0 88 C240 70 460 98 800 74 L800 100 L0 100 Z" style={{ fill: "color-mix(in srgb, var(--tab-cor,#12A04A) 80%, #123)" }} />
+      </svg>
     </div>
   );
 }

@@ -178,6 +178,21 @@ export default function NovoDocumentoPage() {
     if (exigePdf && tipoPdf) setTipoId(tipoPdf.id);
   }, [exigePdf, tipoPdf]);
 
+  // veio de "Enviar agora" de um documento do quadro de prazos: já abre nele e só oferece esse tipo
+  const [docPre, setDocPre] = useState("");
+  const docPreAplicado = useRef(false);
+  useEffect(() => {
+    try { setDocPre(new URLSearchParams(window.location.search).get("doc") ?? ""); } catch { /* sem URL */ }
+  }, []);
+  useEffect(() => {
+    if (!docPre || docPreAplicado.current || !grupoDocumentos) return;
+    docPreAplicado.current = true;
+    setCategoria("documento");
+    escolherAcao(grupoDocumentos.id);
+    setSubtipo(docPre);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [docPre, grupoDocumentos]);
+
   function escolherCategoria(nova: "acao" | "documento") {
     setCategoria(nova);
     setSubtipo("");
@@ -240,8 +255,8 @@ export default function NovoDocumentoPage() {
       setErro("Escolha o que vai enviar: o registro de uma ação ou um documento.");
       return;
     }
-    if (ehFormacao ? escolasSel.length === 0 : !escolaId) {
-      setErro(ehFormacao ? "Marque ao menos uma escola do programa a que o relatório se refere." : "Escolha a escola do programa a que este envio se refere.");
+    if (ehFormacao && escolasSel.length === 0) {
+      setErro("Marque ao menos uma escola do programa a que o relatório se refere.");
       return;
     }
     if (!acaoId) {
@@ -279,7 +294,7 @@ export default function NovoDocumentoPage() {
         municipio_id: municipioId,
         tipo_id: tipoId,
         acao_evento: acaoEvento,
-        escola_id: escolaId,
+        escola_id: undefined,
         acao_pedagogica_id: acaoId || undefined,
         subtipo: subtipo || undefined,
         descricao,
@@ -287,10 +302,10 @@ export default function NovoDocumentoPage() {
       };
 
       // formações: um envio só, valendo para todas as escolas marcadas
-      const idsEscolas = ehFormacao ? escolasSel : [escolaId];
+      const idsEscolas = ehFormacao ? escolasSel : [];
       const registrar = async (extra: Record<string, unknown>) => {
         // um envio só, valendo para todas as escolas marcadas
-        await apiPost("/api/documentos", { ...metadados, escola_id: idsEscolas[0], escolas_ids: idsEscolas.length > 1 ? idsEscolas : undefined, ...extra });
+        await apiPost("/api/documentos", { ...metadados, escola_id: idsEscolas[0] || undefined, escolas_ids: idsEscolas.length > 1 ? idsEscolas : undefined, ...extra });
       };
 
       if (ehFormacao && parDisponivel && arquivoLista) {
@@ -444,8 +459,8 @@ export default function NovoDocumentoPage() {
                     value={subtipo}
                     onChange={(e) => setSubtipo(e.target.value)}
                   >
-                    <option value="">Selecione</option>
-                    {acaoSelecionada.subtipos.map((t) => {
+                    {!docPre && <option value="">Selecione</option>}
+                    {acaoSelecionada.subtipos.filter((t) => !docPre || t === docPre).map((t) => {
                       const info = acaoSelecionada.subtipos_info?.find((x) => x.nome === t);
                       const prazo = info?.prazo ? ` — até ${info.prazo.split("-").reverse().join("/")}${info.atrasado ? " (prazo vencido)" : ""}` : info ? " — sem prazo (documento final)" : "";
                       return <option key={t} value={t}>{t.replace("Relatório de Formação", "Relatório")}{prazo}</option>;
@@ -539,30 +554,7 @@ export default function NovoDocumentoPage() {
                     {escolas.length === 0 && <p className="p-2 text-xs text-brand-dark/70">Nenhuma escola deste município foi incluída no programa neste ciclo. Peça ao administrador para incluí-las.</p>}
                   </div>
                 </div>
-              ) : (
-              <div>
-                <label htmlFor="escola-programa" className="block text-sm font-medium mb-1.5 text-brand-dark/90">Escola do programa *</label>
-                <select
-                  id="escola-programa"
-                  required
-                  className="w-full border border-black/10 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-light/30 focus:border-brand-light"
-                  value={escolaId}
-                  onChange={(e) => setEscolaId(e.target.value)}
-                >
-                  <option value="">Selecione a escola</option>
-                  {escolas.map((esc) => (
-                    <option key={esc.id} value={esc.id}>
-                      {esc.nome}
-                    </option>
-                  ))}
-                </select>
-                {escolas.length === 0 && (
-                  <p className="mt-1.5 text-xs text-brand-dark/70">
-                    Nenhuma escola deste município foi incluída no programa neste ciclo, então ainda não dá para enviar. Peça ao administrador para incluí-las.
-                  </p>
-                )}
-              </div>
-              )}
+              ) : null}
             </div>
 
             {/* Relatório/Lista/Portfólio: o tipo escolhido já diz do que se trata, então não pede descrição */}

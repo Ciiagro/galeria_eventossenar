@@ -63,7 +63,7 @@ export function MenuAcoes({ itens, rotulo }: { itens: ItemMenu[]; rotulo: string
           const r = botao.current?.getBoundingClientRect();
           if (r) setPos({ x: Math.max(8, r.right - 310), y: r.bottom + 4 });
         }}
-        className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-black/[0.04] text-lg font-bold leading-none text-brand-dark hover:bg-black/10">
+        className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-white text-lg font-bold leading-none text-brand-dark shadow-sm ring-1 ring-black/10 hover:bg-[#E8F7F0]">
         ⋮
       </button>
       {pos &&

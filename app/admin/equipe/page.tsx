@@ -301,7 +301,7 @@ function EquipePage() {
         {mensagem && <div className="mt-4 rounded-lg bg-status-completo/10 px-4 py-3 text-sm font-medium text-status-completo">{mensagem}</div>}
 
         {formAberto && (
-          <form onSubmit={salvar} className="mt-5 space-y-4 rounded-2xl border border-black/10 bg-[#FFFBF2] p-4 sm:p-5">
+          <form onSubmit={salvar} className="mt-5 space-y-4 rounded-2xl border border-[color-mix(in_srgb,var(--tab-cor,#7C6FD6)_25%,white)] bg-[color-mix(in_srgb,var(--tab-cor,#7C6FD6)_8%,white)] p-4 sm:p-5">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-brand-dark">{editandoId ? "Editar usuário" : "Novo usuário"}</h2>
               <button type="button" onClick={() => setFormAberto(false)} className="rounded p-1 hover:bg-black/5" aria-label="Fechar">

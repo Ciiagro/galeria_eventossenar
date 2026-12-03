@@ -1172,7 +1172,10 @@ def entregas_por_municipio():
                     ult = max(itens, key=lambda x: str(x.get("created_at")))
                     por_escola = {}
                     for d in itens:
-                        for i in ([str(d["escola_id"])] if d.get("escola_id") else []) + [str(x) for x in (d.get("escolas_ids") or [])]:
+                        ids_d = ([str(d["escola_id"])] if d.get("escola_id") else []) + [str(x) for x in (d.get("escolas_ids") or [])]
+                        if not ids_d:
+                            ids_d = list(esp)  # envio do município vale para todas as escolas
+                        for i in ids_d:
                             por_escola[i] = {"enviado_em": d.get("created_at"), "link": d.get("drive_file_link") or d.get("link_externo")}
                     prazo_col = prazos_col.get(c["nome"])
                     for i, info in por_escola.items():
@@ -1238,6 +1241,7 @@ def meus_prazos():
         grupos = db.table("acoes_pedagogicas").select("id").eq("exige_pdf", True).execute().data or []
         ids_grupos = [g["id"] for g in grupos]
         enviados = {}  # subtipo -> ids das escolas com envio
+        para_todas = set()  # subtipos enviados sem escola (valem para todas)
         tem_envio = set()
         enviado_tarde = set()  # subtipos com algum envio depois do prazo
         prazos_por_nome = {x["nome"]: x["prazo"] for x in _documentos_projeto()}
@@ -1254,6 +1258,8 @@ def meus_prazos():
                 if d.get("escola_id"):
                     alvo.add(str(d["escola_id"]))
                 alvo.update(str(x) for x in (d.get("escolas_ids") or []))
+                if not d.get("escola_id") and not d.get("escolas_ids"):
+                    para_todas.add(d["subtipo"])  # envio do município: vale para todas as escolas
         # escolas esperadas = as da adesão aprovada do ciclo (sem adesão, só vale ter algum envio)
         esperadas = set()
         q = db.table("adesoes").select("id").eq("status", "aprovada").eq("municipio_id", mid)
@@ -1267,6 +1273,8 @@ def meus_prazos():
         for d in _documentos_projeto():
             nome = d["nome"]
             feitas = enviados.get(nome, set()) & esperadas if esperadas else enviados.get(nome, set())
+            if nome in para_todas:
+                feitas = set(esperadas)
             completo = (len(feitas) >= len(esperadas)) if esperadas else (nome in tem_envio)
             if completo and nome not in tem_envio:
                 completo = False
@@ -2152,8 +2160,7 @@ def criar_documento():
         else:
             subtipo = None
         # toda ação e todo documento se refere a uma escola do programa (não existe "não se aplica")
-        if not body.get("escola_id"):
-            return jsonify({"error": "Escolha a escola do programa a que este envio se refere."}), 400
+        # a escola é opcional: só as formações marcam escolas; os demais envios valem para o município
         if body.get("escola_id"):
             ciclo_do_envio = body.get("ciclo_id") or _ciclo_ativo_id(db)
             if ciclo_do_envio:
@@ -3230,13 +3237,32 @@ def _totais_professores_alunos(db, ciclo_id=None):
                 alunos += alu
                 mid = municipio_da_adesao.get(l.get("adesao_id"))
                 if mid is not None:
-                    acc = por_municipio.setdefault(str(mid), {"professores": 0, "alunos": 0})
+                    acc = por_municipio.setdefault(str(mid), {"professores": 0, "alunos": 0, "infantil_3": 0, "infantil_4": 0, "infantil_5": 0})
                     acc["professores"] += prof
                     acc["alunos"] += alu
+                    for _i in (3, 4, 5):
+                        acc[f"infantil_{_i}"] += int(l.get(f"matricula_infantil_{_i}") or 0)
         return professores, alunos, por_municipio
     except Exception as erro:
         print(f"[galeria] não consegui somar professores/alunos: {erro}")
         return 0, 0, {}
+
+
+@app.get("/api/admin/municipios-numeros")
+def municipios_numeros():
+    """Professores e alunos (Infantil 3+4+5) por município, das adesões aprovadas do ciclo ativo. Para o mapa do painel."""
+    auth = require_user()
+    if not auth:
+        return jsonify({"error": "Não autenticado"}), 401
+    user, jwt = auth
+    if not require_admin(jwt, user):
+        return jsonify({"error": "Apenas administradores."}), 403
+    try:
+        db = get_client()
+        _prof, _alu, por_municipio = _totais_professores_alunos(db, _ciclo_ativo_id(db))
+        return jsonify({"por_municipio": por_municipio})
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"error": str(e)}), 500
 
 
 @app.get("/api/galeria")
@@ -3495,6 +3521,33 @@ def cadastro_municipios():
 # ------------------------------------------------------------
 PASTA_FOTOS_COORDENADORES = "Fotos dos Coordenadores"
 _CACHE_FOTOS_IDS = {"mapa": None, "expira": 0.0}   # user_id -> id do arquivo no Drive
+_CACHE_FOTOS_POR_ID = {}                           # id do arquivo no Drive -> bytes (o conteúdo de um id nunca muda)
+_PRECARGA_FOTOS = {"rodando": False}
+
+
+def _precarregar_fotos(ids):
+    """Baixa em segundo plano as fotos que ainda não estão na memória, para a lista abrir já com todas."""
+    def trabalhar(file_id):
+        try:
+            if file_id not in _CACHE_FOTOS_POR_ID:
+                _CACHE_FOTOS_POR_ID[file_id] = baixar_arquivo(get_drive_service(), file_id)
+        except Exception as e:  # noqa: BLE001
+            print(f"[foto] pré-carga {file_id}: {e}")
+
+    def rodar():
+        try:
+            from concurrent.futures import ThreadPoolExecutor
+            faltam = [f for f in ids if f not in _CACHE_FOTOS_POR_ID][:300]
+            with ThreadPoolExecutor(max_workers=6) as ex:
+                list(ex.map(trabalhar, faltam))
+        finally:
+            _PRECARGA_FOTOS["rodando"] = False
+
+    if not _PRECARGA_FOTOS["rodando"] and any(f not in _CACHE_FOTOS_POR_ID for f in ids):
+        _PRECARGA_FOTOS["rodando"] = True
+        threading.Thread(target=rodar, daemon=True).start()
+
+
 _CACHE_FOTOS_BYTES = {}                            # user_id -> (bytes, expira_em)
 
 
@@ -3534,6 +3587,7 @@ def _mapa_fotos_coordenadores(forcar=False):
         if not pagina:
             break
     _CACHE_FOTOS_IDS["mapa"], _CACHE_FOTOS_IDS["expira"] = mapa, agora + 300
+    _precarregar_fotos(list(mapa.values()))
     return mapa
 
 
@@ -3611,7 +3665,12 @@ def coordenador_foto():
         if not file_id:
             return Response(status=404, headers={"Cache-Control": "private, max-age=10"})
         try:
-            conteudo = baixar_arquivo(get_drive_service(), file_id)
+            conteudo = _CACHE_FOTOS_POR_ID.get(file_id)
+            if conteudo is None:
+                conteudo = baixar_arquivo(get_drive_service(), file_id)
+                if len(_CACHE_FOTOS_POR_ID) > 500:
+                    _CACHE_FOTOS_POR_ID.clear()
+                _CACHE_FOTOS_POR_ID[file_id] = conteudo
         except Exception:  # noqa: BLE001
             # o arquivo da lista pode ser de uma foto já trocada (lista velha nesta instância): confere o nome direto
             service = get_drive_service()

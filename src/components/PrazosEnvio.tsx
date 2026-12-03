@@ -57,7 +57,7 @@ function CartaoDoc({ l, municipioId }: { l: Linha; municipioId: string }) {
         )}
         {pendente && (
           <Link
-            href={`/municipios/${municipioId}/novo-documento`}
+            href={`/municipios/${municipioId}/novo-documento?doc=${encodeURIComponent(l.nome)}`}
             title={l.situacao === "atrasado" ? "O prazo terminou. Você pode enviar, mas o envio fica registrado como fora do prazo." : undefined}
             className={`inline-flex shrink-0 rounded-md px-3 py-1.5 text-xs font-bold text-white ${l.situacao === "atrasado" ? "bg-[#B42318] hover:brightness-110" : "bg-brand-light hover:bg-brand-accent"}`}
           >
@@ -103,12 +103,12 @@ export function PrazosEnvio({ municipioId }: { municipioId: string }) {
   }
   // só o que já abriu: as formações com envio faltando e, sempre, a última que abriu (mesmo já enviada)
   const jaAbriu = grupos.filter((g) => g.docs.some((d) => d.situacao !== "fechado"));
-  const ultimaAberta = jaAbriu[jaAbriu.length - 1];
-  const abertas = jaAbriu.filter((g) => g === ultimaAberta || g.docs.some((d) => d.situacao !== "enviado"));
+  // o que já foi enviado não aparece mais: só ficam os documentos pendentes
+  const abertas = jaAbriu.filter((g) => g.docs.some((d) => d.situacao !== "enviado"));
   const concluidas = grupos.filter((g) => g.docs.every((d) => d.situacao === "enviado") && !abertas.includes(g)).length;
   const proxima = grupos.find((g) => g.docs.every((d) => d.situacao === "fechado"));
   const port = portfolio[0];
-  const portAberto = port && port.situacao !== "fechado" && port.situacao !== "enviado";
+  const portAberto = port && port.situacao !== "fechado" && port.situacao !== "enviado"; // depois de enviado, o card some
   const nadaAberto = abertas.length === 0 && !portAberto;
   if (nadaAberto && concluidas === 0 && !proxima) return null;
 
@@ -143,7 +143,7 @@ export function PrazosEnvio({ municipioId }: { municipioId: string }) {
         <div key={g.nome} className="mt-2">
           <p className="mb-1.5"><span className="rounded-full bg-[#1E6B45] px-2.5 py-0.5 text-xs font-bold text-white">{g.nome}</span></p>
           <div className="flex flex-col gap-2 sm:flex-row">
-            {g.docs.map((d) => <CartaoDoc key={d.nome} l={d} municipioId={municipioId} />)}
+            {g.docs.filter((d) => d.situacao !== "enviado").map((d) => <CartaoDoc key={d.nome} l={d} municipioId={municipioId} />)}
           </div>
         </div>
       ))}

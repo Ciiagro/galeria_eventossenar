@@ -8,8 +8,10 @@ import Link from "next/link";
 import { AcaoPedagogica, AcaoResumo, apiGet, EscolaParticipante, Municipio, ResumoDashboard, apiGetCache } from "@/lib/api";
 import { usePerfil } from "@/lib/usePerfil";
 import { AlertIcon, CheckIcon, ClipboardListIcon, FileTextIcon, FolderIcon, ImageIcon, MapPinIcon, SearchIcon, UploadCloudIcon, VideoIcon } from "@/components/icons";
-import MapaMunicipios from "@/components/MapaMunicipios";
 import { IconeAcao } from "@/components/IconesAcoes";
+import { AlcancePrograma } from "@/components/AlcancePrograma";
+import { AtencaoProgresso } from "@/components/AtencaoProgresso";
+import MapaMunicipios from "@/components/MapaMunicipios";
 import { Ciclo, useCiclos } from "@/lib/ciclos";
 
 export default function HomePage() {
@@ -226,6 +228,11 @@ type DashboardProps = {
 
 function Dashboard({ resumo, acoes, ciclos, cicloEfetivo, filtros, onFiltrosChange, atualizando }: DashboardProps) {
   const [municipioSelecionado, setMunicipioSelecionado] = useState("");
+  // lista "Município por município": busca, filtro de situação e página (para quando houver 80+ municípios)
+  const [buscaMun, setBuscaMun] = useState("");
+  const [sitMun, setSitMun] = useState<"" | "pend" | "escolas" | "ok">("");
+  const [paginaMun, setPaginaMun] = useState(1);
+  const POR_PAGINA_MUN = 10;
   const cicloAtual = ciclos.find((c) => c.id === cicloEfetivo);
   const filtrosNaUrl = cicloEfetivo ? `?ciclo=${cicloEfetivo}${filtros.mes ? `&mes=${filtros.mes}` : ""}` : "?ciclo=todos";
   const descricaoPeriodo = cicloEfetivo
@@ -285,38 +292,54 @@ function Dashboard({ resumo, acoes, ciclos, cicloEfetivo, filtros, onFiltrosChan
   return (
     <div className="p-5 sm:p-8 max-w-[112.5rem]">
       <TituloPagina
-        className="mb-5"
-        descricao={<>Projeto Valores Humanos · {descricaoPeriodo}. Acompanhe a participação dos municípios e as ações pedagógicas realizadas.</>}
+        className="mb-4"
+        descricao={<>Projeto Valores Humanos · {descricaoPeriodo}</>}
         acao={
           <Link
             href="/admin/pendencias"
-            className="inline-flex items-center gap-2 self-start sm:self-auto rounded-lg border border-brand-light/30 bg-white px-4 py-2 text-sm font-semibold text-brand-light shadow-sm hover:bg-brand-light/5"
-        >
+            className="inline-flex items-center gap-2 rounded-xl bg-[var(--tab-cor,#8E5BB5)] px-4 py-2.5 text-sm font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:brightness-90"
+          >
             Validar documentos
             {indicadores.documentos_pendentes > 0 && (
-              <span className="rounded-full bg-status-pendente px-2 py-0.5 text-xs font-bold text-white">{indicadores.documentos_pendentes}</span>
+              <span className="rounded-full bg-[#E5231B] px-2.5 py-0.5 text-xs font-bold text-white">{indicadores.documentos_pendentes}</span>
             )}
             <span aria-hidden>→</span>
-        </Link>
+          </Link>
         }
       >Painel geral</TituloPagina>
 
-      <section className="bg-white rounded-xl border border-black/5 shadow-sm px-4 py-4 sm:px-5 mb-6">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1.3fr_auto] gap-3 items-end">
-          <CampoFiltro rotulo="Ação pedagógica" id="acao-dashboard">
-            <select id="acao-dashboard" value={filtros.acao} onChange={(e) => onFiltrosChange({ ...filtros, acao: e.target.value })} className={CLASSE_SELECT}>
-              <option value="">Todas as ações</option>
-              {acoes.filter((acao) => !acao.exige_pdf).map((acao) => <option key={acao.id} value={acao.id}>{acao.nome}</option>)}
-              <option value="sem">Sem ação pedagógica</option>
-            </select>
-          </CampoFiltro>
-          <CampoFiltro rotulo="Mês" id="mes-dashboard">
+      <section className="mb-4 grid grid-cols-2 divide-black/5 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-black/5 lg:grid-cols-4 lg:divide-x">
+        {[
+          { v: indicadores.municipios_participantes, t: "Municípios participantes", d: `${percentualParticipacao}% dos municípios`, c: "#0A7A3E" },
+          { v: indicadores.escolas_total, t: "Escolas no programa", d: `${indicadores.escolas_participantes} já enviaram`, c: "#0F4C85" },
+          { v: indicadores.documentos_total, t: "Documentos inseridos", d: `${percentualDocumentosAprovados}% validados`, c: "#7A5200" },
+          { v: indicadores.documentos_pendentes, t: "Aguardando validação", d: "ainda não validados", c: "#9B1C1C" },
+        ].map((k) => (
+          <div key={k.t} className="px-5 py-3">
+            <p className="text-xs font-semibold text-brand-dark/70">{k.t}</p>
+            <p className="text-3xl font-extrabold leading-tight" style={{ color: k.c }}>{k.v.toLocaleString("pt-BR")}</p>
+            <p className="text-xs text-brand-dark/65">{k.d}</p>
+          </div>
+        ))}
+      </section>
+
+      <AtencaoProgresso pendentes={indicadores.documentos_pendentes} />
+
+      <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[1fr_1.5fr]">
+      <AlcancePrograma municipios={municipios} />
+      <MapaMunicipios municipios={municipios} escolas={escolasFiltradas} />
+      </div>
+
+      <p className="mb-1.5 px-1 text-xs font-semibold text-brand-dark/65">Os filtros abaixo valem para as ações pedagógicas e o mapa.</p>
+      <section className="mb-4 rounded-2xl bg-white/80 px-4 py-3 shadow-sm ring-1 ring-black/5 sm:px-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1fr_1.3fr_auto] gap-3 items-end">
+          <CampoFiltro rotulo="Mês" id="mes-dashboard" icone={<><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5" aria-hidden><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M8 3v4M16 3v4M3 10h18" /></svg></>}>
             <select id="mes-dashboard" value={filtros.mes} onChange={(e) => onFiltrosChange({ ...filtros, mes: e.target.value })} className={`${CLASSE_SELECT} disabled:bg-black/[0.03] disabled:text-brand-dark/50`}>
               <option value="">Todos os meses</option>
               {MESES.map((mes, i) => <option key={mes} value={String(i + 1)}>{mes}</option>)}
             </select>
           </CampoFiltro>
-          <CampoFiltro rotulo="Município" id="municipio-dashboard">
+          <CampoFiltro rotulo="Município" id="municipio-dashboard" icone={<><svg viewBox="0 0 24 24" fill="currentColor" className="h-5 w-5" aria-hidden><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z" /></svg></>}>
             <select id="municipio-dashboard" value={municipioSelecionado} onChange={(e) => setMunicipioSelecionado(e.target.value)} className={CLASSE_SELECT}>
               <option value="">Todos os municípios</option>
               {municipiosComEnvio.map((municipio) => <option key={municipio.id} value={municipio.id}>{municipio.nome}</option>)}
@@ -343,91 +366,6 @@ function Dashboard({ resumo, acoes, ciclos, cicloEfetivo, filtros, onFiltrosChan
         onSelecionar={(acao) => onFiltrosChange({ ...filtros, acao })}
       />
 
-      <DocumentosDoCiclo documentos={resumo.por_documento ?? []} />
-
-      <section className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4 mb-6">
-        <MetricCard label="Municípios participantes" value={indicadores.municipios_participantes} detail={`${percentualParticipacao}% dos municípios`} tone="green" />
-        <MetricCard label="Escolas no programa" value={indicadores.escolas_total} detail={`${indicadores.escolas_participantes} já enviaram documentos`} tone="blue" />
-        <MetricCard label="Documentos inseridos" value={indicadores.documentos_total} detail={`${percentualDocumentosAprovados}% validados`} tone="amber" />
-        <MetricCard label="Aguardando Validação" value={indicadores.documentos_pendentes} detail="enviados e ainda não validados" tone="red" />
-      </section>
-
-      <section className="grid grid-cols-1 xl:grid-cols-[1.45fr_1fr] gap-5 mb-5">
-        <MapaMunicipios municipios={municipios} escolas={escolasFiltradas} />
-
-        <div className="bg-white rounded-xl border border-black/5 shadow-sm p-5">
-          <h2 className="font-semibold text-brand-dark">Documentos mais inseridos</h2>
-          <p className="text-xs text-brand-dark/75 mt-1 mb-5">Tipos de documento com mais envios</p>
-          <div className="space-y-4">
-            {rankingTipos.slice(0, 6).map((tipo) => {
-              const percentual = totalTipos ? Math.round((tipo.total / totalTipos) * 100) : 0;
-              const Icone = iconeDoTipo(tipo.nome);
-              return (
-                <div key={tipo.nome} className="flex items-center gap-4">
-                  <div className="w-11 h-11 rounded-full bg-brand text-white flex items-center justify-center shrink-0">
-                    <Icone className="w-5 h-5" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-brand-dark truncate">{tipo.nome}</p>
-                    <p className="text-xs text-brand-dark/75">
-                      {tipo.total.toLocaleString("pt-BR")} {tipo.total === 1 ? "documento" : "documentos"} ({percentual}%)
-                    </p>
-                  </div>
-                  <div className="w-24 sm:w-28 h-1.5 rounded-full bg-brand-light/10 overflow-hidden shrink-0">
-                    <div className="h-full rounded-full bg-brand-light" style={{ width: `${percentual}%` }} />
-                  </div>
-                </div>
-              );
-            })}
-            {!rankingTipos.length && <p className="text-sm text-brand-dark/75">Nenhum documento inserido ainda.</p>}
-          </div>
-        </div>
-      </section>
-
-      <section className="mb-5">
-        <div className="bg-white rounded-xl border border-black/5 shadow-sm p-5">
-          <div className="flex items-center justify-between mb-5">
-            <div>
-              <h2 className="font-semibold text-brand-dark">Municípios participantes</h2>
-              <p className="text-xs text-brand-dark/75 mt-1">Municípios com pelo menos um documento enviado</p>
-            </div>
-            <span className="text-2xl font-semibold text-brand-dark">{percentualParticipacao}%</span>
-          </div>
-          <div className="h-3 rounded-full bg-brand-light/10 overflow-hidden mb-5">
-            <div className="h-full rounded-full bg-brand-light" style={{ width: `${percentualParticipacao}%` }} />
-          </div>
-          <div className="space-y-3">
-            {rankingMunicipios.slice(0, 5).map((municipio) => (
-              <Link href={`/municipios/${municipio.id}${filtrosNaUrl}`} key={municipio.id} className="block group">
-                <div className="flex items-center justify-between gap-3 text-sm mb-1">
-                  <span className="font-medium text-brand-dark group-hover:text-brand-light truncate">{municipio.nome}</span>
-                  <span className="text-xs text-brand-dark/75 shrink-0">{municipio.total_documentos} docs</span>
-                </div>
-                <div className="h-1.5 rounded-full bg-brand-light/10 overflow-hidden">
-                  <div className="h-full rounded-full bg-brand-accent" style={{ width: `${Math.min(100, municipio.total_documentos ? ((municipio.aprovados ?? 0) / municipio.total_documentos) * 100 : 0)}%` }} />
-                </div>
-              </Link>
-            ))}
-            {!rankingMunicipios.length && <p className="text-sm text-brand-dark/75">Nenhum documento enviado com os filtros escolhidos.</p>}
-          </div>
-        </div>
-
-      </section>
-
-      <TabelaEscolas escolas={escolasFiltradas} />
-
-      <section className="bg-white rounded-xl border border-black/5 shadow-sm overflow-hidden">
-        <div className="p-5 flex items-center justify-between gap-3">
-          <div><h2 className="font-semibold text-brand-dark">Municípios e andamento</h2><p className="text-xs text-brand-dark/75 mt-1">{descricaoPeriodo} · Resumo atualizado com os dados disponíveis no sistema</p></div>
-          <span className="text-xs text-brand-dark/70">{municipios.filter((municipio) => (municipio.total_documentos ?? 0) > 0).length} municípios com envio</span>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm min-w-[620px]">
-            <thead className="bg-brand-light/[0.05] text-xs text-brand-dark/80 uppercase tracking-wide"><tr><th className="text-left font-medium px-5 py-3">Município</th><th className="text-left font-medium px-3 py-3">Documentos</th><th className="text-left font-medium px-3 py-3">Validados</th><th className="text-left font-medium px-3 py-3">Aguardando Validação</th><th className="text-left font-medium px-3 py-3" title="Escolas do município que já enviaram documentos">Escolas que enviaram</th></tr></thead>
-            <tbody className="divide-y divide-black/5">{municipios.filter((municipio) => (municipio.total_documentos ?? 0) > 0).map((municipio) => { const total = municipio.total_documentos ?? 0; const aprovados = municipio.aprovados ?? 0; const pendentes = municipio.pendentes ?? 0; const progresso = municipio.escolas_total ? Math.round((municipio.escolas_participantes / municipio.escolas_total) * 100) : 0; return <tr key={municipio.id} className="hover:bg-brand-light/[0.03] cursor-pointer" onClick={() => window.location.href = `/municipios/${municipio.id}${filtrosNaUrl}`}><td className="px-5 py-3 font-medium text-brand-dark">{municipio.nome}<span className="block text-xs font-normal text-brand-dark/70">{municipio.escolas_participantes} de {municipio.escolas_total} {municipio.escolas_total === 1 ? "escola enviou" : "escolas já enviaram"} documentos</span></td><td className="px-3 py-3 text-brand-dark/85">{total}</td><td className="px-3 py-3 text-status-completo">{aprovados}</td><td className="px-3 py-3 text-status-pendente">{pendentes}</td><td className="px-3 py-3 min-w-[150px]"><div className="flex items-center gap-2"><div className="h-1.5 flex-1 rounded-full bg-brand-light/10 overflow-hidden"><div className="h-full rounded-full bg-brand-light" style={{ width: `${progresso}%` }} /></div><span className="text-xs text-brand-dark/75 w-8">{progresso}%</span></div></td></tr>; })}</tbody>
-          </table>
-        </div>
-      </section>
     </div>
   );
 }
@@ -444,45 +382,74 @@ function AcoesPedagogicasDoCiclo({
   onSelecionar: (id: string) => void;
 }) {
   if (!acoes.length) return null;
-  const maior = Math.max(1, ...acoes.map((a) => a.total));
   const total = acoes.reduce((soma, a) => soma + a.total, 0) + semAcao;
+  // só as que tiveram envio (e a escolhida, mesmo vazia), da maior para a menor
+  const comEnvio = acoes.filter((a) => a.total > 0 || a.id === selecionada).sort((x, y) => y.total - x.total);
+  const semEnvio = acoes.filter((a) => a.total === 0 && a.id !== selecionada);
+  const escolhida = acoes.find((a) => a.id === selecionada);
   return (
-    <section className="bg-white rounded-xl border border-black/5 shadow-sm p-4 sm:p-5 mb-6">
-      <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1 mb-4">
-        <div>
-          <h2 className="font-semibold text-brand-dark">Ações pedagógicas</h2>
-          <p className="text-xs text-brand-dark/75 mt-1">Imagens e vídeos enviados por ação. Clique em uma ação para filtrar o painel.</p>
+    <section className="mb-5 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-black/5">
+      <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#12A04A] text-white shadow-sm"><svg viewBox="0 0 24 24" fill="currentColor" className="h-5 w-5" aria-hidden><path d="m12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z" /></svg></span>
+          <div>
+            <h2 className="text-lg font-extrabold text-[#0A6B36]">Ações pedagógicas</h2>
+            <p className="text-xs text-brand-dark/65">Imagens e vídeos enviados. Clique em uma ação para filtrar o painel.</p>
+          </div>
         </div>
-        <span className="text-sm text-brand-dark/80">{total.toLocaleString("pt-BR")} {total === 1 ? "documento" : "documentos"}</span>
+        <div className="flex flex-wrap items-center gap-2">
+          {escolhida && (
+            <button type="button" onClick={() => onSelecionar("")} className="rounded-full bg-[#FFF1CC] px-3 py-1.5 text-xs font-bold text-[#7A5200] hover:brightness-95">
+              Filtrando: {escolhida.nome} ✕
+            </button>
+          )}
+          <span className="inline-flex items-center gap-2 rounded-xl bg-[#DDF3E4] px-4 py-2 text-sm font-bold text-[#17613B]">{total.toLocaleString("pt-BR")} {total === 1 ? "envio" : "envios"}</span>
+        </div>
       </div>
-      <ul className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3">
-        {acoes.map((acao) => {
-          const marcada = selecionada === acao.id;
-          return (
-            <li key={acao.id}>
-              <button
-                type="button"
-                aria-pressed={marcada}
-                onClick={() => onSelecionar(marcada ? "" : acao.id)}
-                className={`w-full text-left rounded-xl border p-3 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-light/40 ${
-                  marcada ? "border-brand-light bg-brand-light/10 ring-1 ring-brand-light/40" : "border-black/10 hover:bg-black/[0.02]"
-                }`}
-              >
-                <div className="flex items-center gap-2.5">
-                  <IconeAcao nome={acao.nome} />
-                  <p className="text-sm font-semibold text-brand-dark leading-snug">{acao.nome}</p>
-                </div>
-                <p className="mt-2 text-2xl font-semibold leading-tight text-brand-dark">{acao.total.toLocaleString("pt-BR")}</p>
-                <div className="mt-1.5 h-1.5 rounded-full bg-brand-light/10 overflow-hidden">
-                  <div className="h-full rounded-full bg-brand-light" style={{ width: `${(acao.total / maior) * 100}%` }} />
-                </div>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      {comEnvio.length === 0 ? (
+        <p className="rounded-xl bg-black/[0.03] px-4 py-3 text-sm text-brand-dark/70">Nenhuma ação pedagógica enviada ainda neste filtro.</p>
+      ) : (
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {comEnvio.map((acao) => {
+            const marcada = selecionada === acao.id;
+            const pct = total ? Math.round((acao.total / total) * 100) : 0;
+            return (
+              <li key={acao.id}>
+                <button
+                  type="button"
+                  aria-pressed={marcada}
+                  onClick={() => onSelecionar(marcada ? "" : acao.id)}
+                  className={`w-full rounded-xl border p-3 text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-light/40 ${
+                    marcada ? "border-[#12A04A] bg-[#E8F7EE] ring-2 ring-[#12A04A]/40 shadow-md" : "border-black/5 bg-white shadow-sm hover:-translate-y-0.5 hover:shadow-md"
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5">
+                    <IconeAcao nome={acao.nome} />
+                    <p className="text-sm font-semibold leading-snug text-brand-dark">{acao.nome}</p>
+                  </div>
+                  <p className="mt-2 flex items-baseline gap-2">
+                    <span className="text-2xl font-extrabold leading-tight text-brand-dark">{acao.total.toLocaleString("pt-BR")}</span>
+                    <span className="text-xs font-bold text-brand-dark/60">{pct}% dos envios</span>
+                  </p>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {semEnvio.length > 0 && (
+        <p className="mt-3 text-xs text-brand-dark/70">
+          <span className="font-bold">Sem envio ainda:</span>{" "}
+          {semEnvio.map((a, i) => (
+            <span key={a.id}>
+              <button type="button" onClick={() => onSelecionar(a.id)} className="hover:underline">{a.nome}</button>
+              {i < semEnvio.length - 1 ? " · " : ""}
+            </span>
+          ))}
+        </p>
+      )}
       {semAcao > 0 && (
-        <p className="mt-3 text-xs text-brand-dark/75">
+        <p className="mt-2 text-xs text-brand-dark/75">
           {semAcao} {semAcao === 1 ? "documento" : "documentos"} sem ação pedagógica (enviados antes desta etapa).
         </p>
       )}
@@ -495,22 +462,25 @@ function DocumentosDoCiclo({ documentos }: { documentos: { nome: string; total: 
   if (!documentos.length) return null;
   const total = documentos.reduce((soma, d) => soma + d.total, 0);
   return (
-    <section className="bg-white rounded-xl border border-black/5 shadow-sm p-4 sm:p-5 mb-6">
-      <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1 mb-4">
-        <div>
-          <h2 className="font-semibold text-brand-dark">Documentos</h2>
-          <p className="text-xs text-brand-dark/75 mt-1">Relatórios, fichas de frequência e portfólios enviados em PDF.</p>
+    <section className="mb-6 rounded-3xl bg-white p-4 shadow-md ring-1 ring-black/5 sm:p-6">
+      <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#12A04A] text-white shadow-sm"><FileTextIcon className="h-6 w-6" /></span>
+          <div>
+            <h2 className="text-xl font-extrabold text-[#0A6B36]">Documentos</h2>
+            <p className="text-sm text-brand-dark/70">Relatórios, fichas de frequência e portfólios enviados em PDF.</p>
+          </div>
         </div>
-        <span className="text-sm text-brand-dark/80">{total.toLocaleString("pt-BR")} {total === 1 ? "documento" : "documentos"}</span>
+        <span className="inline-flex items-center gap-2 self-start rounded-xl bg-[#DDF3E4] px-4 py-2 text-sm font-bold text-[#17613B] sm:self-auto"><FileTextIcon className="h-4 w-4" />{total.toLocaleString("pt-BR")} {total === 1 ? "documento" : "documentos"}</span>
       </div>
       <ul className="grid grid-cols-2 xl:grid-cols-4 gap-3">
         {documentos.map((d) => (
-          <li key={d.nome} className="rounded-xl border border-black/10 p-3">
+          <li key={d.nome} className="rounded-2xl border border-black/5 bg-white p-4 shadow-md shadow-black/5">
             <div className="flex items-center gap-2.5">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600"><FileTextIcon className="h-5 w-5" /></span>
               <p className="text-sm font-semibold text-brand-dark leading-snug">{d.nome}</p>
             </div>
-            <p className="mt-2 text-2xl font-semibold leading-tight text-brand-dark">{d.total.toLocaleString("pt-BR")}</p>
+            <p className="mt-2 text-3xl font-extrabold leading-tight text-brand-dark">{d.total.toLocaleString("pt-BR")}</p>
           </li>
         ))}
       </ul>
@@ -521,7 +491,7 @@ function DocumentosDoCiclo({ documentos }: { documentos: { nome: string; total: 
 function MetricCard({ label, value, detail, tone }: { label: string; value: number; detail: string; tone: "green" | "blue" | "amber" | "red" }) {
   const styles = { green: "bg-brand-light/10 text-brand-light", blue: "bg-sky-100 text-sky-700", amber: "bg-amber-100 text-amber-700", red: "bg-red-100 text-red-700" };
   const Icon = tone === "green" ? CheckIcon : tone === "blue" ? MapPinIcon : tone === "amber" ? FileTextIcon : AlertIcon;
-  return <div className="bg-white rounded-xl border border-black/5 shadow-sm p-4 sm:p-5"><div className={`w-9 h-9 rounded-lg flex items-center justify-center mb-4 ${styles[tone]}`}><Icon className="w-5 h-5" /></div><p className="text-xs text-brand-dark/80 leading-snug">{label}</p><p className="text-2xl sm:text-3xl font-semibold text-brand-dark mt-1">{value.toLocaleString("pt-BR")}</p><p className="text-xs text-brand-dark/70 mt-1">{detail}</p></div>;
+  return <div className="rounded-2xl bg-white p-4 shadow-md ring-1 ring-black/5 sm:p-5"><div className={`mb-4 flex h-11 w-11 items-center justify-center rounded-full ${styles[tone]}`}><Icon className="w-5 h-5" /></div><p className="text-xs text-brand-dark/80 leading-snug">{label}</p><p className="text-2xl sm:text-3xl font-semibold text-brand-dark mt-1">{value.toLocaleString("pt-BR")}</p><p className="text-xs text-brand-dark/70 mt-1">{detail}</p></div>;
 }
 
 function iconeDoTipo(nome: string) {
@@ -646,10 +616,11 @@ function TabelaEscolas({ escolas }: { escolas: EscolaParticipante[] }) {
 const CLASSE_SELECT =
   "w-full h-[42px] border border-black/10 rounded-lg bg-white px-3 text-sm font-medium text-brand-dark focus:outline-none focus:ring-2 focus:ring-brand-light/30";
 
-function CampoFiltro({ rotulo, id, dica, children }: { rotulo: string; id: string; dica?: string; children: React.ReactNode }) {
+function CampoFiltro({ rotulo, id, dica, icone, children }: { rotulo: string; id: string; dica?: string; icone?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="min-w-0">
-      <label htmlFor={id} className="block text-xs font-semibold uppercase tracking-wide text-brand-dark/75 mb-1.5" title={dica}>
+      <label htmlFor={id} className="mb-1.5 flex items-center gap-2 text-sm font-bold text-[#0A6B36]" title={dica}>
+        {icone}
         {rotulo}
       </label>
       {children}

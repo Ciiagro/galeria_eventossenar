@@ -53,7 +53,6 @@ const FILTROS: { valor: Filtro; nome: string }[] = [
   { valor: "assinando", nome: "Em assinatura" },
   { valor: "enviada", nome: "Em análise" },
   { valor: "aprovada", nome: "Válidos" },
-  { valor: "pendente", nome: "Pendentes" },
   { valor: "rascunho", nome: "Rascunhos" },
   { valor: "todas", nome: "Todas" },
 ];
@@ -222,8 +221,6 @@ function TermoAdesao() {
             valor: f.valor,
             rotulo: f.nome,
             contagem: doFiltro.filter((a) => combina(a, f.valor)).length,
-            sino: f.valor === "enviada" && doFiltro.some((a) => a.status === "enviada"),
-            destaque: f.valor !== "todas" && f.valor !== "aprovada" && doFiltro.some((a) => combina(a, f.valor) && chegouAgora(a)),
           }))}
           valor={filtro}
           onChange={setFiltro}
