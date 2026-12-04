@@ -310,9 +310,9 @@ function Dashboard({ resumo, acoes, ciclos, cicloEfetivo, filtros, onFiltrosChan
 
       <section className="mb-4 grid grid-cols-2 divide-black/5 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-black/5 lg:grid-cols-4 lg:divide-x">
         {[
-          { v: indicadores.municipios_participantes, t: "Municípios participantes", d: `${percentualParticipacao}% dos municípios`, c: "#0A7A3E" },
+          { v: indicadores.municipios_participantes, t: "Municípios que já enviaram", d: `${percentualParticipacao}% dos ${indicadores.municipios_total} municípios do Ceará`, c: "#0A7A3E" },
           { v: indicadores.escolas_total, t: "Escolas no programa", d: `${indicadores.escolas_participantes} já enviaram`, c: "#0F4C85" },
-          { v: indicadores.documentos_total, t: "Documentos inseridos", d: `${percentualDocumentosAprovados}% validados`, c: "#7A5200" },
+          { v: indicadores.documentos_total, t: "Envios recebidos", d: `${(resumo.por_documento ?? []).reduce((t, d) => t + d.total, 0)} documentos em PDF · ${Math.max(indicadores.documentos_total - (resumo.por_documento ?? []).reduce((t, d) => t + d.total, 0), 0)} ações · ${percentualDocumentosAprovados}% validados`, c: "#7A5200" },
           { v: indicadores.documentos_pendentes, t: "Aguardando validação", d: "ainda não validados", c: "#9B1C1C" },
         ].map((k) => (
           <div key={k.t} className="px-5 py-3">
