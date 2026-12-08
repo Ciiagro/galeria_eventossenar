@@ -75,6 +75,7 @@ export default function GaleriaPublica() {
   const [destaqueId, setDestaqueId] = useState<number | null>(null);
   const [zoomMapaId, setZoomMapaId] = useState<number | null>(null); // município escolhido (fica em foco no mapa)
   const [aberto, setAberto] = useState<DocumentoGaleria | null>(null);
+  const [verDetalhes, setVerDetalhes] = useState(false); // lista dos municípios participantes
   const [escolaAberta, setEscolaAberta] = useState<string | null>(null);
   const [buscaEscola, setBuscaEscola] = useState("");
   const [copiado, setCopiado] = useState<string | null>(null);
@@ -444,7 +445,8 @@ export default function GaleriaPublica() {
             <div className={`${CARTAO} grid ${idPainel ? "md:grid-cols-[minmax(15rem,0.95fr)_minmax(0,1.7fr)_minmax(0,1fr)]" : "md:grid-cols-[minmax(15rem,0.95fr)_minmax(0,2.4fr)]"} gap-4 items-stretch`}>
               <div className="flex flex-col">
                 <h2 className="text-lg font-bold">🗺️ Municípios participantes</h2>
-                <div className="mt-4 grid grid-cols-2 divide-x divide-black/10 rounded-2xl border border-black/5 bg-white py-4 shadow-sm">
+                <div className="mt-4 flex flex-1 flex-col">
+                <div className="grid grid-cols-2 divide-x divide-black/10 rounded-2xl border border-black/5 bg-white py-4 shadow-sm">
                   {([["Professores", totaisMapa.professores, "#E4F3E8", "#1B8A4A"], ["Alunos", totaisMapa.alunos, "#E1F0FB", "#1D6FB8"]] as const).map(([rot, val, fundo, cor]) => (
                     <div key={rot} className="flex flex-col items-center px-1 text-center">
                       <span className="flex h-11 w-11 items-center justify-center rounded-full" style={{ background: fundo, color: cor }}><svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden="true"><circle cx="12" cy="8" r="3.2" /><circle cx="5.2" cy="9.6" r="2.4" /><circle cx="18.8" cy="9.6" r="2.4" /><path d="M12 12.6c-3.2 0-6 1.6-6 4.2V19h12v-2.2c0-2.6-2.8-4.2-6-4.2z" /><path d="M5.2 12.6C3 12.8 1 14 1 16v2h3.6v-1.6c0-1.4.6-2.6 1.6-3.5-.3-.2-.7-.3-1-.3zM18.8 12.6c-.4 0-.7.1-1 .3 1 .9 1.6 2.1 1.6 3.5V18H23v-2c0-2-2-3.2-4.2-3.4z" /></svg></span>
@@ -478,6 +480,23 @@ export default function GaleriaPublica() {
                     </div>
                   );
                 })()}
+                <button
+                  type="button"
+                  onClick={() => setVerDetalhes(true)}
+                  className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-[#e3f3e8] px-4 py-3 text-sm font-bold text-[#1B6B3F] shadow-sm transition hover:bg-[#d6ecdc]"
+                >
+                  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden="true"><rect x="3" y="12" width="4.5" height="9" rx="1" /><rect x="9.75" y="4" width="4.5" height="17" rx="1" /><rect x="16.5" y="9" width="4.5" height="12" rx="1" /></svg>
+                  Ver detalhes <span aria-hidden>→</span>
+                </button>
+                <div className="relative mt-3 h-28 w-full overflow-hidden rounded-2xl border border-black/5 bg-gradient-to-r from-white via-[#eaf6ea] to-[#cfe8cf] shadow-sm">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/educacao-que-transforma.png" alt="" aria-hidden="true" className="absolute bottom-0 right-0 h-auto w-[85%] [mask-image:linear-gradient(90deg,transparent,#000_55%)] [-webkit-mask-image:linear-gradient(90deg,transparent,#000_55%)]" />
+                  <div className="relative z-10 flex h-full w-[58%] flex-col justify-center pl-4">
+                    <p className="text-base font-extrabold italic leading-[1.1] text-[#1f6b3a]">Educação<br />que transforma!</p>
+                    <svg viewBox="0 0 100 8" className="mt-1 h-2 w-24" aria-hidden="true"><path d="M2 6 C30 1 65 1 98 4" fill="none" stroke="#1f6b3a" strokeWidth="2.2" strokeLinecap="round" /></svg>
+                  </div>
+                </div>
+                </div>
               </div>
               <MapaCearaGaleria
                 municipiosParticipantes={municipiosParticipantes}
@@ -513,7 +532,7 @@ export default function GaleriaPublica() {
               )}
             </div>
 
-            <div className="space-y-5">
+            <div className="space-y-3">
             <div className={CARTAO}>
               <div className="flex items-center justify-between mb-3">
                 <h2 className="text-lg font-bold flex items-center gap-2">🕒 {idPainel ? "Últimas ações no município" : "Últimas ações"}</h2>
@@ -545,8 +564,8 @@ export default function GaleriaPublica() {
             {escolasDestaque.length > 0 && (
               <div className={CARTAO}>
                 <h2 className="text-lg font-bold flex items-center gap-2">🏆 Escolas em destaque</h2>
-                <p className="mb-3 text-xs text-brand-dark/60">As escolas com mais ações publicadas na galeria.</p>
-                <ol className="space-y-3">
+                <p className="mb-2 text-xs text-brand-dark/60">As escolas com mais ações publicadas na galeria.</p>
+                <ol className="space-y-2">
                   {escolasDestaque.map((e, i) => (
                     <li key={e.nome}>
                       <button type="button" onClick={() => abrir(e.recente)} className="group w-full text-left">
@@ -791,6 +810,29 @@ export default function GaleriaPublica() {
       </main>
 
       {/* ================= Ação aberta ================= */}
+      {verDetalhes && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setVerDetalhes(false)}>
+          <div className="max-h-[85vh] w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between border-b border-black/5 px-5 py-3">
+              <h3 className="text-lg font-bold">Municípios participantes</h3>
+              <button type="button" onClick={() => setVerDetalhes(false)} className="rounded-full px-3 py-1 text-xl text-brand-dark/60 hover:bg-black/5" aria-label="Fechar">×</button>
+            </div>
+            <ul className="max-h-[70vh] divide-y divide-black/5 overflow-y-auto">
+              {[...municipios].sort((x, y) => x.nome.localeCompare(y.nome, "pt-BR")).map((m) => {
+                const t = resumo?.por_municipio?.[String(m.id)];
+                return (
+                  <li key={m.id}>
+                    <button type="button" onClick={() => { setDestaqueId(m.id); setZoomMapaId(m.id); setVerDetalhes(false); }} className="flex w-full items-center justify-between gap-3 px-5 py-2.5 text-left hover:bg-black/[0.03]">
+                      <span className="font-semibold">{m.nome}</span>
+                      <span className="text-xs text-brand-dark/65">{t ? `${(t.professores ?? 0).toLocaleString("pt-BR")} prof. · ${(t.alunos ?? 0).toLocaleString("pt-BR")} alunos` : ""}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </div>
+      )}
       {aberto && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-3 sm:p-6" onClick={() => setAberto(null)}>
           <div className="w-full max-w-4xl max-h-[95vh] overflow-y-auto bg-white rounded-2xl shadow-2xl" onClick={(e) => e.stopPropagation()}>
