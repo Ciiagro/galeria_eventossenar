@@ -1,6 +1,6 @@
 // Itens do menu lateral por perfil. Fica num arquivo só porque a barra lateral e os títulos das
 // páginas usam a MESMA cor: cada página pega a cor do seu item no menu (veja TituloPagina).
-import { HomeIcon, AlertIcon, UserIcon, CalendarIcon, CheckIcon, BuildingIcon, FileTextIcon, HeartIcon, ClipboardListIcon, BookOpenIcon, MegaphoneIcon, MapPinIcon } from "@/components/icons";
+import { HomeIcon, AlertIcon, UserIcon, CalendarIcon, CheckIcon, BuildingIcon, FileTextIcon, HeartIcon, ClipboardListIcon, BookOpenIcon, MegaphoneIcon, MapPinIcon, AwardIcon } from "@/components/icons";
 import type { Perfil } from "@/lib/api";
 
 export type LinkMenu = { href: string; label: string; Icon: (p: { className?: string }) => JSX.Element; prefixo?: string };
@@ -14,6 +14,7 @@ const linksAdmin: LinkMenu[] = [
   { href: "/admin/pendencias", label: "Relatórios/Ações", Icon: AlertIcon },
   { href: "/admin/entregas", label: "Entregas", Icon: CheckIcon },
   { href: "/admin/responsaveis", label: "Coordenadores", Icon: UserIcon },
+  { href: "/admin/certificados", label: "Certificados", Icon: AwardIcon },
   { href: "/admin/sindicatos", label: "Sindicatos", Icon: MapPinIcon },
   { href: "/admin/equipe", label: "Equipe de apoio", Icon: HeartIcon },
   { href: "/admin/escolas-programa", label: "Escolas do programa", Icon: CheckIcon },
@@ -34,6 +35,9 @@ const linkAdesao: LinkMenu = { href: "/adesao/ficha", label: "Ficha de adesão",
 
 // Coordenador do município: termo de compromisso (acompanhar as escolas e fazer a formação pedagógica)
 const linkCompromisso: LinkMenu = { href: "/compromisso", label: "Termo de compromisso", Icon: FileTextIcon };
+
+// Coordenador do município: certificado das 4 formações (32 horas)
+const linkCertificado: LinkMenu = { href: "/certificado", label: "Certificado", Icon: AwardIcon };
 
 // Coordenador do município: foto, telefones e senha
 const linkMeusDados: LinkMenu = { href: "/meus-dados", label: "Meus dados", Icon: UserIcon };
@@ -61,7 +65,7 @@ export function montarLinks(perfil: Perfil | null): LinkMenu[] {
   return perfil?.role === "admin"
     ? [linksBase[0], linkComunicados, linkTermo, ...linksBase.slice(1), ...linksAdmin, linkMaterial]
     
-    : [...linkInicio, linkComunicados, ...(perfil?.role === "municipio" ? [linkAdesao, linkCompromisso] : []), ...linkDocumentosMunicipio, ...linkAnalise, ...linkEscolas, linkMaterial, ...(perfil?.role === "municipio" ? [linkMeusDados] : [])];
+    : [...linkInicio, linkComunicados, ...(perfil?.role === "municipio" ? [linkAdesao, linkCompromisso] : []), ...linkDocumentosMunicipio, ...linkAnalise, ...linkEscolas, linkMaterial, ...(perfil?.role === "municipio" ? [linkCertificado, linkMeusDados] : [])];
 }
 
 export function linkAtivo(link: LinkMenu, pathname: string | null) {

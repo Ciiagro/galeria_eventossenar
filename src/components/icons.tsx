@@ -257,3 +257,12 @@ export function BellIcon({ className = "h-4 w-4" }: { className?: string }) {
     </svg>
   );
 }
+
+export function AwardIcon({ className = base }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <circle cx="12" cy="9" r="6" />
+      <path d="M8.5 14.2L7 22l5-3 5 3-1.5-7.8" />
+    </svg>
+  );
+}

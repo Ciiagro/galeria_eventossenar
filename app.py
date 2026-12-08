@@ -5261,6 +5261,149 @@ def _linha_compromisso(db, ciclo_id, user_id):
     return linhas[0] if linhas else None
 
 
+# ------------------------------------------------------------
+# CERTIFICADO DO COORDENADOR: liberado quando as 4 formações estão concluídas
+# (relatório e lista de presença de cada uma, já APROVADOS pelo administrador). Carga horária fixa: 32 horas.
+# Para exigir só "enviado" (sem esperar a aprovação), troque _CERT_STATUS_OK por ("aprovado", "pendente").
+# ------------------------------------------------------------
+_CERT_STATUS_OK = ("aprovado",)
+_CERT_CARGA_HORARIA = 32
+
+
+def _cert_liberados(db, ciclo_id):
+    """Coordenadores (user_id) cujo certificado o administrador já liberou nesta edição."""
+    try:
+        return {r["coordenador_id"]: r.get("liberado_em") for r in db.table("certificados_liberados").select("coordenador_id, liberado_em").eq("ciclo_id", ciclo_id).execute().data or []}
+    except Exception:  # noqa: BLE001 - tabela ainda não criada: nada liberado
+        return {}
+
+
+@app.get("/api/certificado")
+def certificado_status():
+    auth = require_user()
+    if not auth:
+        return jsonify({"error": "Não autenticado"}), 401
+    user, _ = auth
+    if not _eh_coordenador(user):
+        return jsonify({"error": "Apenas coordenadores têm certificado."}), 403
+    try:
+        db = get_client()
+        ctx = _contexto_compromisso(db, user)
+        if not ctx:
+            return jsonify({"sem_edicao": True})
+        formacoes = [{"nome": n, "relatorio": False, "lista": False} for n, _a, _p in _FORMACOES_PROJETO]
+        datas = []
+        if ctx["municipio_id"]:
+            nomes_docs = [f"Relatório de Formação - {f['nome']}" for f in formacoes] + [f"Lista de Presença - {f['nome']}" for f in formacoes]
+            docs = fetch_all(lambda: db.table("documentos").select("subtipo, status, created_at, validado_em")
+                             .eq("municipio_id", ctx["municipio_id"]).eq("ciclo_id", ctx["ciclo_id"])
+                             .in_("subtipo", nomes_docs).in_("status", list(_CERT_STATUS_OK)).order("id"))
+            ok = {d["subtipo"] for d in docs}
+            for f in formacoes:
+                f["relatorio"] = f"Relatório de Formação - {f['nome']}" in ok
+                f["lista"] = f"Lista de Presença - {f['nome']}" in ok
+            datas = [str(d.get("validado_em") or d.get("created_at") or "")[:10] for d in docs]
+        concluidas = sum(1 for f in formacoes if f["relatorio"] and f["lista"])
+        formacoes_ok = concluidas == len(formacoes)
+        liberado = user.id in _cert_liberados(db, ctx["ciclo_id"])  # o administrador precisa liberar
+        return jsonify({
+            "sem_edicao": False, "liberado": liberado, "formacoes_ok": formacoes_ok, "concluidas": concluidas, "total": len(formacoes),
+            "formacoes": formacoes, "carga_horaria": _CERT_CARGA_HORARIA,
+            "nome": ctx["nome"], "municipio": ctx["municipio_nome"], "edicao": ctx["ciclo_nome"],
+            "data_conclusao": max([d for d in datas if d]) if formacoes_ok and any(datas) else None,
+        })
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"error": str(e)}), 500
+
+
+
+@app.get("/api/admin/certificados")
+def certificados_admin():
+    """Administrador: situação das 4 formações de cada coordenador e dados para emitir o certificado."""
+    auth = require_user()
+    if not auth:
+        return jsonify({"error": "Não autenticado"}), 401
+    user, jwt = auth
+    if not require_admin(jwt, user):
+        return jsonify({"error": "Apenas administradores."}), 403
+    try:
+        db = get_client()
+        ciclo_id = _ciclo_ativo_id(db)
+        if not ciclo_id:
+            return jsonify({"sem_edicao": True, "coordenadores": []})
+        ciclo_nome = (db.table("ciclos").select("nome").eq("id", ciclo_id).limit(1).execute().data or [{}])[0].get("nome")
+        try:
+            inativos = {p["id"] for p in (db.table("perfis").select("id").eq("ativo", False).execute().data or [])}
+        except Exception:  # noqa: BLE001 - coluna ativo ainda não criada
+            inativos = set()
+        cads = [c for c in fetch_all(lambda: db.table("coordenadores_cadastro").select("user_id, nome, municipio_id").order("user_id"))
+                if c.get("municipio_id") and c["user_id"] not in inativos]
+        liberados = _cert_liberados(db, ciclo_id)
+        nomes_mun = {m["id"]: m["nome"] for m in fetch_all(lambda: db.table("municipios").select("id, nome").order("id"))}
+        nomes_docs = [f"{t} - {n}" for n, _a, _p in _FORMACOES_PROJETO for t in ("Relatório de Formação", "Lista de Presença")]
+        docs = fetch_all(lambda: db.table("documentos").select("municipio_id, subtipo, created_at, validado_em")
+                         .eq("ciclo_id", ciclo_id).in_("subtipo", nomes_docs).in_("status", list(_CERT_STATUS_OK)).order("id"))
+        por_mun = {}
+        for d in docs:
+            por_mun.setdefault(d["municipio_id"], []).append(d)
+        saida = []
+        for c in cads:
+            dm = por_mun.get(c["municipio_id"], [])
+            ok = {d["subtipo"] for d in dm}
+            formacoes = [{"nome": n, "relatorio": f"Relatório de Formação - {n}" in ok, "lista": f"Lista de Presença - {n}" in ok} for n, _a, _p in _FORMACOES_PROJETO]
+            concluidas = sum(1 for f in formacoes if f["relatorio"] and f["lista"])
+            pode_liberar = concluidas == len(formacoes)
+            datas = [str(d.get("validado_em") or d.get("created_at") or "")[:10] for d in dm]
+            saida.append({
+                "user_id": c["user_id"], "nome": c.get("nome") or "", "municipio": nomes_mun.get(c["municipio_id"], ""),
+                "formacoes": formacoes, "concluidas": concluidas, "total": len(formacoes),
+                "pode_liberar": pode_liberar, "liberado": c["user_id"] in liberados,
+                "carga_horaria": _CERT_CARGA_HORARIA, "edicao": ciclo_nome,
+                "data_conclusao": max([x for x in datas if x]) if pode_liberar and any(datas) else None,
+            })
+        saida.sort(key=lambda x: (not x["pode_liberar"], x["liberado"], x["municipio"].lower()))
+        return jsonify({"sem_edicao": False, "coordenadores": saida})
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"error": str(e)}), 500
+
+
+@app.post("/api/admin/certificados/liberar")
+def certificado_liberar():
+    """Administrador libera (ou retira a liberação) do certificado de um coordenador. Só libera com as 4 formações concluídas."""
+    auth = require_user()
+    if not auth:
+        return jsonify({"error": "Não autenticado"}), 401
+    user, jwt = auth
+    if not require_admin(jwt, user):
+        return jsonify({"error": "Apenas administradores."}), 403
+    body = request.get_json(force=True, silent=True) or {}
+    coord_id = body.get("user_id")
+    if not coord_id:
+        return jsonify({"error": "Informe o coordenador."}), 400
+    try:
+        db = get_client()
+        ciclo_id = _ciclo_ativo_id(db)
+        if not ciclo_id:
+            return jsonify({"error": "Não há edição ativa."}), 400
+        if body.get("liberar", True):
+            cad = (db.table("coordenadores_cadastro").select("municipio_id").eq("user_id", coord_id).limit(1).execute().data or [{}])[0]
+            nomes_docs = [f"{t} - {n}" for n, _a, _p in _FORMACOES_PROJETO for t in ("Relatório de Formação", "Lista de Presença")]
+            ok = set()
+            if cad.get("municipio_id"):
+                ok = {d["subtipo"] for d in fetch_all(lambda: db.table("documentos").select("subtipo").eq("municipio_id", cad["municipio_id"]).eq("ciclo_id", ciclo_id).in_("subtipo", nomes_docs).in_("status", list(_CERT_STATUS_OK)).order("id"))}
+            if len(ok) < len(nomes_docs):
+                return jsonify({"error": "O coordenador ainda não concluiu as 4 formações."}), 400
+            db.table("certificados_liberados").upsert({"ciclo_id": ciclo_id, "coordenador_id": coord_id, "liberado_por": user.id}, on_conflict="ciclo_id,coordenador_id").execute()
+        else:
+            db.table("certificados_liberados").delete().eq("ciclo_id", ciclo_id).eq("coordenador_id", coord_id).execute()
+        return jsonify({"ok": True})
+    except Exception as e:  # noqa: BLE001
+        msg = str(e)
+        if "certificados_liberados" in msg:
+            msg = "Falta criar a tabela certificados_liberados (rode sql/migration_certificados.sql no Supabase)."
+        return jsonify({"error": msg}), 500
+
+
 @app.get("/api/compromisso")
 def compromisso_status():
     auth = require_user()
