@@ -236,7 +236,7 @@ export default function MapaCearaGaleria({
   return (
     <div
       ref={caixaRef}
-      className={ampliado ? "fixed inset-3 z-50 overflow-hidden rounded-2xl bg-[#E9ECEA] shadow-2xl ring-1 ring-black/10 sm:inset-6" : `relative h-full overflow-hidden rounded-2xl bg-[#EEF0EC] ${className}`}
+      className={ampliado ? "fixed inset-3 z-50 overflow-hidden rounded-2xl bg-[#FAFBFA] shadow-2xl ring-1 ring-black/10 sm:inset-6" : `relative h-full overflow-hidden rounded-2xl bg-[#FAFBFA] ${className}`}
     >
       {!mapa && <div className={`${className} flex items-center justify-center text-sm text-brand-dark/60`}>Carregando mapa...</div>}
       {mapa && (
@@ -271,34 +271,6 @@ export default function MapaCearaGaleria({
             }}
             onTransitionEnd={() => setAnimando(false)}
           >
-            {/* Mar (azul) e estados vizinhos (cinza, é o fundo da caixa), como no mapa das etapas */}
-            <g pointerEvents="none">
-              <polygon fill="url(#mar-grad)" points="-6000,-6000 6000,-6000 6000,170 1400,230 600,296 580,275 560,267 540,256 520,235 500,221 480,210 460,175 440,155 420,138 400,134 380,116 360,99 340,88 320,71 300,64 280,51 260,39 240,30 220,19 200,16 180,13 160,13 140,10 120,16 100,19 80,20 60,25 40,24 20,26 -6000,26" />
-              <text x={490} y={110} textAnchor="middle" fontSize={17} fontStyle="italic" fontWeight={600} fill="#7FA6C2" letterSpacing={2}>Oceano Atlântico</text>
-              <g fontWeight={800} fill="#A9B3AE" textAnchor="middle" fontSize={22}>
-                <text x={-60} y={330}>PI</text>
-                <text x={640} y={420}>RN</text>
-                <text x={650} y={560}>PB</text>
-                <text x={470} y={780}>PE</text>
-              </g>
-            </g>
-
-            {/* Contorno escuro + sombra: os municípios são desenhados duas vezes; esta camada fica por baixo,
-                e só a metade de fora da linha grossa aparece, formando a borda do estado inteiro */}
-            <g pointerEvents="none" filter="url(#sombra-mapa)">
-              {mapa.municipios.map((m) => (
-                <path
-                  key={`contorno-${m.id}`}
-                  d={m.d}
-                  fill={COR_CONTORNO}
-                  stroke={COR_CONTORNO}
-                  strokeWidth={4}
-                  vectorEffect="non-scaling-stroke"
-                  strokeLinejoin="round"
-                />
-              ))}
-            </g>
-
             {mapa.municipios.map((m) => {
               const participou = municipiosParticipantes.has(m.id);
               const selecionado = destaqueId === m.id;
@@ -309,12 +281,12 @@ export default function MapaCearaGaleria({
                     if (el) caminhos.current.set(m.id, el);
                   }}
                   d={m.d}
-                  fill={selecionado ? "#F7D98A" : participou ? "#86CC95" : COR_NEUTRA}
-                  stroke={participou ? COR_DIVISA : COR_DIVISA_NEUTRA}
-                  strokeWidth={participou ? 1 : 0.5}
+                  fill={selecionado ? "#F7D98A" : participou ? "#CBD5D0" : "#D9DDDC"}
+                  stroke="#FFFFFF"
+                  strokeWidth={0.7}
                   vectorEffect="non-scaling-stroke"
                   strokeLinejoin="round"
-                  className={participou ? "cursor-pointer transition-colors duration-150 hover:fill-[#6FBF82]" : ""}
+                  className={participou ? "cursor-pointer transition-colors duration-150 hover:fill-[#BFCBC5]" : ""}
                   style={selecionado ? { fill: "#F7D98A" } : undefined}
                   onMouseMove={(e) => participou && !arrasto.current.moveu && setDica({ texto: m.nome, ...posicao(e) })}
                   onMouseLeave={() => setDica(null)}
@@ -340,9 +312,10 @@ export default function MapaCearaGaleria({
                   onClick={clique(() => { onClicarMunicipio(m.id); irParaMunicipio(m.id); })}
                 >
                   {/* pin: a ponta fica em cima do município; nome logo abaixo */}
-                  <path d="M0 0 C-5 -8 -11 -13 -11 -20 A11 11 0 1 1 11 -20 C11 -13 5 -8 0 0 Z" fill={sel ? "#F5B301" : "#1B6B3F"} stroke="#fff" strokeWidth="2.2" strokeLinejoin="round" style={{ filter: "drop-shadow(0 2px 2px rgba(0,0,0,.4))" }} />
+                  <ellipse cy="1" rx="7" ry="2.4" fill="rgba(0,0,0,.18)" />
+                  <path d="M0 0 C-5 -8 -11 -13 -11 -20 A11 11 0 1 1 11 -20 C11 -13 5 -8 0 0 Z" fill={sel ? "#F5B301" : "#12803F"} stroke="#fff" strokeWidth="2.2" strokeLinejoin="round" style={{ filter: "drop-shadow(0 2px 2px rgba(0,0,0,.4))" }} />
                   <circle cy="-20" r="4.2" fill="#fff" />
-                  {(k < 2.2 && sel) && <text y="15" textAnchor="middle" fontSize="12.5" fontWeight="800" fill="#123A26" stroke="#fff" strokeWidth="4" strokeLinejoin="round" paintOrder="stroke">{m.nome}</text>}
+                  <text y="-36" textAnchor="middle" fontSize="12.5" fontWeight="800" fill="#123A26" stroke="#fff" strokeWidth="3.5" strokeLinejoin="round" paintOrder="stroke">{m.nome}</text>
                 </g>
               );
             })}
@@ -351,7 +324,7 @@ export default function MapaCearaGaleria({
             {mostrarNomes && (
               <g pointerEvents="none" fontWeight={700} textAnchor="middle" fill="#123A26" stroke="#fff" strokeLinejoin="round" paintOrder="stroke"
                  fontSize={Math.max(2.6, 11 / k)} strokeWidth={Math.max(0.6, 3 / k)}>
-                {mapa.municipios.map((m) => (
+                {mapa.municipios.filter((m) => !municipiosParticipantes.has(m.id)).map((m) => (
                   <text key={m.id} x={m.cx} y={m.cy} dominantBaseline="middle">
                     {m.nome}
                   </text>
@@ -359,6 +332,23 @@ export default function MapaCearaGaleria({
               </g>
             )}
           </g>
+          {(() => {
+            const kmPorPx = 111.19 / mapa.projecao.escala;
+            const opcoes = [200, 100, 50, 20, 10, 5, 2, 1];
+            const km = opcoes.find((o) => (o / kmPorPx) * k <= 140) ?? 1;
+            const larg = (km / kmPorPx) * k;
+            const x0 = 16, y0 = mapa.altura - 22;
+            return (
+              <g pointerEvents="none" fontSize={9} fontWeight={600} fill="#4B5A52">
+                <text x={x0} y={y0 - 34} fontSize={10}>N</text>
+                <path d={`M${x0 + 3} ${y0 - 31} l-4 10 l4 -3 l4 3 z`} fill="#2B3A33" />
+                <rect x={x0} y={y0} width={larg / 2} height={4} fill="#1F3B2E" />
+                <rect x={x0 + larg / 2} y={y0} width={larg / 2} height={4} fill="#fff" stroke="#1F3B2E" strokeWidth={0.8} />
+                <text x={x0} y={y0 + 14}>0</text>
+                <text x={x0 + larg} y={y0 + 14} textAnchor="middle">{km} km</text>
+              </g>
+            );
+          })()}
         </svg>
       )}
 
@@ -372,8 +362,7 @@ export default function MapaCearaGaleria({
               {ampliado ? "✕" : "⤢"}
             </button>
           </div>
-          <span className="pointer-events-none absolute left-2 top-2 text-[0.625rem] font-semibold text-brand-dark/50 leading-none text-center">N<br />▲</span>
-        </>
+                  </>
       )}
       {dica && (
         <div
