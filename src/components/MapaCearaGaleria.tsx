@@ -21,6 +21,8 @@ type Props = {
   /** muda de valor quando a página pede para voltar à visão geral */
   resetSinal?: number;
   escolas: EscolaParticipanteGaleria[];
+  /** número de ações de cada município (aparece dentro do marcador) */
+  contagem?: Record<number, number>;
   onClicarMunicipio: (id: number) => void;
   /** o visitante pediu para ver o Ceará inteiro (botão ⟲): a página limpa o município escolhido */
   onVerCearaInteiro?: () => void;
@@ -32,9 +34,9 @@ type Props = {
 export const COR_PARTICIPANTE = "#12803F"; // município participante
 export const COR_PARTICIPANTE_FORTE = "#157A41"; // ao passar o mouse
 export const COR_SELECIONADO = "#F5B301"; // município escolhido
-const COR_NEUTRA = "#D3EBD2"; // município que ainda não participa (verde-claro)
-const COR_DIVISA = "#FFFFFF"; // divisa dos participantes
-const COR_DIVISA_NEUTRA = "#7FA384";
+const COR_NEUTRA = "#EAF3E4"; // município que ainda não participa (verde-claro)
+const COR_DIVISA = "#5FA777"; // divisa dos participantes
+const COR_DIVISA_NEUTRA = "#B7CDB4";
 const COR_CONTORNO = "#1F5A38"; // linha escura em volta de todo o Ceará
 
 const ZOOM_MAX = 14;
@@ -46,6 +48,7 @@ export default function MapaCearaGaleria({
   destaqueId = null,
   resetSinal = 0,
   escolas,
+  contagem,
   onClicarMunicipio,
   onVerCearaInteiro,
   className = "h-[300px]",
@@ -233,14 +236,14 @@ export default function MapaCearaGaleria({
   return (
     <div
       ref={caixaRef}
-      className={ampliado ? "fixed inset-3 z-50 rounded-2xl bg-white p-3 shadow-2xl ring-1 ring-black/10 sm:inset-6" : "relative"}
+      className={ampliado ? "fixed inset-3 z-50 overflow-hidden rounded-2xl bg-[#E9ECEA] shadow-2xl ring-1 ring-black/10 sm:inset-6" : `relative h-full overflow-hidden rounded-2xl bg-[#EEF0EC] ${className}`}
     >
       {!mapa && <div className={`${className} flex items-center justify-center text-sm text-brand-dark/60`}>Carregando mapa...</div>}
       {mapa && (
         <svg
           ref={svgRef}
           viewBox={`0 0 ${mapa.largura} ${mapa.altura}`}
-          className={`w-full select-none ${ampliado ? "h-full" : className} ${k > 1 ? "cursor-grab active:cursor-grabbing" : ""}`}
+          className={`absolute inset-0 h-full w-full select-none overflow-visible ${k > 1 ? "cursor-grab active:cursor-grabbing" : ""}`}
           style={{ touchAction: k > 1 ? "none" : "pan-y" }}
           onPointerDown={aoPressionar}
           onPointerMove={aoMover}
@@ -252,6 +255,10 @@ export default function MapaCearaGaleria({
           aria-label="Mapa do Ceará com os municípios participantes em verde. Use a roda do mouse ou os botões para aproximar."
         >
           <defs>
+            <linearGradient id="mar-grad" gradientUnits="userSpaceOnUse" x1="0" y1="-200" x2="0" y2="300">
+              <stop offset="0" stopColor="#BDD9EC" />
+              <stop offset="1" stopColor="#DCEAF4" />
+            </linearGradient>
             <filter id="sombra-mapa" x="-15%" y="-15%" width="130%" height="135%">
               <feDropShadow dx="0" dy="5" stdDeviation="6" floodColor="#0B3D1E" floodOpacity="0.35" />
             </filter>
@@ -264,6 +271,18 @@ export default function MapaCearaGaleria({
             }}
             onTransitionEnd={() => setAnimando(false)}
           >
+            {/* Mar (azul) e estados vizinhos (cinza, é o fundo da caixa), como no mapa das etapas */}
+            <g pointerEvents="none">
+              <polygon fill="url(#mar-grad)" points="-6000,-6000 6000,-6000 6000,170 1400,230 600,296 580,275 560,267 540,256 520,235 500,221 480,210 460,175 440,155 420,138 400,134 380,116 360,99 340,88 320,71 300,64 280,51 260,39 240,30 220,19 200,16 180,13 160,13 140,10 120,16 100,19 80,20 60,25 40,24 20,26 -6000,26" />
+              <text x={490} y={110} textAnchor="middle" fontSize={17} fontStyle="italic" fontWeight={600} fill="#7FA6C2" letterSpacing={2}>Oceano Atlântico</text>
+              <g fontWeight={800} fill="#A9B3AE" textAnchor="middle" fontSize={22}>
+                <text x={-60} y={330}>PI</text>
+                <text x={640} y={420}>RN</text>
+                <text x={650} y={560}>PB</text>
+                <text x={470} y={780}>PE</text>
+              </g>
+            </g>
+
             {/* Contorno escuro + sombra: os municípios são desenhados duas vezes; esta camada fica por baixo,
                 e só a metade de fora da linha grossa aparece, formando a borda do estado inteiro */}
             <g pointerEvents="none" filter="url(#sombra-mapa)">
@@ -290,13 +309,13 @@ export default function MapaCearaGaleria({
                     if (el) caminhos.current.set(m.id, el);
                   }}
                   d={m.d}
-                  fill={selecionado ? COR_SELECIONADO : participou ? COR_PARTICIPANTE : COR_NEUTRA}
+                  fill={selecionado ? "#F7D98A" : participou ? "#86CC95" : COR_NEUTRA}
                   stroke={participou ? COR_DIVISA : COR_DIVISA_NEUTRA}
-                  strokeWidth={participou ? 1.2 : 0.6}
+                  strokeWidth={participou ? 1 : 0.5}
                   vectorEffect="non-scaling-stroke"
                   strokeLinejoin="round"
-                  className={participou ? "cursor-pointer transition-colors duration-150 hover:fill-[#0B6030]" : ""}
-                  style={selecionado ? { fill: COR_SELECIONADO } : undefined}
+                  className={participou ? "cursor-pointer transition-colors duration-150 hover:fill-[#6FBF82]" : ""}
+                  style={selecionado ? { fill: "#F7D98A" } : undefined}
                   onMouseMove={(e) => participou && !arrasto.current.moveu && setDica({ texto: m.nome, ...posicao(e) })}
                   onMouseLeave={() => setDica(null)}
                   onClick={clique(() => {
@@ -305,6 +324,26 @@ export default function MapaCearaGaleria({
                     irParaMunicipio(m.id);
                   })}
                 />
+              );
+            })}
+
+            {/* Marcadores redondos nos municípios participantes (número = ações), com o nome embaixo */}
+            {mapa.municipios.filter((m) => municipiosParticipantes.has(m.id)).map((m) => {
+              const sel = destaqueId === m.id;
+              return (
+                <g
+                  key={`pin-${m.id}`}
+                  transform={`translate(${m.cx} ${m.cy}) scale(${1 / k})`}
+                  className="cursor-pointer"
+                  onMouseMove={(e) => !arrasto.current.moveu && setDica({ texto: m.nome, ...posicao(e) })}
+                  onMouseLeave={() => setDica(null)}
+                  onClick={clique(() => { onClicarMunicipio(m.id); irParaMunicipio(m.id); })}
+                >
+                  {/* pin: a ponta fica em cima do município; nome logo abaixo */}
+                  <path d="M0 0 C-5 -8 -11 -13 -11 -20 A11 11 0 1 1 11 -20 C11 -13 5 -8 0 0 Z" fill={sel ? "#F5B301" : "#1B6B3F"} stroke="#fff" strokeWidth="2.2" strokeLinejoin="round" style={{ filter: "drop-shadow(0 2px 2px rgba(0,0,0,.4))" }} />
+                  <circle cy="-20" r="4.2" fill="#fff" />
+                  {(k < 2.2 && sel) && <text y="15" textAnchor="middle" fontSize="12.5" fontWeight="800" fill="#123A26" stroke="#fff" strokeWidth="4" strokeLinejoin="round" paintOrder="stroke">{m.nome}</text>}
+                </g>
               );
             })}
 

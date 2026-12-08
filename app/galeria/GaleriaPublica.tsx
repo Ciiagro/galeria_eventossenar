@@ -16,7 +16,7 @@ import { ImageIcon } from "@/components/icons";
 
 type Ordem = "recentes" | "antigas";
 type MunicipioGaleria = { id: number; nome: string; publicacoes: number };
-type Resumo = { municipios: number; escolas: number; professores?: number; alunos?: number; por_municipio?: Record<string, { professores: number; alunos: number }>; publicacoes: number; visualizacoes: number };
+type Resumo = { escolas_com_acoes?: number; infantil_3?: number; infantil_4?: number; infantil_5?: number; total_escolas_ceara?: number | null; municipios: number; escolas: number; professores?: number; alunos?: number; por_municipio?: Record<string, { professores: number; alunos: number }>; publicacoes: number; visualizacoes: number };
 
 // Ordem em que as ações aparecem na vitrine (a da apresentação do projeto); as demais vêm depois
 const ORDEM_ACOES = ["acolh", "meditac", "civico", "circulo", "conto", "pratica", "cultura", "familia", "refeic", "aniversari"];
@@ -75,6 +75,12 @@ export default function GaleriaPublica() {
   const [destaqueId, setDestaqueId] = useState<number | null>(null);
   const [zoomMapaId, setZoomMapaId] = useState<number | null>(null); // município escolhido (fica em foco no mapa)
   const [aberto, setAberto] = useState<DocumentoGaleria | null>(null);
+  const [escolaAberta, setEscolaAberta] = useState<string | null>(null);
+  const [buscaEscola, setBuscaEscola] = useState("");
+  const [copiado, setCopiado] = useState<string | null>(null);
+  const [buscaLista, setBuscaLista] = useState("");
+  const [midia, setMidia] = useState<"" | "foto" | "video">("");
+  const [visao, setVisao] = useState<"" | "municipio" | "escola">("");
   const [curtidos, setCurtidos] = useState<Set<string>>(new Set());
   const escolaPendente = useRef<string | null>(null);
   const listaRef = useRef<HTMLElement>(null);
@@ -145,13 +151,14 @@ export default function GaleriaPublica() {
     const filtrada = (documentos ?? []).filter(
       (d) =>
         (!categoria || rotuloTipo(d) === categoria) &&
+        (!midia || (midia === "video") === ehVideo(d)) &&
         (!periodo || (d.data_realizacao ?? "").startsWith(periodo)) &&
         (!acaoPed || d.acoes_pedagogicas?.nome === acaoPed) &&
         (!escola || d.escolas?.nome === escola) &&
         (!termo || [d.acao_evento, d.acoes_pedagogicas?.nome, d.descricao, d.escolas?.nome, nomeMunicipio(d.municipio_id)].some((v) => normalizar(v).includes(termo)))
     );
     return [...filtrada].sort((a, b) => (ordem === "recentes" ? chaveData(b).localeCompare(chaveData(a)) : chaveData(a).localeCompare(chaveData(b))));
-  }, [documentos, categoria, periodo, acaoPed, escola, busca, ordem, nomeMunicipio]);
+  }, [documentos, categoria, midia, periodo, acaoPed, escola, busca, ordem, nomeMunicipio]);
 
   // Escolas do programa no município escolhido, com quantas publicações cada uma tem na galeria
   const escolasDoMunicipio = useMemo(() => {
@@ -171,6 +178,7 @@ export default function GaleriaPublica() {
       (d) =>
         d.acoes_pedagogicas?.nome &&
         (!categoria || rotuloTipo(d) === categoria) &&
+        (!midia || (midia === "video") === ehVideo(d)) &&
         (!periodo || (d.data_realizacao ?? "").startsWith(periodo)) &&
         (!escola || d.escolas?.nome === escola) &&
         (!termo || [d.acao_evento, d.acoes_pedagogicas?.nome, d.descricao, d.escolas?.nome, nomeMunicipio(d.municipio_id)].some((v) => normalizar(v).includes(termo)))
@@ -183,24 +191,97 @@ export default function GaleriaPublica() {
     return Array.from(porAcao.entries())
       .map(([nome, docs]) => ({ nome, total: docs.length, docs: [...docs].sort((a, b) => chaveData(b).localeCompare(chaveData(a))).slice(0, 5) }))
       .sort((a, b) => ordemDaAcao(a.nome) - ordemDaAcao(b.nome) || a.nome.localeCompare(b.nome));
-  }, [documentos, categoria, periodo, escola, busca, nomeMunicipio]);
+  }, [documentos, categoria, midia, periodo, escola, busca, nomeMunicipio]);
+
+  // Panorama inteligente: frases e números calculados sozinhos a partir das ações que estão na tela (respeita os filtros)
+  const panorama = useMemo(() => {
+    if (!lista.length) return null;
+    const contar = (chave: (d: DocumentoGaleria) => string | undefined | null) => {
+      const m = new Map<string, number>();
+      lista.forEach((d) => { const k = chave(d); if (k) m.set(k, (m.get(k) ?? 0) + 1); });
+      return [...m.entries()].sort((x, y) => y[1] - x[1]);
+    };
+    const topAcao = contar((d) => d.acoes_pedagogicas?.nome)[0];
+    const topMun = contar((d) => nomeMunicipio(d.municipio_id))[0];
+    const topEscola = contar((d) => d.escolas?.nome)[0];
+    const meses = contar((d) => (d.data_realizacao ?? "").slice(0, 7)).filter(([k]) => /^\d{4}-\d{2}$/.test(k));
+    const topMes = meses[0];
+    const porMes = new Map(meses);
+    const ult = [...porMes.keys()].sort().reverse();
+    const atual = ult[0], anterior = ult[1];
+    const variacao = atual && anterior && porMes.get(anterior) ? Math.round(((porMes.get(atual)! - porMes.get(anterior)!) / porMes.get(anterior)!) * 100) : null;
+    const maisVista = [...lista].sort((x, y) => (y.visualizacoes ?? 0) - (x.visualizacoes ?? 0))[0];
+    const rotuloMes = (k: string) => `${MESES[Number(k.slice(5, 7)) - 1]}/${k.slice(0, 4)}`;
+    return {
+      total: lista.length,
+      escolas: new Set(lista.map((d) => d.escolas?.nome).filter(Boolean)).size,
+      municipios: new Set(lista.map((d) => d.municipio_id).filter((v) => v != null)).size,
+      topAcao, topMun, topEscola,
+      topMes: topMes ? { nome: rotuloMes(topMes[0]), n: topMes[1] } : null,
+      atual: atual ? { nome: rotuloMes(atual), n: porMes.get(atual)! } : null,
+      variacao,
+      maisVista: maisVista && (maisVista.visualizacoes ?? 0) > 0 ? maisVista : null,
+    };
+  }, [lista, nomeMunicipio]);
+
+  // O que mais se pratica + linha do tempo (calculados das ações na tela)
+  const rankingAcoes = useMemo(() => {
+    const m = new Map<string, number>();
+    lista.forEach((d) => { const n = d.acoes_pedagogicas?.nome; if (n) m.set(n, (m.get(n) ?? 0) + 1); });
+    return [...m.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0], "pt-BR"));
+  }, [lista]);
+  const linhaTempo = useMemo(() => {
+    const por = new Map<string, DocumentoGaleria[]>();
+    lista.forEach((d) => { const k = (d.data_realizacao ?? "").slice(0, 7); if (/^\d{4}-\d{2}$/.test(k)) por.set(k, [...(por.get(k) ?? []), d]); });
+    const chaves = [...por.keys()].sort();
+    if (!chaves.length) return [];
+    const itens: { chave: string; docs: DocumentoGaleria[] }[] = [];
+    let [ano, mes] = chaves[0].split("-").map(Number);
+    const [anoFim, mesFim] = chaves[chaves.length - 1].split("-").map(Number);
+    while (ano < anoFim || (ano === anoFim && mes <= mesFim)) {
+      const k = `${ano}-${String(mes).padStart(2, "0")}`;
+      itens.push({ chave: k, docs: por.get(k) ?? [] });
+      mes += 1; if (mes > 12) { mes = 1; ano += 1; }
+    }
+    return itens.reverse();
+  }, [lista]);
 
   const destaques = useMemo(() => [...lista].sort((a, b) => chaveData(b).localeCompare(chaveData(a))).slice(0, 3), [lista]);
 
-  // Município do painel: o escolhido no mapa/filtro; senão, o da ação mais recente
-  const idPainel = destaqueId ?? destaques[0]?.municipio_id ?? null;
+  // Painel ao lado do mapa: o município escolhido; sem escolha, o resumo do Ceará inteiro (todos os municípios)
+  const idPainel = destaqueId ?? null;
+  const escolasDestaque = useMemo(() => {
+    const mapa = new Map<string, { nome: string; municipio: string; total: number; tipos: Set<string>; recente: DocumentoGaleria }>();
+    for (const d of lista) {
+      const nome = d.escolas?.nome;
+      if (!nome) continue;
+      const chave = d.escola_id || nome;
+      const item = mapa.get(chave) ?? { nome, municipio: nomeMunicipio(d.municipio_id) || "", total: 0, tipos: new Set<string>(), recente: d };
+      item.total += 1;
+      if (d.acoes_pedagogicas?.nome) item.tipos.add(d.acoes_pedagogicas.nome);
+      if ((d.data_realizacao || "") > (item.recente.data_realizacao || "")) item.recente = d;
+      mapa.set(chave, item);
+    }
+    return Array.from(mapa.values()).sort((a, b) => b.total - a.total || b.tipos.size - a.tipos.size).slice(0, 5);
+  }, [lista, nomeMunicipio]);
+
   const acoesDoPainel = useMemo(
-    () => (documentos ?? []).filter((d) => d.municipio_id === idPainel).sort((a, b) => chaveData(b).localeCompare(chaveData(a))),
+    () => (documentos ?? []).filter((d) => idPainel == null || d.municipio_id === idPainel).sort((a, b) => chaveData(b).localeCompare(chaveData(a))),
     [documentos, idPainel]
   );
   const infoPainel = idPainel
     ? {
-        nome: nomeMunicipio(idPainel),
+        nome: `${nomeMunicipio(idPainel)} (CE)`,
         escolas: escolasMapa.filter((e) => e.municipio_id === idPainel).length,
         publicacoes: municipios.find((m) => m.id === idPainel)?.publicacoes ?? acoesDoPainel.length,
         ultima: acoesDoPainel[0]?.data_realizacao,
       }
-    : null;
+    : {
+        nome: "Todos os municípios",
+        escolas: resumo?.escolas ?? escolasMapa.length,
+        publicacoes: resumo?.publicacoes ?? (documentos ?? []).length,
+        ultima: acoesDoPainel[0]?.data_realizacao,
+      };
 
   // Totais ao lado do mapa: Ceará inteiro, ou só o município selecionado no mapa/filtro
   const totaisMapa = useMemo(() => {
@@ -220,6 +301,27 @@ export default function GaleriaPublica() {
       alunos: resumo?.alunos,
     };
   }, [destaqueId, resumo, escolasMapa, municipiosParticipantes]);
+
+  // link compartilhado (/galeria?acao=ID): abre a ação direto
+  const acaoDoLink = searchParams.get("acao");
+  const abriuDoLink = useRef(false);
+  useEffect(() => {
+    if (!acaoDoLink || abriuDoLink.current || !documentos) return;
+    const d = documentos.find((x) => String(x.id) === acaoDoLink);
+    abriuDoLink.current = true;
+    if (d) abrir(d);
+  }, [acaoDoLink, documentos]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function linkDaAcao(doc: DocumentoGaleria) {
+    return `${window.location.origin}/galeria?acao=${doc.id}`;
+  }
+  function compartilhar(doc: DocumentoGaleria, canal: "whatsapp" | "copiar" | "sistema") {
+    const texto = `${tituloDe(doc)} — Projeto Valores`;
+    const url = linkDaAcao(doc);
+    if (canal === "whatsapp") window.open(`https://wa.me/?text=${encodeURIComponent(`${texto}\n${url}`)}`, "_blank", "noopener");
+    else if (canal === "sistema" && navigator.share) navigator.share({ title: texto, url }).catch(() => {});
+    else navigator.clipboard?.writeText(url).then(() => { setCopiado(doc.id); setTimeout(() => setCopiado(null), 2000); }).catch(() => {});
+  }
 
   // ---------- ações ----------
   function abrir(doc: DocumentoGaleria) {
@@ -260,20 +362,20 @@ export default function GaleriaPublica() {
     irParaLista();
   }
   function limparFiltros() {
-    setBusca(""); setCategoria(""); setPeriodo(""); setAcaoPed(""); setEscola(""); setDestaqueId(null); setZoomMapaId(null); setCicloId(null);
+    setBusca(""); setMidia(""); setVisao(""); setCategoria(""); setPeriodo(""); setAcaoPed(""); setEscola(""); setDestaqueId(null); setZoomMapaId(null); setCicloId(null);
     mudarMunicipio("");
   }
 
-  const temFiltro = Boolean(municipioId || categoria || periodo || acaoPed || escola || busca || !cicloPadrao);
+  const temFiltro = Boolean(midia || municipioId || categoria || periodo || acaoPed || escola || busca || !cicloPadrao);
   // sem filtro, a lista mostra só a primeira fileira; com filtro (ex.: "Ver mais" de uma ação) mostra tudo
   const recolhida = !verTodasAsAcoes && !temFiltro;
 
   return (
-    <div className="min-h-screen bg-[#f3f7f2] text-brand-dark">
+    <div className="min-h-screen overflow-x-hidden bg-[#f3f7f2] text-brand-dark">
       {/* ================= Topo ================= */}
       <CabecalhoPublico ativo="galeria" busca={busca} onBusca={setBusca} />
 
-      <main className="max-w-[1400px] mx-auto px-4 sm:px-8 py-3 space-y-3">
+      <main className="w-full max-w-[120rem] mx-auto px-4 sm:px-8 2xl:px-12 py-3 space-y-3">
         {/* ================= Topo compacto: logo, texto, valores, botão e o sol (sem cortar nada) ================= */}
         <FundoFestivo className="rounded-2xl border border-black/5" mostrarSol={false}>
           <section className="p-3 sm:px-6 sm:py-3">
@@ -307,43 +409,25 @@ export default function GaleriaPublica() {
           </section>
         </FundoFestivo>
 
-        {/* ================= Números (uma linha só) ================= */}
-        {resumo && (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Numero icone="📍" rotulo="Municípios participantes" valor={resumo.municipios} />
-            <Numero icone="🏫" rotulo="Escolas" valor={resumo.escolas} />
-            <Numero icone="📄" rotulo="Publicações" valor={resumo.publicacoes} />
-            <Numero icone="👁️" rotulo="Visualizações" valor={resumo.visualizacoes} />
-          </div>
-        )}
+        {/* ================= Números (com a % do Ceará atendida) ================= */}
+        {resumo && (() => {
+          const TOTAL_MUNICIPIOS_CE = 184;
+          return (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <Numero icone="📍" cor="#2F9E62" rotulo="Municípios atendidos" valor={resumo.municipios}
+                percentual={(resumo.municipios / TOTAL_MUNICIPIOS_CE) * 100} detalhe={`dos ${TOTAL_MUNICIPIOS_CE} municípios do Ceará`} />
+              <Numero icone="🏫" cor="#F5B301" rotulo="Escolas atendidas" valor={resumo.escolas} detalhe={resumo.escolas_com_acoes != null ? `${resumo.escolas_com_acoes} já com ações na galeria` : "escolas participantes do projeto"} />
+              <Numero icone="📄" cor="#9B6BD6" rotulo="Publicações" valor={resumo.publicacoes} detalhe="ações compartilhadas na galeria" />
+              <Numero icone="👁️" cor="#38BDF8" rotulo="Visualizações" valor={resumo.visualizacoes} detalhe="vezes que as ações foram vistas" />
+            </div>
+          );
+        })()}
 
         {/* ================= Filtros ================= */}
         <div className="flex flex-wrap items-center gap-2">
-          {ciclos.length > 0 && (
-            <Filtro icone="☀️" valor={cicloId} onChange={setCicloId}>
-              <option value="">Todas as edições</option>
-              {ciclos.map((c) => <option key={c.id} value={c.id}>{c.nome}{c.ativo ? " (atual)" : ""}</option>)}
-            </Filtro>
-          )}
           <Filtro icone="📍" valor={municipioId} onChange={mudarMunicipio}>
             <option value="">Todos os municípios</option>
             {municipios.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
-          </Filtro>
-          {municipioId ? (
-            <Filtro icone="🏫" valor={escola} onChange={setEscola}>
-              <option value="">Todas as escolas ({escolasDoMunicipio.length})</option>
-              {[...escolasDoMunicipio].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")).map((e) => (
-                <option key={e.id} value={e.nome}>{e.nome} ({e.publicacoes})</option>
-              ))}
-            </Filtro>
-          ) : (
-            <Filtro icone="🏫" valor="" onChange={() => {}} desativado dica="Escolha um município para filtrar por escola">
-              <option value="">Escolas: escolha um município</option>
-            </Filtro>
-          )}
-          <Filtro icone="▦" valor={categoria} onChange={setCategoria}>
-            <option value="">Todas as categorias</option>
-            {categorias.map((c) => <option key={c} value={c}>{c}</option>)}
           </Filtro>
           <Filtro icone="📅" valor={periodo} onChange={setPeriodo}>
             <option value="">Todo o período</option>
@@ -356,22 +440,33 @@ export default function GaleriaPublica() {
 
         {/* ================= Mapa + município + últimas ações ================= */}
         {municipiosParticipantes.size > 0 && (
-          <section className="grid xl:grid-cols-[1.75fr_1fr] gap-5">
-            <div className={`${CARTAO} grid md:grid-cols-[0.6fr_1.7fr_1fr] gap-4 items-stretch`}>
+          <section className="grid xl:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)] gap-5">
+            <div className={`${CARTAO} grid ${idPainel ? "md:grid-cols-[minmax(0,0.6fr)_minmax(0,1.7fr)_minmax(0,1fr)]" : "md:grid-cols-[minmax(0,0.6fr)_minmax(0,2.7fr)]"} gap-4 items-stretch`}>
               <div className="flex flex-col">
                 <h2 className="text-base font-bold">🗺️ Municípios participantes</h2>
                 <dl className="mt-4 space-y-2.5">
-                  <TotalMapa cor={COR_PARTICIPANTE} rotulo="Município" valor={totaisMapa.municipios} />
-                  <TotalMapa cor="#FBBF24" rotulo="Escola" valor={totaisMapa.escolas} />
                   <TotalMapa cor="#A855F7" rotulo="Professores" valor={totaisMapa.professores} />
                   <TotalMapa cor="#38BDF8" rotulo="Alunos" valor={totaisMapa.alunos} />
                 </dl>
-                <button
-                  onClick={voltarAoCeara}
-                  className="mt-auto pt-0 w-full rounded-full border border-brand-light/40 px-3 py-2 text-xs font-semibold text-brand-light hover:bg-brand-light/5"
-                >
-                  Ver todos os municípios →
-                </button>
+                {(() => {
+                  const pm = destaqueId != null ? resumo?.por_municipio?.[String(destaqueId)] : resumo;
+                  const inf = [3, 4, 5].map((n) => (pm as any)?.[`infantil_${n}`] as number | undefined);
+                  if (inf.every((v) => v == null)) return null;
+                  const max = Math.max(1, ...inf.map((v) => v ?? 0));
+                  return (
+                    <div className="mt-4 border-t border-black/10 pt-3">
+                      <p className="mb-2 text-xs font-bold text-brand-dark/75">Alunos por série</p>
+                      <div className="space-y-2">
+                        {[3, 4, 5].map((n, i) => (
+                          <div key={n} className="text-xs">
+                            <div className="flex items-center justify-between"><span className="text-brand-dark/75">Infantil {n}</span><strong>{(inf[i] ?? 0).toLocaleString("pt-BR")}</strong></div>
+                            <div className="mt-0.5 h-2 overflow-hidden rounded-full bg-black/10"><div className="h-full rounded-full bg-[#38BDF8]" style={{ width: `${((inf[i] ?? 0) / max) * 100}%` }} /></div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
               <MapaCearaGaleria
                 municipiosParticipantes={municipiosParticipantes}
@@ -380,22 +475,26 @@ export default function GaleriaPublica() {
                 resetSinal={resetMapa}
                 onVerCearaInteiro={voltarAoCeara}
                 escolas={escolasMapa}
+                contagem={Object.fromEntries(municipios.map((m) => [m.id, m.publicacoes]))}
                 onClicarMunicipio={(id) => { setDestaqueId(id); setZoomMapaId(id); }}
-                className="h-[280px]"
+                className="min-h-[420px]"
               />
-              {infoPainel && (
+              {idPainel && infoPainel && (
                 <div className="rounded-xl bg-[#f4f8f3] p-4 flex flex-col">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-lg font-bold">📍 {infoPainel.nome} (CE)</p>
+                    <p className="text-lg font-bold">📍 {infoPainel.nome}</p>
                   </div>
-                  <dl className="mt-2 space-y-2 text-sm">
-                    <Dado icone="🏫" rotulo="Escolas participantes" valor={infoPainel.escolas} />
-                    <Dado icone="📄" rotulo="Publicações" valor={infoPainel.publicacoes} />
-                    <Dado icone="🕒" rotulo="Última ação" valor={infoPainel.ultima ? formatarData(infoPainel.ultima) : "—"} />
-                  </dl>
+                  {idPainel ? (
+                    <p className="mt-1 text-sm text-brand-dark/75">
+                      <strong className="text-brand-dark">{infoPainel.escolas}</strong> {infoPainel.escolas === 1 ? "escola" : "escolas"} · <strong className="text-brand-dark">{infoPainel.publicacoes}</strong> {infoPainel.publicacoes === 1 ? "publicação" : "publicações"}
+                      {infoPainel.ultima ? <> · última em <strong className="text-brand-dark">{formatarData(infoPainel.ultima)}</strong></> : null}
+                    </p>
+                  ) : (
+                    <p className="mt-2 text-sm leading-relaxed text-brand-dark/80">Toque num pin do mapa para ver os dados de cada município: escolas, publicações e a última ação.</p>
+                  )}
                   <button
-                    onClick={() => { mudarMunicipio(String(idPainel)); irParaLista(); }}
-                    className="mt-auto w-full rounded-full border border-brand-light/40 bg-white px-3 py-2 text-sm font-semibold text-brand-light hover:bg-brand-light/5"
+                    onClick={() => { if (idPainel) mudarMunicipio(String(idPainel)); irParaLista(); }}
+                    className="mt-3 w-full rounded-full border border-brand-light/40 bg-white px-3 py-2 text-sm font-semibold text-brand-light hover:bg-brand-light/5"
                   >
                     Ver ações →
                   </button>
@@ -403,9 +502,10 @@ export default function GaleriaPublica() {
               )}
             </div>
 
+            <div className="space-y-5">
             <div className={CARTAO}>
               <div className="flex items-center justify-between mb-3">
-                <h2 className="text-lg font-bold flex items-center gap-2">🕒 Últimas ações no município</h2>
+                <h2 className="text-lg font-bold flex items-center gap-2">🕒 {idPainel ? "Últimas ações no município" : "Últimas ações"}</h2>
                 {idPainel && (
                   <button onClick={() => { mudarMunicipio(String(idPainel)); irParaLista(); }} className="text-sm font-semibold text-brand-light hover:underline">Ver todas →</button>
                 )}
@@ -430,20 +530,83 @@ export default function GaleriaPublica() {
                 {!acoesDoPainel.length && <p className="py-4 text-sm text-brand-dark/70">Clique num município do mapa para ver as últimas ações dele.</p>}
               </div>
             </div>
+
+            {escolasDestaque.length > 0 && (
+              <div className={CARTAO}>
+                <h2 className="text-lg font-bold flex items-center gap-2">🏆 Escolas em destaque</h2>
+                <p className="mb-3 text-xs text-brand-dark/60">As escolas com mais ações publicadas na galeria.</p>
+                <ol className="space-y-3">
+                  {escolasDestaque.map((e, i) => (
+                    <li key={e.nome}>
+                      <button type="button" onClick={() => abrir(e.recente)} className="group w-full text-left">
+                        <div className="flex items-center gap-3">
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-extrabold" style={{ background: i === 0 ? "#F5B301" : "#E6F2DD", color: i === 0 ? "#fff" : "#1B6B3F" }}>{i + 1}</span>
+                          <div className="min-w-0 flex-1">
+                            <p className="font-semibold leading-snug line-clamp-1 group-hover:text-brand-light">{e.nome}</p>
+                            <p className="text-xs text-brand-dark/60 line-clamp-1">{e.municipio}{e.tipos.size > 1 ? ` · ${e.tipos.size} tipos de ação` : ""}</p>
+                          </div>
+                          <span className="shrink-0 text-right"><strong className="text-lg">{e.total}</strong> <span className="text-xs text-brand-dark/60">{e.total === 1 ? "ação" : "ações"}</span></span>
+                        </div>
+                        <div className="ml-10 mt-1 h-1.5 overflow-hidden rounded-full bg-black/5">
+                          <div className="h-full rounded-full" style={{ width: `${(e.total / escolasDestaque[0].total) * 100}%`, background: "#2F9E62" }} />
+                        </div>
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            )}
+            </div>
           </section>
         )}
 
-        {/* ================= Galeria de fotos e vídeos, por ação pedagógica ================= */}
+        {/* ================= Galeria de Experiências (faixa verde, cartões com foto e coluna de destaques) ================= */}
         {cartoesAcoes.length > 0 && (
-          <section aria-labelledby="titulo-vitrine" className="space-y-4 rounded-2xl border border-black/5 bg-white p-4 shadow-sm sm:p-6">
-            <div>
-              <h2 id="titulo-vitrine" className="flex items-center gap-3 text-xl sm:text-2xl font-extrabold text-brand">
-                <span className="flex h-9 w-9 items-center justify-center rounded-lg border-2 border-brand" aria-hidden="true">
-                  <ImageIcon className="h-5 w-5" />
-                </span>
-                Galeria de fotos e vídeos
-              </h2>
-              <p className="mt-1 text-brand-dark/80">Explore os registros das nossas ações pedagógicas e momentos especiais.</p>
+          <section aria-labelledby="titulo-vitrine" className="space-y-4">
+            <div className="min-w-0 overflow-hidden rounded-2xl border border-black/5 bg-white shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 text-white sm:px-6" style={{ background: "linear-gradient(100deg, #0f4a35 0%, #1c6e4a 60%, #2f9e62 100%)" }}>
+                <div className="flex items-center gap-3">
+                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/15" aria-hidden="true"><ImageIcon className="h-7 w-7" /></span>
+                  <div>
+                    <h2 id="titulo-vitrine" className="text-xl font-extrabold leading-tight sm:text-2xl">Galeria de Experiências</h2>
+                    <p className="text-sm text-white/90">Conheça as ações que estão transformando a educação em nossas escolas.</p>
+                  </div>
+                </div>
+                <span className="rounded-xl bg-white/95 px-3 py-1.5"><LogoValores className="w-32 sm:w-40" /></span>
+              </div>
+
+              <div className="space-y-4 p-4 sm:p-5">
+            <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Como ver a galeria">
+              {([
+                ["todas", "Todas as ações", "▦"],
+                ["foto", "Fotos", "📷"],
+                ["video", "Vídeos", "▶"],
+              ] as const).map(([chave, rotulo, icone]) => {
+                const ativa = chave === "todas" ? !midia && !visao : chave === "foto" || chave === "video" ? midia === chave : visao === chave;
+                return (
+                  <button
+                    key={chave}
+                    type="button"
+                    role="tab"
+                    aria-selected={ativa}
+                    onClick={() => {
+                      if (chave === "todas") { setMidia(""); setVisao(""); setEscola(""); if (municipioId) mudarMunicipio(""); }
+                      else if (chave === "foto" || chave === "video") { setMidia(midia === chave ? "" : chave); setVisao(""); }
+                      else setVisao(visao === chave ? "" : chave);
+                    }}
+                    className={`inline-flex items-center gap-2 rounded-full border px-5 py-2.5 text-sm font-semibold transition-colors ${ativa ? "border-brand bg-brand text-white shadow-sm" : "border-black/10 bg-white text-brand-dark hover:bg-black/[0.03]"}`}
+                  >
+                    <span aria-hidden="true">{icone}</span> {rotulo}
+                  </button>
+                );
+              })}
+              <label className="ml-auto inline-flex items-center gap-2 rounded-full border border-black/10 bg-white px-4 py-2 text-sm font-semibold">
+                <span aria-hidden="true">📅</span>
+                <select value={ordem} onChange={(e) => setOrdem(e.target.value as Ordem)} className="bg-transparent focus:outline-none" aria-label="Ordem">
+                  <option value="recentes">Mais recentes</option>
+                  <option value="antigas">Mais antigas</option>
+                </select>
+              </label>
             </div>
 
             <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filtrar por ação pedagógica">
@@ -473,155 +636,95 @@ export default function GaleriaPublica() {
               })}
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              {cartoesAcoes.map(({ nome, docs, total }) => {
-                const cor = corDaAcao(nome);
-                return (
-                  <article
-                    key={nome}
-                    className={`flex flex-col rounded-2xl border border-black/5 shadow-sm ${acaoPed === nome ? "ring-2 ring-brand" : ""}`}
-                    style={{ background: `color-mix(in srgb, ${cor.fundo} 12%, #ffffff)` }}
-                  >
-                    <header className="flex items-center gap-3 rounded-2xl px-4 py-3.5" style={{ background: cor.fundo, color: cor.texto }}>
-                      <SimboloAcao nome={nome} className="h-8 w-8 shrink-0" />
-                      <h3 className="text-xl font-bold leading-tight">{nome}</h3>
-                    </header>
-                    <p className="px-4 pt-4 pb-3 text-sm leading-snug text-[#1a1a1a]">{descricaoDaAcao(nome)}</p>
-                    {/* a caixa branca cresce para ocupar o espaço que sobra: o "Ver mais" fica sempre embaixo, alinhado com os outros cartões */}
-                    <div className="mx-3 flex flex-1 items-center rounded-xl bg-white p-1.5 shadow-sm">
-                      <div className="w-full">
-                        <Mosaico docs={docs} onAbrir={abrir} />
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => { setAcaoPed(nome); setEscola(""); irParaLista(); }}
-                      className="mx-4 mb-4 mt-4 rounded-full border-2 bg-white/70 px-4 py-2 text-sm font-semibold text-[#1a1a1a] transition-colors hover:bg-white"
-                      style={{ borderColor: cor.fundo }}
-                    >
-                      Ver mais <span aria-hidden="true">›</span>
-                      <span className="sr-only"> registros de {nome} ({total})</span>
-                    </button>
-                  </article>
-                );
-              })}
-              {/* Cartão do projeto: ocupa as colunas que sobram na última linha (só no desktop, onde são 4 colunas) */}
-              {(() => {
-                const sobra = (4 - (cartoesAcoes.length % 4)) % 4;
-                if (sobra === 0) return null;
-                const span = { 1: "xl:col-span-1", 2: "xl:col-span-2", 3: "xl:col-span-3" }[sobra as 1 | 2 | 3];
-                return (
-                  <div
-                    className={`relative hidden xl:block ${span} min-h-[380px] overflow-hidden rounded-2xl border border-black/5 shadow-sm`}
-                    style={{ background: "linear-gradient(100deg, #e4f1e6 0%, #eaf4ea 55%, #f6faf5 100%)" }}
-                  >
-                    {/* conteúdo solto do fluxo (absolute): a altura da linha vem dos outros cartões, então este fica do mesmo tamanho deles */}
-                    <div className="absolute inset-0 z-10 flex items-center">
-                    <div className="max-w-[40rem] px-8 2xl:px-10">
-                      <p className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-[#145a41]">
-                        <svg viewBox="0 0 24 24" className="h-6 w-6 shrink-0" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                          <path d="M5 19c0-8 5-13 14-14 0 9-5 14-13 14" /><path d="M5 19c2-4 5-7 9-9" />
-                        </svg>
-                        Projeto Valores nas escolas
-                      </p>
-                      <span className="mt-1 block h-0.5 w-28 rounded bg-[#145a41]/60" aria-hidden="true" />
-                      <h3 className="mt-2 text-3xl font-extrabold leading-[1.1] text-[#145a41] 2xl:text-4xl">
-                        Formar o caráter é<br />formar o futuro.
-                      </h3>
-                      <p className="mt-4 text-base leading-relaxed text-[#2a5a46] 2xl:text-lg">
-                        Veja como as escolas do Ceará vivem os valores humanos todos os dias, em cada roda, reflexão e momento em família.
-                      </p>
-                      <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
-                        <button
-                          type="button"
-                          onClick={() => { setAcaoPed(""); setEscola(""); irParaLista(); }}
-                          className="inline-flex items-center gap-3 rounded-full bg-[#145a41] px-5 py-2.5 text-base font-bold text-white shadow-md shadow-[#145a41]/25 transition hover:-translate-y-0.5 hover:bg-[#0f4a35]"
-                        >
-                          <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                            <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5M9 13h6M9 17h6" />
-                          </svg>
-                          Ver todas as publicações <span aria-hidden="true">›</span>
+
+                {lista.length === 0 ? (
+                  <p className="rounded-xl bg-[#f3f7f2] p-6 text-center text-brand-dark/80">Nenhuma ação encontrada com esses filtros.</p>
+                ) : (
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+                    {(verTodasAsAcoes ? lista : lista.slice(0, 8)).map((doc) => {
+                      const nomeAcao = doc.acoes_pedagogicas?.nome;
+                      const cor = nomeAcao ? corDaAcao(nomeAcao) : null;
+                      return (
+                        <button key={doc.id} type="button" onClick={() => abrir(doc)} className="group flex flex-col overflow-hidden rounded-2xl border border-black/5 bg-white text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+                          <span className="relative block">
+                            <Thumb doc={doc} semSelo className="aspect-[2/1] w-full" />
+                            {nomeAcao && cor && (
+                              <span className="absolute left-2 top-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold shadow" style={{ background: cor.fundo, color: cor.texto }}>
+                                <SimboloAcao nome={nomeAcao} className="h-4 w-4" /> {nomeAcao}
+                              </span>
+                            )}
+                          </span>
+                          <span className="flex items-center gap-2 p-3">
+                            <span className="min-w-0 flex-1">
+                              <span className="block text-sm font-bold leading-snug line-clamp-2">{tituloDe(doc)}</span>
+                              <span className="mt-1 block text-xs text-brand-dark/75"><span className="block truncate">📍 {nomeMunicipio(doc.municipio_id) || "Ceará"} - CE</span><span className="block">📅 {formatarData(doc.data_realizacao)}</span></span>
+                            </span>
+                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-brand/40 text-brand transition group-hover:bg-brand group-hover:text-white" aria-hidden="true">→</span>
+                          </span>
                         </button>
-                        {resumo && (
-                          <p className="flex flex-wrap items-center gap-x-3 text-sm text-[#2a5a46]">
-                            <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                              <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" />
-                            </svg>
-                            <span>{resumo.publicacoes.toLocaleString("pt-BR")} {resumo.publicacoes === 1 ? "publicação" : "publicações"}</span>
-                            <span aria-hidden="true">•</span>
-                            <span>{resumo.escolas.toLocaleString("pt-BR")} {resumo.escolas === 1 ? "escola" : "escolas"}</span>
-                            <span aria-hidden="true">•</span>
-                            <span>{resumo.municipios.toLocaleString("pt-BR")} {resumo.municipios === 1 ? "município" : "municípios"}</span>
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                    </div>
-                    {/* ilustração encostada no canto inferior direito; a borda esquerda some aos poucos no fundo do cartão */}
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src="/ilustracao-valores.jpg"
-                      alt="Flor do Projeto Valores com as crianças: Paz, Verdade, Ação correta, Amor e Não violência"
-                      width={523}
-                      height={456}
-                      className="pointer-events-none absolute bottom-0 right-0 h-[96%] w-auto max-w-[44%] object-contain object-right-bottom"
-                      style={{
-                        WebkitMaskImage: "linear-gradient(to right, transparent 0%, #000 22%), linear-gradient(to bottom, transparent 0%, #000 16%)",
-                        maskImage: "linear-gradient(to right, transparent 0%, #000 22%), linear-gradient(to bottom, transparent 0%, #000 16%)",
-                        WebkitMaskComposite: "source-in",
-                        maskComposite: "intersect",
-                      }}
-                    />
+                      );
+                    })}
+                    {(() => {
+                      const n = verTodasAsAcoes ? lista.length : Math.min(lista.length, 8);
+                      const s4 = (4 - (n % 4)) % 4, s3 = (3 - (n % 3)) % 3, s2 = (2 - (n % 2)) % 2;
+                      const c4 = ["", "2xl:col-span-1", "2xl:col-span-2", "2xl:col-span-3"][s4];
+                      const c3 = ["", "lg:max-2xl:col-span-1", "lg:max-2xl:col-span-2"][s3];
+                      const c2 = ["", "max-lg:sm:col-span-1"][s2];
+                      if (!s4 && !s3 && !s2) return null;
+                      return (
+                        <div className={`relative flex min-h-[10rem] flex-col justify-center overflow-hidden rounded-2xl border border-black/5 p-6 shadow-sm ${c4} ${c3} ${c2} ${s4 ? "" : "2xl:hidden"} ${s3 ? "" : "lg:max-2xl:hidden"} ${s2 ? "" : "max-lg:sm:hidden"} max-sm:hidden`} style={{ background: "linear-gradient(100deg, #e4f1e6 0%, #eaf4ea 55%, #f6faf5 100%)" }}>
+                          <p className="text-sm font-bold uppercase tracking-wide text-[#145a41]">Projeto Valores nas escolas</p>
+                          <h3 className="mt-2 text-2xl font-extrabold leading-tight text-[#145a41]">Formar o caráter é formar o futuro.</h3>
+                          <p className="mt-2 text-sm leading-relaxed text-[#2a5a46]">Veja como as escolas do Ceará vivem os valores humanos todos os dias.</p>
+                          <a href="/galeria/sobre" className="mt-4 inline-block self-start rounded-full bg-[#145a41] px-5 py-2 text-sm font-bold text-white hover:bg-[#0f4a35]">Conheça o projeto →</a>
+                        </div>
+                      );
+                    })()}
                   </div>
-                );
-              })()}
+                )}
+                {lista.length > 8 && (
+                  <div className="flex justify-center">
+                    <button type="button" onClick={() => setVerTodasAsAcoes((v) => !v)} aria-expanded={verTodasAsAcoes} className="rounded-full border border-brand-light/40 bg-white px-6 py-2 text-sm font-semibold text-brand-light shadow-sm hover:bg-brand-light/5">
+                      {verTodasAsAcoes ? "Mostrar menos ↑" : `Ver todas as ações (${lista.length}) ↓`}
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
+
           </section>
         )}
 
-        {erro && <p className="text-sm text-status-pendente">{erro}</p>}
-        {!documentos && !erro && <p className="text-sm text-brand-dark/70">Carregando publicações...</p>}
-
-        {/* ================= Destaques ================= */}
-        {destaques.length > 0 && (
-          <section className={CARTAO}>
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-bold flex items-center gap-2"><span className="text-brand-light">★</span> Destaques da galeria</h2>
-              <button onClick={irParaLista} className="text-sm font-semibold text-brand-light hover:underline">Ver todas as publicações →</button>
+        {/* ================= O que mais se pratica + linha do tempo ================= */}
+        {documentos && lista.length > 0 && (
+          <section className="grid gap-4 lg:grid-cols-2">
+            <div className="rounded-2xl border border-black/5 bg-white p-5 shadow-sm sm:p-6">
+              <h2 className="text-lg font-bold">O que mais se pratica</h2>
+              <div className="mt-4 space-y-4">
+                {rankingAcoes.map(([nome, n]) => (
+                  <button key={nome} type="button" onClick={() => { setAcaoPed(nome); irParaLista(); }} className="block w-full text-left">
+                    <span className="flex items-center justify-between text-sm font-bold"><span>{nome}</span><span>{n} {n === 1 ? "registro" : "registros"}</span></span>
+                    <span className="mt-1.5 block h-3.5 overflow-hidden rounded-full bg-black/10"><span className="block h-full rounded-full" style={{ width: `${(n / rankingAcoes[0][1]) * 100}%`, background: corDaAcao(nome).fundo }} /></span>
+                  </button>
+                ))}
+              </div>
             </div>
-            <div className="grid lg:grid-cols-[2fr_1fr_1fr] gap-4">
-              {destaques.map((doc, i) =>
-                i === 0 ? (
-                  <button key={doc.id} onClick={() => abrir(doc)} className="group grid sm:grid-cols-[1.1fr_1fr] gap-4 rounded-xl border border-black/5 bg-[#f7faf6] p-2 text-left hover:shadow-md transition">
-                    <Thumb doc={doc} className="h-56 sm:h-full min-h-[200px] rounded-lg" grande />
-                    <div className="flex flex-col py-2 pr-2">
-                      <span className="w-fit rounded-full bg-amber-300 px-2.5 py-0.5 text-xs font-bold text-amber-950">Mais recente</span>
-                      <Local doc={doc} municipio={nomeMunicipio(doc.municipio_id)} className="mt-3" />
-                      <h3 className="mt-2 text-xl font-bold leading-snug line-clamp-2">{tituloDe(doc)}</h3>
-                      {doc.descricao && <p className="mt-1 text-sm text-brand-dark/75 line-clamp-3">{doc.descricao}</p>}
-                      <p className="mt-2 text-xs text-brand-dark/65">📅 {formatarData(doc.data_realizacao)}</p>
-                      <div className="mt-auto pt-3 flex items-center gap-4 text-sm text-brand-dark/80">
-                        <Contadores doc={doc} curtido={curtidos.has(doc.id)} />
-                        <span className="ml-auto text-lg text-brand-dark/50 group-hover:text-brand-light">›</span>
-                      </div>
-                    </div>
-                  </button>
-                ) : (
-                  <button key={doc.id} onClick={() => abrir(doc)} className="group flex flex-col overflow-hidden rounded-xl border border-black/5 bg-white text-left hover:shadow-md transition">
-                    <Thumb doc={doc} className="h-36" />
-                    <div className="flex flex-1 flex-col p-3">
-                      <Local doc={doc} municipio={nomeMunicipio(doc.municipio_id)} />
-                      <h3 className="mt-1.5 font-bold leading-snug line-clamp-1">{tituloDe(doc)}</h3>
-                      {doc.descricao && <p className="text-xs text-brand-dark/70 line-clamp-1">{doc.descricao}</p>}
-                      <p className="mt-1.5 text-xs text-brand-dark/65">📅 {formatarData(doc.data_realizacao)}</p>
-                      <div className="mt-auto pt-2 flex items-center gap-4 text-sm text-brand-dark/80">
-                        <Contadores doc={doc} curtido={curtidos.has(doc.id)} />
-                        <span className="ml-auto text-lg text-brand-dark/50 group-hover:text-brand-light">›</span>
-                      </div>
-                    </div>
-                  </button>
-                )
-              )}
+            <div className="rounded-2xl border border-black/5 bg-white p-5 shadow-sm sm:p-6">
+              <h2 className="text-lg font-bold">Linha do tempo</h2>
+              <ol className="mt-4">
+                {linhaTempo.map(({ chave, docs }) => {
+                  const nomes = Array.from(new Set(docs.map((d) => d.acoes_pedagogicas?.nome).filter(Boolean) as string[]));
+                  return (
+                    <li key={chave} className="flex gap-4">
+                      <span className="flex flex-col items-center"><span className="mt-1 h-4 w-4 shrink-0 rounded-full" style={{ background: docs.length ? "#2F9E62" : "#c9d6cc" }} /><span className="w-[3px] flex-1 bg-[#dfe8e1]" /></span>
+                      <span className="pb-5">
+                        <strong className="block">{MESES[Number(chave.slice(5, 7)) - 1]} de {chave.slice(0, 4)}</strong>
+                        <span className="text-sm text-brand-dark/75">{docs.length ? `${docs.length} ${docs.length === 1 ? "registro" : "registros"} · ${nomes.join(", ")}` : "Sem novos registros"}</span>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ol>
             </div>
           </section>
         )}
@@ -722,6 +825,10 @@ export default function GaleriaPublica() {
                   {curtidos.has(aberto.id) ? "❤️ Curtido" : "🤍 Curtir"} · {aberto.curtidas}
                 </button>
                 <span className="text-sm text-brand-dark/75">👁️ {formatarNumero(aberto.visualizacoes)} visualizações</span>
+                <span className="inline-flex flex-wrap items-center gap-2">
+                  <button onClick={() => compartilhar(aberto, "whatsapp")} className="inline-flex items-center gap-1.5 rounded-full bg-[#25D366] px-4 py-2 text-sm font-semibold text-white hover:brightness-95">WhatsApp</button>
+                  <button onClick={() => compartilhar(aberto, "copiar")} className="inline-flex items-center gap-1.5 rounded-full border border-black/10 px-4 py-2 text-sm font-semibold hover:bg-black/5">{copiado === aberto.id ? "✓ Link copiado" : "🔗 Copiar link"}</button>
+                </span>
                 <a href={normalizarLink(linkDo(aberto)) ?? undefined} target="_blank" rel="noreferrer" className="ml-auto text-sm font-medium text-brand-light hover:underline">
                   Abrir em nova aba ↗
                 </a>
@@ -800,14 +907,27 @@ function BotaoConheca() {
   );
 }
 
-function Numero({ icone, rotulo, valor }: { icone: string; rotulo: string; valor: number }) {
+function Numero({ icone, rotulo, valor, percentual, detalhe, cor }: { icone: string; rotulo: string; valor: number; percentual?: number; detalhe?: string; cor: string }) {
+  const fmt = (v: number) => (v > 0 && v < 0.1 ? "<0,1" : v.toLocaleString("pt-BR", { maximumFractionDigits: v < 10 ? 1 : 0 }));
   return (
-    <div className="flex items-center gap-3 rounded-xl bg-[#e8f1e6] px-3 py-1.5">
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/70 text-xl" aria-hidden>{icone}</span>
-      <span className="min-w-0">
-        <span className="block truncate text-xs text-brand-dark/75">{rotulo}</span>
-        <span className="block text-xl font-bold leading-tight">{valor.toLocaleString("pt-BR")}</span>
-      </span>
+    <div className="relative overflow-hidden rounded-2xl border border-black/5 bg-white p-4 shadow-sm">
+      <span className="absolute inset-y-0 left-0 w-1.5" style={{ background: cor }} aria-hidden />
+      <div className="flex items-center gap-3 pl-1">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-2xl" style={{ background: `${cor}22` }} aria-hidden>{icone}</span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold text-brand-dark/75">{rotulo}</p>
+          <p className="flex flex-wrap items-baseline gap-x-2 leading-tight">
+            <span className="text-3xl font-extrabold text-brand-dark">{valor.toLocaleString("pt-BR")}</span>
+            {percentual !== undefined && <span className="text-base font-bold" style={{ color: cor }}>{fmt(percentual)}%</span>}
+          </p>
+        </div>
+      </div>
+      {percentual !== undefined && (
+        <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-black/10 pl-0" role="progressbar" aria-valuenow={Math.round(percentual)} aria-valuemin={0} aria-valuemax={100} aria-label={`${rotulo}: ${fmt(percentual)}%`}>
+          <div className="h-full rounded-full" style={{ width: `${Math.max(percentual, percentual > 0 ? 2 : 0)}%`, background: cor }} />
+        </div>
+      )}
+      {detalhe && <p className="mt-2 pl-1 text-xs text-brand-dark/70">{detalhe}</p>}
     </div>
   );
 }
@@ -862,16 +982,16 @@ function Mosaico({ docs, onAbrir }: { docs: DocumentoGaleria[]; onAbrir: (doc: D
   const n = docs.length;
   const larga = (i: number) => n === 1 || (i === 2 && (n === 3 || n === 5));
   return (
-    <div className="grid grid-cols-2 gap-1.5">
+    <div className="grid h-full auto-rows-fr grid-cols-2 gap-1.5">
       {docs.map((doc, i) => (
         <button
           key={doc.id}
           type="button"
           onClick={() => onAbrir(doc)}
           aria-label={`Abrir ${tituloDe(doc)}`}
-          className={`block overflow-hidden rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-light ${larga(i) ? "col-span-2" : ""}`}
+          className={`block h-full overflow-hidden rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-light ${larga(i) ? "col-span-2" : ""}`}
         >
-          <Thumb doc={doc} semSelo className={`w-full ${larga(i) ? "aspect-[2/1]" : "aspect-square"}`} />
+          <Thumb doc={doc} semSelo className={`h-full w-full ${larga(i) ? "aspect-[2/1]" : "aspect-square"}`} />
         </button>
       ))}
     </div>

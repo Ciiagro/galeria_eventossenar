@@ -12,8 +12,8 @@ export default function CabecalhoPublico({ ativo, busca = "", onBusca }: Props) 
     <a
       href={href}
       aria-current={ativo === id ? "page" : undefined}
-      className={`hidden sm:inline-flex items-center gap-1.5 self-stretch border-b-2 px-1 text-sm font-semibold transition-colors ${
-        ativo === id ? "border-brand-light text-brand-light" : "border-transparent text-brand-dark/70 hover:text-brand-light"
+      className={`hidden sm:inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-semibold transition-colors ${
+        ativo === id ? "bg-brand-light/12 text-brand-light shadow-[inset_0_0_0_1px_rgba(47,158,98,0.25)]" : "text-brand-dark/70 hover:bg-black/5 hover:text-brand-light"
       }`}
     >
       {rotulo}
@@ -21,10 +21,11 @@ export default function CabecalhoPublico({ ativo, busca = "", onBusca }: Props) 
   );
 
   return (
-    <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-black/5 overflow-hidden">
-      <div className="max-w-[1400px] mx-auto px-4 sm:px-8 h-16 flex items-center gap-4 sm:gap-8">
-        <a href="/galeria" className="flex items-center shrink-0" aria-label="Sistema FAEC SENAR Ceará — Sindicato Rural">
-          <img src="/logo-sistema-header.png" alt="Sistema FAEC SENAR Ceará — Sindicato Rural" width={800} height={294} className="h-12 w-auto" />
+    <header className="sticky top-0 z-30 overflow-hidden bg-white/95 shadow-[0_2px_12px_rgba(15,74,53,0.08)] backdrop-blur">
+      <div className="h-1 w-full" style={{ background: "linear-gradient(90deg, #0f4a35 0%, #2f9e62 55%, #a3e635 100%)" }} aria-hidden />
+      <div className="w-full max-w-[120rem] mx-auto px-4 sm:px-8 2xl:px-12 h-14 flex items-center gap-3 sm:gap-5">
+        <a href="/galeria" className="mr-2 flex shrink-0 items-center border-r border-black/10 pr-5" aria-label="Sistema FAEC SENAR Ceará — Sindicato Rural">
+          <img src="/logo-sistema-header.png" alt="Sistema FAEC SENAR Ceará — Sindicato Rural" width={800} height={294} className="h-10 w-auto" />
         </a>
         {aba("Galeria", "/galeria", "galeria")}
         {aba("O projeto", "/galeria/sobre", "projeto")}
@@ -35,20 +36,20 @@ export default function CabecalhoPublico({ ativo, busca = "", onBusca }: Props) 
               value={busca}
               onChange={(e) => onBusca(e.target.value)}
               placeholder="Buscar ações, escolas, municípios..."
-              className="w-full rounded-full border border-black/10 bg-[#f6f8f5] pl-9 pr-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-light/30"
+              className="w-full rounded-full border border-transparent bg-[#f1f6ef] pl-9 pr-4 py-2 text-sm shadow-inner placeholder:text-brand-dark/45 focus:border-brand-light/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-light/25"
             />
           </div>
         ) : (
           <div className="flex-1" />
         )}
         <div className="hidden lg:flex items-center gap-4 shrink-0">
-          <p className="border-l-2 border-brand pl-3 text-xs font-bold leading-tight text-brand max-w-[150px]">
+          <p className="border-l-2 border-lime-400 pl-3 text-xs font-bold leading-snug text-brand max-w-[240px]">
             Juntos pelo desenvolvimento do nosso campo.
           </p>
-          <span className="relative -mr-8 h-16 w-28" aria-hidden>
-            <span className="absolute inset-y-0 right-10 w-6 -skew-x-[35deg] bg-brand" />
-            <span className="absolute inset-y-0 right-4 w-6 -skew-x-[35deg] bg-brand-light" />
-            <span className="absolute inset-y-0 -right-2 w-6 -skew-x-[35deg] bg-lime-400" />
+          <span className="relative -mr-8 h-14 w-20" aria-hidden>
+            <span className="absolute inset-y-0 right-7 w-4 -skew-x-[35deg] bg-brand" />
+            <span className="absolute inset-y-0 right-2 w-4 -skew-x-[35deg] bg-brand-light" />
+            <span className="absolute inset-y-0 -right-3 w-4 -skew-x-[35deg] bg-lime-400" />
           </span>
         </div>
       </div>

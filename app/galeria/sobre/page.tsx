@@ -73,7 +73,7 @@ export default function SobreProjetoPage() {
     <div className="min-h-screen bg-[#f3f7f2] text-brand-dark">
       <CabecalhoPublico ativo="projeto" />
 
-      <main className="mx-auto max-w-[1400px] space-y-4 px-4 py-4 sm:px-8">
+      <main className="mx-auto w-full max-w-[120rem] space-y-4 px-4 py-4 sm:px-8 2xl:px-12">
         {/* ================= Abertura: logo e sol lado a lado, texto ao lado (ocupa pouca altura) ================= */}
         <FundoFestivo className="rounded-2xl border border-black/5" mostrarSol={false}>
           <section className="px-5 py-4 sm:px-8 sm:py-5">
@@ -87,7 +87,7 @@ export default function SobreProjetoPage() {
                 <h1 className="text-2xl font-extrabold leading-tight sm:text-3xl">
                   O que é o <span className="bg-[linear-gradient(transparent_65%,#81B61E66_65%)] px-0.5">Projeto Valores</span>
                 </h1>
-                <p className="mt-2 max-w-4xl text-sm leading-relaxed text-brand-dark/90 sm:text-base">
+                <p className="mt-2 max-w-5xl text-sm leading-relaxed text-brand-dark/90 sm:text-base 2xl:text-lg">
                   Uma iniciativa do <strong>SENAR Ceará</strong> em parceria com a Federação da Agricultura e Pecuária do Estado do Ceará (<strong>FAEC</strong>) e
                   prefeituras municipais, que complementa a Educação Infantil com uma metodologia de ações pedagógicas em valores humanos. Busca formar o caráter
                   e promover a convivência harmoniosa na comunidade escolar, impactando positivamente a vida das crianças e de suas famílias.

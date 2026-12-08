@@ -272,6 +272,11 @@ export type EscolaParticipanteGaleria = {
   longitude: number | null;
   programas: { nome: string; acoes: number; cor?: string | null }[];
   acoes: number;
+  professores?: number;
+  infantil_3?: number;
+  infantil_4?: number;
+  infantil_5?: number;
+  alunos?: number;
 };
 
 export type RankingMunicipio = { municipio_id: number; nome: string; total: number };

@@ -7,7 +7,7 @@ import { FileTextIcon } from "@/components/icons";
 
 type Texto = { titulo: string; identificacao: [string, string][]; paragrafos: [string, boolean][][]; municipio?: string; escolas?: string[] };
 type Estado = {
-  sem_edicao: boolean; texto?: Texto; precisa_cpf?: boolean; exige_codigo?: boolean; email_mascarado?: string; assinado?: boolean; assinado_em?: string | null; nome?: string;
+  sem_edicao: boolean; sem_escolas?: boolean; texto?: Texto; precisa_cpf?: boolean; exige_codigo?: boolean; email_mascarado?: string; assinado?: boolean; assinado_em?: string | null; nome?: string;
 };
 
 const CAMPO = "w-full rounded-lg border border-black/10 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-light/30";
@@ -41,7 +41,7 @@ export function TermoCompromisso({ onMudou }: { onMudou?: (assinado: boolean) =>
 
   // o código sai sozinho ao abrir o termo (no máximo um a cada 10 minutos), para a pessoa só precisar digitar
   useEffect(() => {
-    if (!estado || estado.assinado || estado.sem_edicao || !estado.texto || estado.exige_codigo === false) return;
+    if (!estado || estado.assinado || estado.sem_edicao || estado.sem_escolas || !estado.texto || estado.exige_codigo === false) return;
     let recente = false;
     try {
       const ultimo = Number(window.sessionStorage.getItem("codigo_compromisso_em") || 0);
@@ -123,7 +123,11 @@ export function TermoCompromisso({ onMudou }: { onMudou?: (assinado: boolean) =>
             </ol>
           </div>
         ) : (
+          estado.assinado ? (
+          <p className="mt-3 rounded-lg bg-[#EEF1EE] px-3 py-2 text-sm text-brand-dark/80">Quando este termo foi assinado, ainda não havia escolas marcadas na ficha de adesão. O termo assinado não muda; as escolas atuais ficam na ficha de adesão (aba 4 · Escolas).</p>
+        ) : (
           <p className="mt-3 rounded-lg bg-[#FFF3CC] px-3 py-2 text-sm text-[#6E4B00]">As escolas aparecem aqui depois que você marcá-las na ficha de adesão (aba 4 · Escolas) e salvar o rascunho.</p>
+        )
         )}
         <div className="mt-4 space-y-3 text-justify text-sm leading-relaxed text-brand-dark">
           {t.paragrafos.map((par, i) => (
@@ -145,13 +149,16 @@ export function TermoCompromisso({ onMudou }: { onMudou?: (assinado: boolean) =>
       ) : (
         <div className="space-y-3 rounded-2xl border border-black/10 bg-white p-4">
           <h3 className="text-base font-bold text-brand-dark">Assinar</h3>
+          {estado.sem_escolas && (
+            <p className="rounded-lg bg-[#FFF3CC] px-3 py-2 text-sm font-semibold text-[#6E4B00]">Para assinar, primeiro marque as escolas na ficha de adesão (aba 4 · Escolas) e salve o rascunho.</p>
+          )}
           {estado.exige_codigo === false ? (
             <p className="text-sm text-brand-dark">Leia o termo, marque a declaração abaixo e clique em assinar. Não precisa de código por e-mail.</p>
           ) : (
             <p className="text-sm text-brand-dark">
               Enviamos um código de 6 dígitos para o e-mail {estado.email_mascarado ? <strong>{estado.email_mascarado}</strong> : "do seu cadastro"}.
               Digite o código abaixo, marque que leu e clique em assinar.{" "}
-              <button type="button" disabled={ocupado} onClick={pedirCodigo} className="font-semibold text-brand-light underline disabled:opacity-50">
+              <button type="button" disabled={ocupado || !!estado.sem_escolas} onClick={pedirCodigo} className="font-semibold text-brand-light underline disabled:opacity-50">
                 Não chegou? Enviar de novo
               </button>
             </p>
@@ -168,7 +175,7 @@ export function TermoCompromisso({ onMudou }: { onMudou?: (assinado: boolean) =>
             <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0" checked={aceito} onChange={(e) => setAceito(e.target.checked)} />
             <span>Li o termo de compromisso e concordo com todas as cláusulas.</span>
           </label>
-          <button type="button" disabled={ocupado || (estado.exige_codigo !== false && codigo.replace(/\D/g, "").length !== 6)} onClick={assinar}
+          <button type="button" disabled={ocupado || !!estado.sem_escolas || (estado.exige_codigo !== false && codigo.replace(/\D/g, "").length !== 6)} onClick={assinar}
             className="rounded-lg bg-brand-light px-5 py-2 font-semibold text-white shadow-sm hover:bg-brand-accent disabled:opacity-50"
             title={estado.exige_codigo !== false && codigo.replace(/\D/g, "").length !== 6 ? "Digite o código de 6 dígitos que chegou no e-mail" : undefined}>
             {ocupado ? "Aguarde..." : "Assinar termo"}

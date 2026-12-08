@@ -3085,10 +3085,40 @@ def escolas_participantes_municipio(db, municipio_id=None, ciclo_id=None):
             .data
             or []
         )
+    # números de cada escola (da ficha de adesão aprovada): professores e matrículas do Infantil 3, 4 e 5
+    numeros = {}
+    try:
+        def montar_adesoes_aprovadas():
+            q = db.table("adesoes").select("id").eq("status", "aprovada")
+            if ciclo_id:
+                q = q.eq("ciclo_id", ciclo_id)
+            return q.order("id")
+        aprovadas = {a["id"] for a in fetch_all(montar_adesoes_aprovadas)}
+        for i in range(0, len(ids), 100):
+            for l in (
+                db.table("adesao_escolas")
+                .select("escola_id, adesao_id, quantidade_professores, matricula_infantil_3, matricula_infantil_4, matricula_infantil_5")
+                .in_("escola_id", ids[i:i + 100])
+                .execute()
+                .data
+                or []
+            ):
+                if l.get("adesao_id") in aprovadas:
+                    numeros[l["escola_id"]] = {
+                        "professores": int(l.get("quantidade_professores") or 0),
+                        "infantil_3": int(l.get("matricula_infantil_3") or 0),
+                        "infantil_4": int(l.get("matricula_infantil_4") or 0),
+                        "infantil_5": int(l.get("matricula_infantil_5") or 0),
+                    }
+    except Exception as e_num:  # noqa: BLE001
+        print(f"[galeria] não consegui ler os números das escolas: {e_num}")
     resultado = []
     for e in escolas:
         programas = por_escola.get(e["id"], {})
+        n = numeros.get(e["id"])
         resultado.append({
+            **({"professores": n["professores"], "infantil_3": n["infantil_3"], "infantil_4": n["infantil_4"], "infantil_5": n["infantil_5"],
+                "alunos": n["infantil_3"] + n["infantil_4"] + n["infantil_5"]} if n else {}),
             "id": e["id"],
             "nome": e["nome"],
             "municipio_id": e.get("municipio_id"),
@@ -3237,7 +3267,8 @@ def _totais_professores_alunos(db, ciclo_id=None):
                 alunos += alu
                 mid = municipio_da_adesao.get(l.get("adesao_id"))
                 if mid is not None:
-                    acc = por_municipio.setdefault(str(mid), {"professores": 0, "alunos": 0, "infantil_3": 0, "infantil_4": 0, "infantil_5": 0})
+                    acc = por_municipio.setdefault(str(mid), {"professores": 0, "alunos": 0, "infantil_3": 0, "infantil_4": 0, "infantil_5": 0, "escolas": 0})
+                    acc["escolas"] = acc.get("escolas", 0) + 1
                     acc["professores"] += prof
                     acc["alunos"] += alu
                     for _i in (3, 4, 5):
@@ -3309,9 +3340,19 @@ def galeria_documentos():
                 escolas = _em_cache(f"mapa_escolas|{ciclo_id}", 300, lambda: escolas_participantes_municipio(db, None, ciclo_id))
                 municipios = {d["municipio_id"] for d in publicados} | {e["municipio_id"] for e in escolas if e.get("municipio_id")}
                 professores, alunos, por_municipio = _totais_professores_alunos(db, ciclo_id)
+                total_escolas_ceara = None
+                try:  # universo de escolas do painel (para calcular a % atendida)
+                    total_escolas_ceara = db.table("escolas").select("id", count="exact").eq("tipo", TIPO_ESCOLA_PAINEL).limit(1).execute().count
+                except Exception as e_tot:  # noqa: BLE001
+                    print(f"[galeria] não consegui contar as escolas do Ceará: {e_tot}")
+                infantil = {f"infantil_{i}": sum(v.get(f"infantil_{i}", 0) for v in por_municipio.values()) for i in (3, 4, 5)}
+                escolas_na_adesao = sum(v.get("escolas", 0) for v in por_municipio.values())
                 return {
+                    "escolas_com_acoes": len(escolas),
+                    **infantil,
+                    "total_escolas_ceara": total_escolas_ceara,
                     "municipios": len(municipios),
-                    "escolas": len(escolas),
+                    "escolas": escolas_na_adesao or len(escolas),
                     "professores": professores,
                     "alunos": alunos,
                     "por_municipio": por_municipio,
@@ -5241,6 +5282,7 @@ def compromisso_status():
         return jsonify({
             "sem_edicao": False,
             "texto": texto,
+            "sem_escolas": not ctx["escolas"],
             "precisa_cpf": not _cpf_valido(ctx["cpf"]),
             "email_mascarado": _mascarar_email(ctx["email"]),
             "exige_codigo": _exige_codigo_compromisso(),
@@ -5266,6 +5308,8 @@ def compromisso_pedir_codigo():
         ctx = _contexto_compromisso(db, user)
         if not ctx:
             return jsonify({"error": "Não há edição ativa no momento."}), 400
+        if not ctx["escolas"]:
+            return jsonify({"error": "Marque as escolas na ficha de adesão (aba 4 · Escolas) e salve o rascunho antes de assinar o termo."}), 400
         if not _exige_codigo_compromisso():
             return jsonify({"ok": True, "sem_codigo": True})  # assinatura sem código por e-mail
         if not _email_valido(ctx["email"]):
@@ -5314,6 +5358,8 @@ def compromisso_assinar():
         ctx = _contexto_compromisso(db, user)
         if not ctx:
             return jsonify({"error": "Não há edição ativa no momento."}), 400
+        if not ctx["escolas"]:
+            return jsonify({"error": "Marque as escolas na ficha de adesão (aba 4 · Escolas) e salve o rascunho antes de assinar o termo."}), 400
         linha = _linha_compromisso(db, ctx["ciclo_id"], user.id)
         exige_codigo = _exige_codigo_compromisso()
         if not exige_codigo and not linha:
