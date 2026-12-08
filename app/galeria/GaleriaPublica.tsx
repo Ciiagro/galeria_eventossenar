@@ -441,26 +441,37 @@ export default function GaleriaPublica() {
         {/* ================= Mapa + município + últimas ações ================= */}
         {municipiosParticipantes.size > 0 && (
           <section className="grid xl:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)] gap-5">
-            <div className={`${CARTAO} grid ${idPainel ? "md:grid-cols-[minmax(0,0.6fr)_minmax(0,1.7fr)_minmax(0,1fr)]" : "md:grid-cols-[minmax(0,0.6fr)_minmax(0,2.7fr)]"} gap-4 items-stretch`}>
+            <div className={`${CARTAO} grid ${idPainel ? "md:grid-cols-[minmax(15rem,0.95fr)_minmax(0,1.7fr)_minmax(0,1fr)]" : "md:grid-cols-[minmax(15rem,0.95fr)_minmax(0,2.4fr)]"} gap-4 items-stretch`}>
               <div className="flex flex-col">
-                <h2 className="text-base font-bold">🗺️ Municípios participantes</h2>
-                <dl className="mt-4 space-y-2.5">
-                  <TotalMapa cor="#A855F7" rotulo="Professores" valor={totaisMapa.professores} />
-                  <TotalMapa cor="#38BDF8" rotulo="Alunos" valor={totaisMapa.alunos} />
-                </dl>
+                <h2 className="text-lg font-bold">🗺️ Municípios participantes</h2>
+                <div className="mt-4 grid grid-cols-2 divide-x divide-black/10 rounded-2xl border border-black/5 bg-white py-4 shadow-sm">
+                  {([["Professores", totaisMapa.professores, "#E4F3E8", "#1B8A4A"], ["Alunos", totaisMapa.alunos, "#E1F0FB", "#1D6FB8"]] as const).map(([rot, val, fundo, cor]) => (
+                    <div key={rot} className="flex flex-col items-center px-1 text-center">
+                      <span className="flex h-11 w-11 items-center justify-center rounded-full" style={{ background: fundo, color: cor }}><svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden="true"><circle cx="12" cy="8" r="3.2" /><circle cx="5.2" cy="9.6" r="2.4" /><circle cx="18.8" cy="9.6" r="2.4" /><path d="M12 12.6c-3.2 0-6 1.6-6 4.2V19h12v-2.2c0-2.6-2.8-4.2-6-4.2z" /><path d="M5.2 12.6C3 12.8 1 14 1 16v2h3.6v-1.6c0-1.4.6-2.6 1.6-3.5-.3-.2-.7-.3-1-.3zM18.8 12.6c-.4 0-.7.1-1 .3 1 .9 1.6 2.1 1.6 3.5V18H23v-2c0-2-2-3.2-4.2-3.4z" /></svg></span>
+                      <p className="mt-2 text-2xl font-extrabold leading-none">{(val ?? 0).toLocaleString("pt-BR")}</p>
+                      <p className="mt-1 text-sm text-brand-dark/65">{rot}</p>
+                    </div>
+                  ))}
+                </div>
                 {(() => {
                   const pm = destaqueId != null ? resumo?.por_municipio?.[String(destaqueId)] : resumo;
                   const inf = [3, 4, 5].map((n) => (pm as any)?.[`infantil_${n}`] as number | undefined);
                   if (inf.every((v) => v == null)) return null;
                   const max = Math.max(1, ...inf.map((v) => v ?? 0));
                   return (
-                    <div className="mt-4 border-t border-black/10 pt-3">
-                      <p className="mb-2 text-xs font-bold text-brand-dark/75">Alunos por série</p>
+                    <div className="mt-3 rounded-2xl border border-black/5 bg-white p-4 shadow-sm">
+                      <p className="mb-3 flex items-center gap-2 text-sm font-bold text-brand-dark">
+                        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#e3f3e8] text-[#1B6B3F]" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor"><path d="M12 3 1 9l11 6 9-4.9V17h2V9L12 3z" /><path d="M5 13.2V17c0 1.7 3.1 3 7 3s7-1.3 7-3v-3.8l-7 3.8-7-3.8z" /></svg>
+                        </span>
+                        <span className="shrink-0">Alunos por série</span>
+                        <span className="h-px flex-1 bg-black/10" aria-hidden="true" />
+                      </p>
                       <div className="space-y-2">
                         {[3, 4, 5].map((n, i) => (
-                          <div key={n} className="text-xs">
+                          <div key={n} className="text-sm">
                             <div className="flex items-center justify-between"><span className="text-brand-dark/75">Infantil {n}</span><strong>{(inf[i] ?? 0).toLocaleString("pt-BR")}</strong></div>
-                            <div className="mt-0.5 h-2 overflow-hidden rounded-full bg-black/10"><div className="h-full rounded-full bg-[#38BDF8]" style={{ width: `${((inf[i] ?? 0) / max) * 100}%` }} /></div>
+                            <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-black/10"><div className="h-full rounded-full" style={{ width: `${((inf[i] ?? 0) / max) * 100}%`, background: ["linear-gradient(90deg,#15803d,#22a653)", "linear-gradient(90deg,#16a34a,#34c06b)", "linear-gradient(90deg,#22b573,#3fd49a)"][i] }} /></div>
                           </div>
                         ))}
                       </div>

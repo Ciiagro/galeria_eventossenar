@@ -227,6 +227,20 @@ export default function MapaCearaGaleria({
     return { x: e.clientX - (caixa?.left ?? 0), y: e.clientY - (caixa?.top ?? 0) };
   }
 
+  const nivelNome = useMemo(() => {
+    if (!mapa) return new Map<number, number>();
+    const lista = mapa.municipios.filter((m) => municipiosParticipantes.has(m.id)).sort((a, b) => a.cx - b.cx);
+    const colocados: { x: number; nivel: number }[] = [];
+    const res = new Map<number, number>();
+    for (const m of lista) {
+      let nivel = 0;
+      while (colocados.some((c) => c.nivel === nivel && Math.abs(c.x - m.cx) < 85) && nivel < 3) nivel++;
+      colocados.push({ x: m.cx, nivel });
+      res.set(m.id, nivel);
+    }
+    return res;
+  }, [mapa, municipiosParticipantes]);
+
   const { k, tx, ty } = vista;
   const mostrarNomes = k >= 2.2;
 
@@ -242,7 +256,7 @@ export default function MapaCearaGaleria({
       {mapa && (
         <svg
           ref={svgRef}
-          viewBox={`0 0 ${mapa.largura} ${mapa.altura}`}
+          viewBox={`-40 -60 ${mapa.largura + 80} ${mapa.altura + 60}`}
           className={`absolute inset-0 h-full w-full select-none overflow-visible ${k > 1 ? "cursor-grab active:cursor-grabbing" : ""}`}
           style={{ touchAction: k > 1 ? "none" : "pan-y" }}
           onPointerDown={aoPressionar}
@@ -271,6 +285,13 @@ export default function MapaCearaGaleria({
             }}
             onTransitionEnd={() => setAnimando(false)}
           >
+            {/* borda do Ceará: os municípios são desenhados duas vezes; esta camada fica por baixo e só a metade de fora da linha aparece */}
+            <g pointerEvents="none">
+              {mapa.municipios.map((m) => (
+                <path key={`contorno-${m.id}`} d={m.d} fill="#9AA7A0" stroke="#4F6B5C" strokeWidth={3} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+              ))}
+            </g>
+
             {mapa.municipios.map((m) => {
               const participou = municipiosParticipantes.has(m.id);
               const selecionado = destaqueId === m.id;
@@ -281,12 +302,12 @@ export default function MapaCearaGaleria({
                     if (el) caminhos.current.set(m.id, el);
                   }}
                   d={m.d}
-                  fill={selecionado ? "#F7D98A" : participou ? "#CBD5D0" : "#D9DDDC"}
+                  fill={selecionado ? "#F7D98A" : "#D9DDDC"}
                   stroke="#FFFFFF"
                   strokeWidth={0.7}
                   vectorEffect="non-scaling-stroke"
                   strokeLinejoin="round"
-                  className={participou ? "cursor-pointer transition-colors duration-150 hover:fill-[#BFCBC5]" : ""}
+                  className={participou ? "cursor-pointer transition-colors duration-150 hover:fill-[#C9D2CF]" : ""}
                   style={selecionado ? { fill: "#F7D98A" } : undefined}
                   onMouseMove={(e) => participou && !arrasto.current.moveu && setDica({ texto: m.nome, ...posicao(e) })}
                   onMouseLeave={() => setDica(null)}
@@ -315,7 +336,7 @@ export default function MapaCearaGaleria({
                   <ellipse cy="1" rx="7" ry="2.4" fill="rgba(0,0,0,.18)" />
                   <path d="M0 0 C-5 -8 -11 -13 -11 -20 A11 11 0 1 1 11 -20 C11 -13 5 -8 0 0 Z" fill={sel ? "#F5B301" : "#12803F"} stroke="#fff" strokeWidth="2.2" strokeLinejoin="round" style={{ filter: "drop-shadow(0 2px 2px rgba(0,0,0,.4))" }} />
                   <circle cy="-20" r="4.2" fill="#fff" />
-                  <text y="-36" textAnchor="middle" fontSize="12.5" fontWeight="800" fill="#123A26" stroke="#fff" strokeWidth="3.5" strokeLinejoin="round" paintOrder="stroke">{m.nome}</text>
+                  <text y={-36 - 15 * (nivelNome.get(m.id) ?? 0)} textAnchor="middle" fontSize="12.5" fontWeight="800" fill="#123A26" stroke="#fff" strokeWidth="3.5" strokeLinejoin="round" paintOrder="stroke">{m.nome}</text>
                 </g>
               );
             })}
