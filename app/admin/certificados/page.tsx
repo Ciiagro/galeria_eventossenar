@@ -58,7 +58,7 @@ function Certificados() {
       <style>{CSS_IMPRESSAO_CERTIFICADO}</style>
       <div className="rounded-2xl border border-black/5 bg-white p-4 shadow-sm sm:p-5">
         <TituloPagina
-          descricao="Quando o coordenador conclui as 4 formações (relatório e lista de presença aprovados), você libera o certificado de 32 horas."
+          descricao="Quando o coordenador conclui as 4 formações (relatório e lista de presença enviados), você libera o certificado de 32 horas."
           acao={<Indicador valor={liberados} rotulo="certificados liberados" />}
         >Certificados</TituloPagina>
 

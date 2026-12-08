@@ -64,7 +64,7 @@ export default function CertificadoPage() {
                 );
               })}
             </ul>
-            {!liberado && <p className="text-xs text-brand-dark/60">Cada formação conta como concluída quando o relatório e a lista de presença estão enviados e aprovados. Envie em Relatórios/Ações.</p>}
+            {!liberado && <p className="text-xs text-brand-dark/60">Cada formação conta como concluída quando o relatório e a lista de presença foram enviados. Envie em Relatórios/Ações.</p>}
 
             {liberado && (
               <>

@@ -5263,11 +5263,19 @@ def _linha_compromisso(db, ciclo_id, user_id):
 
 # ------------------------------------------------------------
 # CERTIFICADO DO COORDENADOR: liberado quando as 4 formações estão concluídas
-# (relatório e lista de presença de cada uma, já APROVADOS pelo administrador). Carga horária fixa: 32 horas.
-# Para exigir só "enviado" (sem esperar a aprovação), troque _CERT_STATUS_OK por ("aprovado", "pendente").
+# (relatório e lista de presença de cada uma, já enviados). Carga horária fixa: 32 horas.
 # ------------------------------------------------------------
-_CERT_STATUS_OK = ("aprovado",)
 _CERT_CARGA_HORARIA = 32
+
+
+def _cert_docs(db, ciclo_id, nomes_docs, municipio_id=None):
+    """Relatórios e listas das formações já ENVIADOS (mesma regra da grade de Entregas: PDF não passa por aprovação)."""
+    def consulta():
+        q = db.table("documentos").select("municipio_id, subtipo, created_at, ciclo_id").in_("subtipo", nomes_docs)
+        if municipio_id:
+            q = q.eq("municipio_id", municipio_id)
+        return q.order("id")
+    return [d for d in fetch_all(consulta) if not (d.get("ciclo_id") and ciclo_id and d["ciclo_id"] != ciclo_id)]
 
 
 def _cert_liberados(db, ciclo_id):
@@ -5295,14 +5303,12 @@ def certificado_status():
         datas = []
         if ctx["municipio_id"]:
             nomes_docs = [f"Relatório de Formação - {f['nome']}" for f in formacoes] + [f"Lista de Presença - {f['nome']}" for f in formacoes]
-            docs = fetch_all(lambda: db.table("documentos").select("subtipo, status, created_at, validado_em")
-                             .eq("municipio_id", ctx["municipio_id"]).eq("ciclo_id", ctx["ciclo_id"])
-                             .in_("subtipo", nomes_docs).in_("status", list(_CERT_STATUS_OK)).order("id"))
+            docs = _cert_docs(db, ctx["ciclo_id"], nomes_docs, ctx["municipio_id"])
             ok = {d["subtipo"] for d in docs}
             for f in formacoes:
                 f["relatorio"] = f"Relatório de Formação - {f['nome']}" in ok
                 f["lista"] = f"Lista de Presença - {f['nome']}" in ok
-            datas = [str(d.get("validado_em") or d.get("created_at") or "")[:10] for d in docs]
+            datas = [_data_br(d.get("created_at")).isoformat() if _data_br(d.get("created_at")) else "" for d in docs]
         concluidas = sum(1 for f in formacoes if f["relatorio"] and f["lista"])
         formacoes_ok = concluidas == len(formacoes)
         liberado = user.id in _cert_liberados(db, ctx["ciclo_id"])  # o administrador precisa liberar
@@ -5341,8 +5347,7 @@ def certificados_admin():
         liberados = _cert_liberados(db, ciclo_id)
         nomes_mun = {m["id"]: m["nome"] for m in fetch_all(lambda: db.table("municipios").select("id, nome").order("id"))}
         nomes_docs = [f"{t} - {n}" for n, _a, _p in _FORMACOES_PROJETO for t in ("Relatório de Formação", "Lista de Presença")]
-        docs = fetch_all(lambda: db.table("documentos").select("municipio_id, subtipo, created_at, validado_em")
-                         .eq("ciclo_id", ciclo_id).in_("subtipo", nomes_docs).in_("status", list(_CERT_STATUS_OK)).order("id"))
+        docs = _cert_docs(db, ciclo_id, nomes_docs)
         por_mun = {}
         for d in docs:
             por_mun.setdefault(d["municipio_id"], []).append(d)
@@ -5353,7 +5358,7 @@ def certificados_admin():
             formacoes = [{"nome": n, "relatorio": f"Relatório de Formação - {n}" in ok, "lista": f"Lista de Presença - {n}" in ok} for n, _a, _p in _FORMACOES_PROJETO]
             concluidas = sum(1 for f in formacoes if f["relatorio"] and f["lista"])
             pode_liberar = concluidas == len(formacoes)
-            datas = [str(d.get("validado_em") or d.get("created_at") or "")[:10] for d in dm]
+            datas = [_data_br(d.get("created_at")).isoformat() if _data_br(d.get("created_at")) else "" for d in dm]
             saida.append({
                 "user_id": c["user_id"], "nome": c.get("nome") or "", "municipio": nomes_mun.get(c["municipio_id"], ""),
                 "formacoes": formacoes, "concluidas": concluidas, "total": len(formacoes),
@@ -5390,7 +5395,7 @@ def certificado_liberar():
             nomes_docs = [f"{t} - {n}" for n, _a, _p in _FORMACOES_PROJETO for t in ("Relatório de Formação", "Lista de Presença")]
             ok = set()
             if cad.get("municipio_id"):
-                ok = {d["subtipo"] for d in fetch_all(lambda: db.table("documentos").select("subtipo").eq("municipio_id", cad["municipio_id"]).eq("ciclo_id", ciclo_id).in_("subtipo", nomes_docs).in_("status", list(_CERT_STATUS_OK)).order("id"))}
+                ok = {d["subtipo"] for d in _cert_docs(db, ciclo_id, nomes_docs, cad["municipio_id"])}
             if len(ok) < len(nomes_docs):
                 return jsonify({"error": "O coordenador ainda não concluiu as 4 formações."}), 400
             db.table("certificados_liberados").upsert({"ciclo_id": ciclo_id, "coordenador_id": coord_id, "liberado_por": user.id}, on_conflict="ciclo_id,coordenador_id").execute()
