@@ -870,7 +870,7 @@ function Filtro({ icone, valor, onChange, children, desativado, dica }: { icone:
   return (
     <label title={dica} className={`relative inline-flex items-center rounded-lg border bg-white shadow-sm ${desativado ? "opacity-55" : ""} ${valor ? "border-brand-light/50 ring-1 ring-brand-light/20" : "border-black/10"}`}>
       <span className="pointer-events-none absolute left-3 text-sm" aria-hidden>{icone}</span>
-      <select value={valor} disabled={desativado} onChange={(e) => onChange(e.target.value)} className="appearance-none bg-transparent pl-9 pr-8 py-2 text-sm font-medium focus:outline-none max-w-[240px] disabled:cursor-not-allowed">
+      <select value={valor} disabled={desativado} onChange={(e) => onChange(e.target.value)} className="appearance-none bg-transparent pl-10 pr-9 py-2.5 text-base font-medium focus:outline-none min-w-[16rem] max-w-[22rem] disabled:cursor-not-allowed">
         {children}
       </select>
       <span className="pointer-events-none absolute right-3 text-xs text-brand-dark/60" aria-hidden>▾</span>
