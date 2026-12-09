@@ -444,7 +444,7 @@ export default function GaleriaPublica() {
         {/* ================= Mapa + município + últimas ações ================= */}
         {municipiosParticipantes.size > 0 && (
           <section className="grid xl:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)] gap-5">
-            <div className={`${CARTAO} grid ${idPainel ? "md:grid-cols-[minmax(15rem,0.95fr)_minmax(0,1.7fr)_minmax(0,1fr)]" : "md:grid-cols-[minmax(15rem,0.95fr)_minmax(0,2.4fr)]"} gap-4 items-stretch`}>
+            <div className={`${CARTAO} grid ${idPainel ? "md:grid-cols-[minmax(19rem,1.35fr)_minmax(0,1.4fr)_minmax(0,1fr)]" : "md:grid-cols-[minmax(19rem,1.25fr)_minmax(0,1.9fr)]"} gap-4 items-stretch`}>
               <div className="flex flex-col">
                 <h2 className="text-lg font-bold">🗺️ Municípios participantes</h2>
                 <div className="mt-4 flex flex-1 flex-col">
@@ -452,8 +452,8 @@ export default function GaleriaPublica() {
                   {([["Coordenadores", totaisMapa.coordenadores, "#FBEFD9", "#B7791F"], ["Professores", totaisMapa.professores, "#E4F3E8", "#1B8A4A"], ["Alunos", totaisMapa.alunos, "#E1F0FB", "#1D6FB8"]] as const).map(([rot, val, fundo, cor]) => (
                     <div key={rot} className="flex flex-col items-center px-1 text-center">
                       <span className="flex h-11 w-11 items-center justify-center rounded-full" style={{ background: fundo, color: cor }}><svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden="true"><circle cx="12" cy="8" r="3.2" /><circle cx="5.2" cy="9.6" r="2.4" /><circle cx="18.8" cy="9.6" r="2.4" /><path d="M12 12.6c-3.2 0-6 1.6-6 4.2V19h12v-2.2c0-2.6-2.8-4.2-6-4.2z" /><path d="M5.2 12.6C3 12.8 1 14 1 16v2h3.6v-1.6c0-1.4.6-2.6 1.6-3.5-.3-.2-.7-.3-1-.3zM18.8 12.6c-.4 0-.7.1-1 .3 1 .9 1.6 2.1 1.6 3.5V18H23v-2c0-2-2-3.2-4.2-3.4z" /></svg></span>
-                      <p className="mt-2 text-2xl font-extrabold leading-none">{(val ?? 0).toLocaleString("pt-BR")}</p>
-                      <p className="mt-1 text-sm text-brand-dark/65">{rot}</p>
+                      <p className="mt-2 text-xl font-bold leading-none tabular-nums sm:text-2xl">{(val ?? 0).toLocaleString("pt-BR")}</p>
+                      <p className="mt-1.5 w-full truncate text-xs font-medium text-brand-dark/65 sm:text-sm" title={rot}>{rot}</p>
                     </div>
                   ))}
                 </div>
