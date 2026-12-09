@@ -288,6 +288,7 @@ export function Sidebar() {
           </span>
           Sair
         </button>
+        <Link href="/privacidade" className="mt-1 block px-3 py-1 text-xs text-slate-500 underline-offset-2 hover:text-slate-700 hover:underline">Política de privacidade</Link>
         </div>
 
         {/* pé da lateral: crianças na grama (só aparece em telas altas) e a marca da FAEC */}

@@ -142,6 +142,7 @@ export default function LoginPage() {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/logo-sistema-colorida.png" alt="Sistema FAEC SENAR Ceará — Sindicato Rural" width={800} height={294} className="h-auto w-36" />
         <p className="text-center text-xs text-slate-500">Projeto Valores Humanos &nbsp;•&nbsp; Sistema FAEC/SENAR Ceará</p>
+        <p className="text-center text-xs"><Link href="/privacidade" className="font-semibold text-brand-light underline">Política de privacidade e segurança</Link></p>
       </div>
     </div>
   );

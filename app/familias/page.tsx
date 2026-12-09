@@ -168,7 +168,7 @@ export default function FamiliasPage() {
             </>
           )}
         </div>
-        <p className="mt-4 text-center text-xs text-brand-dark/50">Não pedimos nome, CPF nem qualquer dado pessoal.</p>
+        <p className="mt-4 text-center text-xs text-brand-dark/50">Não pedimos nome, CPF nem qualquer dado pessoal. <a href="/privacidade" target="_blank" rel="noopener noreferrer" className="font-semibold underline">Política de privacidade</a></p>
       </main>
     </div>
   );

@@ -32,7 +32,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const publica = pathname === "/login" || pathname === "/redefinir-senha" || pathname === "/adesao" || pathname === "/assinar" || pathname === "/familias" || pathname.startsWith("/galeria");
+  const publica = pathname === "/login" || pathname === "/redefinir-senha" || pathname === "/adesao" || pathname === "/assinar" || pathname === "/familias" || pathname === "/privacidade" || pathname.startsWith("/galeria");
 
   useEffect(() => {
     if (carregando) return;
