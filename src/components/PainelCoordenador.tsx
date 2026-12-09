@@ -169,6 +169,14 @@ export function PainelCoordenador({ nome, municipioId }: { nome?: string | null;
     if (!g) { g = { nome: p.grupo, itens: [] }; grupos.push(g); }
     g.itens.push(p);
   }
+  const etapas = grupos.map((g) => {
+    const es = g.itens.map((i) => i.estado);
+    const estado: Estado = es.includes("atrasado") ? "atrasado" : es.includes("urgente") ? "urgente" : es.includes("atencao") ? "atencao" : es.includes("normal") ? "normal" : es.includes("espera") ? "espera" : "feito";
+    const abre = g.itens.find((i) => i.abreEm)?.abreEm;
+    const sub = estado === "feito" ? "Concluída" : estado === "atrasado" ? "Atrasada" : estado === "espera" ? (abre ? `Abre ${br(abre).slice(0, 5)}` : "Aguardando") : "Em prazo";
+    const rotulo = g.nome === "Documentação inicial" ? "Documentos iniciais" : g.nome;
+    return { nome: g.nome, rotulo, estado, sub };
+  });
   const iconeGrupo = (g: string) => (g === "Documentação inicial" ? <FileTextIcon className="h-5 w-5" /> : g === "Avaliação" ? <ClipboardListIcon className="h-5 w-5" /> : <CalendarIcon className="h-5 w-5" />);
 
   const quadros = [
@@ -204,9 +212,20 @@ export function PainelCoordenador({ nome, municipioId }: { nome?: string | null;
               )}
             </div>
 
-            <div className="mt-4 flex items-center gap-3">
-              <div className="h-3 flex-1 overflow-hidden rounded-full bg-black/[0.08]"><div className="h-full rounded-full bg-[#1A9B52] transition-all" style={{ width: `${pct}%` }} /></div>
-              <span className="whitespace-nowrap text-sm font-semibold text-brand-dark/75">{concluidas} de {total} concluídas</span>
+            <div className="mt-4 rounded-2xl border border-black/10 bg-white px-4 py-4 shadow-sm">
+              <p className="mb-3 text-right text-xs font-semibold text-brand-dark/65">{concluidas} de {total} concluídas ({pct}%)</p>
+              <ol className="flex items-start overflow-x-auto pb-1">
+                {etapas.map((e, i) => (
+                  <li key={e.nome} className={`flex items-start ${i < etapas.length - 1 ? "flex-1" : ""}`}>
+                    <button type="button" onClick={() => document.getElementById(`grupo-${i}`)?.scrollIntoView({ behavior: "smooth", block: "start" })} className="flex w-24 shrink-0 flex-col items-center gap-1.5 text-center hover:opacity-80">
+                      <BolaEstado estado={e.estado} />
+                      <span className="text-[0.8rem] font-semibold leading-tight text-brand-dark">{e.rotulo}</span>
+                      <span className="text-[0.7rem] leading-tight" style={{ color: COR[e.estado].texto }}>{e.sub}</span>
+                    </button>
+                    {i < etapas.length - 1 && <span className="mt-[18px] h-[3px] min-w-[1.5rem] flex-1 rounded-full" style={{ background: e.estado === "feito" ? "#1A9B52" : "#D5DADE" }} />}
+                  </li>
+                ))}
+              </ol>
             </div>
 
             <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -234,7 +253,7 @@ export function PainelCoordenador({ nome, municipioId }: { nome?: string | null;
             )}
 
             <div className="mt-4 space-y-3">
-              {grupos.map((g) => {
+              {grupos.map((g, gi) => {
                 const todosEsperando = g.itens.every((i) => i.estado === "espera");
                 const abre = g.itens.find((i) => i.abreEm)?.abreEm;
                 const cabeca = (
@@ -246,7 +265,7 @@ export function PainelCoordenador({ nome, municipioId }: { nome?: string | null;
                   </span>
                 );
                 return (
-                  <section key={g.nome} className="overflow-hidden rounded-xl border border-black/10 bg-white">
+                  <section key={g.nome} id={`grupo-${gi}`} className="scroll-mt-4 overflow-hidden rounded-xl border border-black/10 bg-white">
                     {todosEsperando && g.itens.length > 1 ? (
                       <details>
                         <summary className="cursor-pointer list-none bg-[#E9F6EE] px-4 py-2.5">{cabeca}</summary>
