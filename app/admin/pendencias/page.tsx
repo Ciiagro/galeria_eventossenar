@@ -685,7 +685,7 @@ function LinhaCompacta(p: CartaoProps) {
           </span>
           {!doc.arquivado && doc.status !== "aprovado" && (validaApoio(doc) || doc.analise_por_nome || doc.apoio_relatorios_nomes?.length) ? (
             <span className="max-w-full truncate text-xs text-brand-dark/75" title="Apoiador de Relatórios">
-              Apoiador: {doc.analise_por_nome || (doc.apoio_relatorios_nomes?.length ? doc.apoio_relatorios_nomes.join(", ") : "Sem apoiador definido")}
+              Apoiador: <strong className="font-bold text-brand-dark">{doc.analise_por_nome || (doc.apoio_relatorios_nomes?.length ? doc.apoio_relatorios_nomes.join(", ") : "Sem apoiador definido")}</strong>
             </span>
           ) : null}
           </div>
