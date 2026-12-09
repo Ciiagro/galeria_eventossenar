@@ -16,7 +16,7 @@ import { ImageIcon } from "@/components/icons";
 
 type Ordem = "recentes" | "antigas";
 type MunicipioGaleria = { id: number; nome: string; publicacoes: number };
-type Resumo = { escolas_com_acoes?: number; infantil_3?: number; infantil_4?: number; infantil_5?: number; total_escolas_ceara?: number | null; municipios: number; escolas: number; professores?: number; alunos?: number; por_municipio?: Record<string, { professores: number; alunos: number }>; publicacoes: number; visualizacoes: number };
+type Resumo = { escolas_com_acoes?: number; infantil_3?: number; infantil_4?: number; infantil_5?: number; total_escolas_ceara?: number | null; municipios: number; escolas: number; professores?: number; alunos?: number; coordenadores?: number; por_municipio?: Record<string, { professores: number; alunos: number; coordenadores?: number }>; publicacoes: number; visualizacoes: number };
 
 // Ordem em que as ações aparecem na vitrine (a da apresentação do projeto); as demais vêm depois
 const ORDEM_ACOES = ["acolh", "meditac", "civico", "circulo", "conto", "pratica", "cultura", "familia", "refeic", "aniversari"];
@@ -293,6 +293,7 @@ export default function GaleriaPublica() {
         escolas: escolasMapa.filter((e) => e.municipio_id === destaqueId).length,
         professores: resumo ? doMunicipio?.professores ?? 0 : undefined,
         alunos: resumo ? doMunicipio?.alunos ?? 0 : undefined,
+        coordenadores: resumo ? doMunicipio?.coordenadores ?? 0 : undefined,
       };
     }
     return {
@@ -300,6 +301,7 @@ export default function GaleriaPublica() {
       escolas: resumo?.escolas ?? escolasMapa.length,
       professores: resumo?.professores,
       alunos: resumo?.alunos,
+      coordenadores: resumo?.coordenadores,
     };
   }, [destaqueId, resumo, escolasMapa, municipiosParticipantes]);
 
@@ -446,8 +448,8 @@ export default function GaleriaPublica() {
               <div className="flex flex-col">
                 <h2 className="text-lg font-bold">🗺️ Municípios participantes</h2>
                 <div className="mt-4 flex flex-1 flex-col">
-                <div className="grid grid-cols-2 divide-x divide-black/10 rounded-2xl border border-black/5 bg-white py-4 shadow-sm">
-                  {([["Professores", totaisMapa.professores, "#E4F3E8", "#1B8A4A"], ["Alunos", totaisMapa.alunos, "#E1F0FB", "#1D6FB8"]] as const).map(([rot, val, fundo, cor]) => (
+                <div className="grid grid-cols-3 divide-x divide-black/10 rounded-2xl border border-black/5 bg-white py-4 shadow-sm">
+                  {([["Coordenadores", totaisMapa.coordenadores, "#FBEFD9", "#B7791F"], ["Professores", totaisMapa.professores, "#E4F3E8", "#1B8A4A"], ["Alunos", totaisMapa.alunos, "#E1F0FB", "#1D6FB8"]] as const).map(([rot, val, fundo, cor]) => (
                     <div key={rot} className="flex flex-col items-center px-1 text-center">
                       <span className="flex h-11 w-11 items-center justify-center rounded-full" style={{ background: fundo, color: cor }}><svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden="true"><circle cx="12" cy="8" r="3.2" /><circle cx="5.2" cy="9.6" r="2.4" /><circle cx="18.8" cy="9.6" r="2.4" /><path d="M12 12.6c-3.2 0-6 1.6-6 4.2V19h12v-2.2c0-2.6-2.8-4.2-6-4.2z" /><path d="M5.2 12.6C3 12.8 1 14 1 16v2h3.6v-1.6c0-1.4.6-2.6 1.6-3.5-.3-.2-.7-.3-1-.3zM18.8 12.6c-.4 0-.7.1-1 .3 1 .9 1.6 2.1 1.6 3.5V18H23v-2c0-2-2-3.2-4.2-3.4z" /></svg></span>
                       <p className="mt-2 text-2xl font-extrabold leading-none">{(val ?? 0).toLocaleString("pt-BR")}</p>

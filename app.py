@@ -3353,6 +3353,16 @@ def galeria_documentos():
                     total_escolas_ceara = db.table("escolas").select("id", count="exact").eq("tipo", TIPO_ESCOLA_PAINEL).limit(1).execute().count
                 except Exception as e_tot:  # noqa: BLE001
                     print(f"[galeria] não consegui contar as escolas do Ceará: {e_tot}")
+                # coordenadores dos municípios participantes (um cadastro por coordenador)
+                total_coordenadores = 0
+                try:
+                    for c in fetch_all(lambda: db.table("coordenadores_cadastro").select("user_id, municipio_id").order("user_id")):
+                        chave = str(c.get("municipio_id"))
+                        if chave in por_municipio:
+                            por_municipio[chave]["coordenadores"] = por_municipio[chave].get("coordenadores", 0) + 1
+                            total_coordenadores += 1
+                except Exception as e_coord:  # noqa: BLE001
+                    print(f"[galeria] não consegui contar os coordenadores: {e_coord}")
                 infantil = {f"infantil_{i}": sum(v.get(f"infantil_{i}", 0) for v in por_municipio.values()) for i in (3, 4, 5)}
                 escolas_na_adesao = sum(v.get("escolas", 0) for v in por_municipio.values())
                 return {
@@ -3363,6 +3373,7 @@ def galeria_documentos():
                     "escolas": escolas_na_adesao or len(escolas),
                     "professores": professores,
                     "alunos": alunos,
+                    "coordenadores": total_coordenadores,
                     "por_municipio": por_municipio,
                     "publicacoes": len(publicados),
                     "visualizacoes": sum(d.get("visualizacoes") or 0 for d in publicados),
@@ -5733,7 +5744,8 @@ def compromisso_status():
             return jsonify({"sem_edicao": True})
         linha = _linha_compromisso(db, ctx["ciclo_id"], user.id)
         if linha and linha.get("assinado_em"):
-            texto = linha.get("snapshot") or montar_texto_compromisso(ctx)
+            snap = linha.get("snapshot") or {}
+            texto = snap if (snap.get("titulo") and snap.get("paragrafos")) else {**montar_texto_compromisso(ctx), **{k: v for k, v in snap.items() if v}}
         else:
             texto = montar_texto_compromisso(ctx)
         return jsonify({
@@ -5928,7 +5940,14 @@ def compromisso_arquivo():
         if linha.get("pdf_drive_id"):
             pdf = baixar_arquivo(get_drive_service(), linha["pdf_drive_id"])
         else:
-            pdf = gerar_pdf_compromisso(linha.get("snapshot") or {}, linha)
+            snap = linha.get("snapshot") or {}
+            if not (snap.get("titulo") and snap.get("paragrafos") and snap.get("identificacao")):
+                from types import SimpleNamespace
+                cad = (db.table("coordenadores_cadastro").select("email").eq("user_id", alvo).limit(1).execute().data or [{}])[0]
+                ctx2 = _contexto_compromisso(db, SimpleNamespace(id=alvo, email=cad.get("email")))
+                if ctx2:
+                    snap = {**montar_texto_compromisso(ctx2), **{k: v for k, v in snap.items() if v}}
+            pdf = gerar_pdf_compromisso(snap, linha)
         disposicao = "attachment" if request.args.get("baixar") else "inline"
         return Response(pdf, mimetype="application/pdf", headers={
             "Content-Disposition": f'{disposicao}; filename="termo-de-compromisso.pdf"', "Cache-Control": "private, no-store"})
@@ -6180,10 +6199,12 @@ def relatorio_participantes():
             if not atual or ordem.get(a["status"], 0) > ordem.get(atual["status"], 0):
                 por_mun[a["municipio_id"]] = a
         vinc = {}
+        numeros = {}  # escola_id -> professores e matrículas do Infantil 3, 4 e 5 (da ficha de adesão)
         ids_ades = [a["id"] for a in por_mun.values()]
         if ids_ades:
-            for v in fetch_all(lambda: db.table("adesao_escolas").select("adesao_id, escola_id").in_("adesao_id", ids_ades).order("escola_id")):
+            for v in fetch_all(lambda: db.table("adesao_escolas").select("adesao_id, escola_id, quantidade_professores, matricula_infantil_3, matricula_infantil_4, matricula_infantil_5").in_("adesao_id", ids_ades).order("escola_id")):
                 vinc.setdefault(v["adesao_id"], []).append(v["escola_id"])
+                numeros[v["escola_id"]] = {k: int(v.get(c) or 0) for k, c in (("professores", "quantidade_professores"), ("infantil_3", "matricula_infantil_3"), ("infantil_4", "matricula_infantil_4"), ("infantil_5", "matricula_infantil_5"))}
         todas_escolas = {eid for lst in vinc.values() for eid in lst}
         escolas = {e["id"]: e for e in _escolas_por_ids(db, todas_escolas, "id, nome")} if todas_escolas else {}
         # documentos enviados por escola (um envio pode valer para várias escolas)
@@ -6210,7 +6231,7 @@ def relatorio_participantes():
             if not a:
                 continue
             lista = sorted(
-                ({"id": eid, "nome": (escolas.get(eid) or {}).get("nome") or "—", "documentos": docs_por_escola.get(eid, 0)} for eid in vinc.get(a["id"], [])),
+                ({"id": eid, "nome": (escolas.get(eid) or {}).get("nome") or "—", "documentos": docs_por_escola.get(eid, 0), **numeros.get(eid, {"professores": 0, "infantil_3": 0, "infantil_4": 0, "infantil_5": 0})} for eid in vinc.get(a["id"], [])),
                 key=lambda x: x["nome"],
             )
             saida.append({

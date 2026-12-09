@@ -95,14 +95,14 @@ def gerar_pdf_compromisso(texto: dict, assinatura: dict) -> bytes:
     pdf.cell(0, 4, _t("FAEC - SENAR CEARÁ"), new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("Helvetica", "B", 14)
     pdf.set_text_color(*VERDE_ESCURO)
-    pdf.multi_cell(0, 7, _t(texto["titulo"]), new_x="LMARGIN", new_y="NEXT")
+    pdf.multi_cell(0, 7, _t(texto.get("titulo") or TITULO), new_x="LMARGIN", new_y="NEXT")
     pdf.ln(3)
 
     # identificação de quem assina
     pdf.set_fill_color(251, 250, 243)
     pdf.set_draw_color(*BORDA)
     pdf.set_text_color(42, 38, 32)
-    for rotulo, valor in texto["identificacao"]:
+    for rotulo, valor in (texto.get("identificacao") or []):
         pdf.set_font("Helvetica", "B", 10)
         pdf.cell(52, 6, _t(rotulo + ":"), fill=True, border="LTB")
         pdf.set_font("Helvetica", "", 10)
@@ -124,7 +124,7 @@ def gerar_pdf_compromisso(texto: dict, assinatura: dict) -> bytes:
     pdf.set_text_color(42, 38, 32)
 
     pdf.set_font("Helvetica", "", 10.5)
-    for par in texto["paragrafos"]:
+    for par in (texto.get("paragrafos") or []):
         md = "".join(("**" + t + "**") if n else t for t, n in par)
         pdf.multi_cell(0, 5.6, _t(md), align="J", markdown=True, new_x="LMARGIN", new_y="NEXT")
         pdf.ln(2.5)

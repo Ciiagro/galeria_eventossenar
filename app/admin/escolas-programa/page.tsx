@@ -15,6 +15,7 @@ import { Abas, BarraFiltros, CampoBusca, CLASSE_SELECT } from "@/components/Filt
 const POR_PAGINA = 40; // dá para ver ~40 escolas por vez (20 linhas em 2 colunas)
 
 type Visao = "todas" | "no_programa" | "fora";
+type Aba = Visao;
 
 export default function EscolasProgramaPage() {
   return (
@@ -47,12 +48,27 @@ function Conteudo() {
   const [carregandoPrograma, setCarregandoPrograma] = useState(false);
   const municipioCarregado = useRef("");
   const [visao, setVisao] = useState<Visao>("no_programa");
+  const [aba, setAba] = useState<Aba>("no_programa"); // "relatorio" é só uma aba de leitura; a lista continua usando "visao"
   const [busca, setBusca] = useState("");
   const [pagina, setPagina] = useState(1);
 
   const [salvando, setSalvando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+
+  type Num = { professores: number; i3: number; i4: number; i5: number };
+  const [numEscola, setNumEscola] = useState<Record<string, Num>>({});
+  useEffect(() => {
+    apiGet("/api/admin/relatorio-participantes")
+      .then((d: { municipios?: { escolas: { id: string; professores?: number; infantil_3?: number; infantil_4?: number; infantil_5?: number }[] }[] }) => {
+        const m: Record<string, Num> = {};
+        for (const mu of d.municipios ?? []) for (const e of mu.escolas) m[String(e.id)] = { professores: e.professores ?? 0, i3: e.infantil_3 ?? 0, i4: e.infantil_4 ?? 0, i5: e.infantil_5 ?? 0 };
+        setNumEscola(m);
+      })
+      .catch(() => {});
+  }, []);
+  const somaNum = (ids: string[]): Num => ids.reduce((t, id) => { const n = numEscola[String(id)]; return n ? { professores: t.professores + n.professores, i3: t.i3 + n.i3, i4: t.i4 + n.i4, i5: t.i5 + n.i5 } : t; }, { professores: 0, i3: 0, i4: 0, i5: 0 });
+  const fmt = (n: number) => n.toLocaleString("pt-BR");
 
   useEffect(() => {
     apiGet("/api/municipios")
@@ -254,7 +270,6 @@ function Conteudo() {
           descricao="Marque as escolas que participam desta edição. Só as marcadas aparecem para o envio de documentos."
           acao={
             <div className="flex flex-wrap items-center gap-3">
-              <a href="/admin/relatorio-participantes" className="rounded-lg border border-brand-light/30 bg-white px-4 py-2 text-sm font-semibold text-brand-light shadow-sm hover:bg-brand-light/5">Relatório de participantes</a>
               <Indicador valor={totalCiclo.toLocaleString("pt-BR")} rotulo={`${totalCiclo === 1 ? "escola" : "escolas"} em ${municipiosNoCiclo} ${municipiosNoCiclo === 1 ? "município" : "municípios"}`} />
             </div>
           }
@@ -274,38 +289,18 @@ function Conteudo() {
           {ciclos.length > 0 && (
             <>
               {/* abas + ações de lista */}
-              <Abas<Visao>
+              <Abas<Aba>
                 className="mt-4"
                 abas={[
                   { valor: "no_programa", rotulo: `No programa (${marcadas})` },
                   { valor: "todas", rotulo: municipioId && escolas ? `Mostrar todas (${total})` : "Mostrar todas" },
                   { valor: "fora", rotulo: municipioId && escolas ? `Fora do programa (${total - marcadas})` : "Fora do programa" },
                 ]}
-                valor={visao}
-                onChange={(v) => { setVisao(v); setPagina(1); }}
-                direita={
-                  <div className="mb-2 flex flex-wrap items-center gap-2">
-                    {salvando && <span className="text-xs text-brand-dark/60">Salvando...</span>}
-                    <button
-                      type="button"
-                      onClick={marcarLista}
-                      disabled={salvando || !lista.some((e) => !noPrograma.has(e.id))}
-                      className="rounded-lg bg-brand-light px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-brand-accent disabled:opacity-40"
-                    >
-                      Marcar lista ({lista.length})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={desmarcarLista}
-                      disabled={salvando || !lista.some((e) => noPrograma.has(e.id) && !bloqueadas.has(e.id))}
-                      className="rounded-lg border border-black/10 bg-white px-3 py-2 text-sm font-semibold text-brand-dark hover:bg-black/[0.03] disabled:opacity-40"
-                    >
-                      Desmarcar lista ({lista.length})
-                    </button>
-                  </div>
-                }
+                valor={aba}
+                onChange={(v) => { setAba(v); setVisao(v); setPagina(1); }}
               />
 
+              {(<>
               {/* filtros */}
               <BarraFiltros
                 mostrarLimpar={Boolean(municipioId || busca.trim())}
@@ -352,19 +347,26 @@ function Conteudo() {
                       {gruposPagina.map(([nomeMun, escolasMun]) => (
                         <section key={nomeMun} className="overflow-hidden rounded-2xl border border-black/10 bg-white shadow-md shadow-black/5">
                           <button type="button" onClick={() => alternarMun(nomeMun)} aria-expanded={!recolhidos.has(nomeMun)}
-                            className="flex w-full items-center gap-2.5 bg-[#1E4632] px-4 py-2.5 text-left transition hover:bg-[#245A3E]">
+                            className="flex w-full items-center gap-2.5 bg-[color-mix(in_srgb,var(--tab-cor,#1E4632)_68%,black)] px-4 py-2.5 text-left transition hover:brightness-110">
                             <MapPinIcon className="h-5 w-5 shrink-0 text-white" />
                             <h3 className="min-w-0 flex-1 truncate text-sm font-bold text-white">{nomeMun}</h3>
                             <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-bold text-white">{escolasMun.length} {escolasMun.length === 1 ? "escola" : "escolas"}</span>
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden className={`h-4 w-4 shrink-0 text-white transition-transform ${recolhidos.has(nomeMun) ? "rotate-180" : ""}`}><path d="m6 15 6-6 6 6" /></svg>
                           </button>
-                          <ul className={`divide-y divide-black/5 ${recolhidos.has(nomeMun) ? "hidden" : ""}`}>
+                          <div className={`overflow-x-auto ${recolhidos.has(nomeMun) ? "hidden" : ""}`}>
+                          <ul className="min-w-[780px] divide-y divide-black/5">
+                            <li className="grid grid-cols-[minmax(0,1fr)_repeat(5,5.5rem)_2rem] items-center gap-x-1 border-b border-black/10 bg-[var(--tab-fundo,#F3E6CC)] px-4 py-2.5 text-[13px] font-bold text-[color-mix(in_srgb,var(--tab-cor,#8A5F00)_55%,black)]">
+                              <span>Escola</span>
+                              {["Professores", "Alunos", "Infantil 3", "Infantil 4", "Infantil 5"].map((r) => <span key={r} className="text-center">{r}</span>)}
+                              <span />
+                            </li>
                             {escolasMun.map((escola) => (
-                              <li key={escola.id} className="flex items-center justify-between gap-3 px-4 py-2 text-sm text-brand-dark">
+                              <li key={escola.id} className="grid grid-cols-[minmax(0,1fr)_repeat(5,5.5rem)_2rem] items-center gap-x-1 px-4 py-2 text-sm text-brand-dark">
                                 <span className="flex min-w-0 items-center gap-2.5">
-                                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#E3F4EA] text-[#2F9E62]"><BuildingIcon className="h-4 w-4" /></span>
+                                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--tab-fundo,#E3F4EA)] text-[var(--tab-cor,#2F9E62)]"><BuildingIcon className="h-4 w-4" /></span>
                                   <span className="min-w-0 truncate capitalize" title={escola.nome}>{escola.nome.toLowerCase()}</span>
                                 </span>
+                                {(() => { const n = numEscola[String(escola.id)]; const v = n ? [n.professores, n.i3 + n.i4 + n.i5, n.i3, n.i4, n.i5] : [null, null, null, null, null]; return v.map((x, k) => <span key={k} className="text-center tabular-nums text-brand-dark/85">{x === null ? "—" : fmt(x)}</span>); })()}
                                 {bloqueadas.has(escola.id) ? (
                                   <span title="O termo de adesão deste município já foi assinado por todos: a escola não pode sair do programa" aria-label={`${escola.nome} não pode sair do programa: termo de adesão já assinado por todos`}
                                     className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-black/[0.04] text-brand-dark/45">
@@ -384,7 +386,15 @@ function Conteudo() {
                                 )}
                               </li>
                             ))}
+                            {(() => { const x = somaNum(escolasMun.map((e) => String(e.id))); return (
+                              <li className="grid grid-cols-[minmax(0,1fr)_repeat(5,5.5rem)_2rem] items-center gap-x-1 border-t border-black/10 bg-[var(--tab-fundo,#F3E6CC)] px-4 py-2.5 text-sm font-extrabold text-[color-mix(in_srgb,var(--tab-cor,#8A5F00)_80%,black)]">
+                                <span>Total</span>
+                                {[x.professores, x.i3 + x.i4 + x.i5, x.i3, x.i4, x.i5].map((v, k) => <span key={k} className="text-center tabular-nums">{fmt(v)}</span>)}
+                                <span />
+                              </li>
+                            ); })()}
                           </ul>
+                          </div>
                         </section>
                       ))}
                       <Paginacao
@@ -487,6 +497,7 @@ function Conteudo() {
                   )}
                 </>
               )}
+              </>)}
             </>
           )}
         </section>

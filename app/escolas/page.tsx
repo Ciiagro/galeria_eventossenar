@@ -223,7 +223,7 @@ export default function EscolasPage() {
         {ehAdmin && (
               <Link
                 href="/admin/escolas-programa"
-                className="group mt-4 inline-flex items-center gap-2.5 rounded-xl bg-[#2678C4] py-2 pl-2.5 pr-4 text-sm font-bold text-white shadow-md shadow-[#2678C4]/25 transition-all hover:-translate-y-0.5 hover:bg-[#1F67AA] hover:shadow-lg"
+                className="group mt-4 inline-flex items-center gap-2.5 rounded-xl bg-[var(--tab-cor,#2F9E62)] py-2 pl-2.5 pr-4 text-sm font-bold text-white shadow-md shadow-black/15 transition-all hover:-translate-y-0.5 hover:brightness-90 hover:shadow-lg"
               >
                 <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/20">
                   <CheckIcon className="h-4 w-4" />

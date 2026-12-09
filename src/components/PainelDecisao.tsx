@@ -40,14 +40,14 @@ function melhoraGeral(respostas: Resp[], itens: { id: string }[]) {
 function Barra({ valor, cor = "#1f9d5c" }: { valor: number; cor?: string }) {
   return <div className="h-2.5 w-full overflow-hidden rounded-full bg-black/[0.07]"><div className="h-full rounded-full" style={{ width: `${Math.max(0, Math.min(100, valor))}%`, background: cor }} /></div>;
 }
-function Cartao({ titulo, valor, sub, cor, Icone }: { titulo: string; valor: string; sub?: string; cor: string; Icone?: (p: { className?: string }) => JSX.Element }) {
+function Cartao({ titulo, valor, sub, cor, Icone }: { titulo: string; valor: React.ReactNode; sub?: string; cor: string; Icone?: (p: { className?: string }) => JSX.Element }) {
   return (
     <div className="relative overflow-hidden rounded-2xl p-4" style={{ background: `color-mix(in srgb, ${cor} 9%, white)`, border: `1px solid color-mix(in srgb, ${cor} 22%, white)` }}>
       <div className="flex items-start justify-between gap-3">
-        <p className="text-[11px] font-bold uppercase tracking-wide" style={{ color: cor }}>{titulo}</p>
+        <p className="text-xs font-semibold tracking-normal" style={{ color: cor }}>{titulo}</p>
         {Icone && <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white" style={{ background: cor }}><Icone className="h-5 w-5" /></span>}
       </div>
-      <p className="mt-2 text-4xl font-extrabold leading-none text-brand-dark">{valor}</p>
+      <div className="mt-3 text-[34px] font-semibold leading-none tracking-tight text-brand-dark tabular-nums">{valor}</div>
       {sub && <p className="mt-2 text-xs leading-snug text-brand-dark/65">{sub}</p>}
     </div>
   );
@@ -55,7 +55,7 @@ function Cartao({ titulo, valor, sub, cor, Icone }: { titulo: string; valor: str
 function Secao({ titulo, desc, children }: { titulo: string; desc?: string; children: React.ReactNode }) {
   return (
     <section className="mt-8">
-      <h2 className="text-lg font-bold text-brand-dark">{titulo}</h2>
+      <h2 className="text-xl font-semibold tracking-tight text-brand-dark">{titulo}</h2>
       {desc && <p className="text-sm text-brand-dark/65">{desc}</p>}
       <div className="mt-3">{children}</div>
     </section>
@@ -109,7 +109,7 @@ function Rosca({ titulo, notas, cor }: { titulo: string; notas: number[]; cor: s
                 return el;
               })}
             </svg>
-            <div className="absolute inset-0 flex flex-col items-center justify-center"><span className="text-3xl font-extrabold text-brand-dark">{fmt(mediaGeral)}</span><span className="text-[11px] text-brand-dark/55">média · {notas.length} {notas.length === 1 ? "nota" : "notas"}</span></div>
+            <div className="absolute inset-0 flex flex-col items-center justify-center"><span className="text-3xl font-semibold tabular-nums tracking-tight text-brand-dark">{fmt(mediaGeral)}</span><span className="text-[11px] text-brand-dark/55">média · {notas.length} {notas.length === 1 ? "nota" : "notas"}</span></div>
           </div>
           <div className="mt-3 flex flex-wrap justify-center gap-1.5">
             {faixas.map((f) => (
@@ -125,7 +125,7 @@ function Panorama({ coord, fam }: { coord: number[]; fam: number[] }) {
   if (coord.length === 0 && fam.length === 0) return null;
   return (
     <div className="rounded-2xl border border-black/5 bg-white p-5 shadow-sm">
-      <p className="font-bold text-brand-dark">Notas de continuidade do projeto</p>
+      <p className="font-semibold text-brand-dark">Notas de continuidade do projeto</p>
       <p className="text-xs text-brand-dark/60">Cada avaliação deu uma nota de 0 a 10. A média é a soma das notas dividida pela quantidade de notas.</p>
       <div className="mt-4 grid gap-6 sm:grid-cols-2 sm:divide-x sm:divide-black/10">
         <Rosca titulo="Coordenadores" notas={coord} cor="#14909E" />
@@ -260,18 +260,23 @@ export function PainelDecisao({ embutido = false }: { embutido?: boolean }) {
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <Cartao titulo="Melhora vista pelos coordenadores" valor={d.mc.pct === null ? "—" : `${d.mc.pct}%`} sub={`média dos 6 aspectos · ${d.mc.total} respostas`} cor="#14909E" Icone={CheckIcon} />
                 <Cartao titulo="Melhora vista pelas famílias" valor={d.mf.pct === null ? "—" : `${d.mf.pct}%`} sub={`média dos 6 comportamentos · ${d.mf.total} respostas`} cor="#e0883a" Icone={HeartIcon} />
-                <Cartao titulo="Nota de continuidade" valor={`${fmt(d.notaCoord)} · ${fmt(d.notaFam)}`} sub="coordenadores · famílias (0 a 10)" cor="#1f9d5c" Icone={AwardIcon} />
+                <Cartao titulo="Nota de continuidade (0 a 10)" valor={
+                  <div className="space-y-1.5">
+                    <div className="flex items-baseline justify-between gap-2"><span className="text-sm font-medium text-brand-dark/70">Coordenadores</span><span>{fmt(d.notaCoord)}</span></div>
+                    <div className="flex items-baseline justify-between gap-2"><span className="text-sm font-medium text-brand-dark/70">Famílias</span><span>{fmt(d.notaFam)}</span></div>
+                  </div>
+                } sub="média das notas dadas por quem avaliou" cor="#1f9d5c" Icone={AwardIcon} />
                 <Cartao titulo="Projeto bem incorporado" valor={d.incorporado === null ? "—" : `${d.incorporado}%`} sub={d.conhecem === null ? "das escolas (coordenador)" : `das escolas · ${d.conhecem}% das famílias conhecem bem`} cor="#5b5bd6" Icone={BuildingIcon} />
               </div>
               <div className="mt-4"><Panorama coord={d.notasCoord} fam={d.notasFam} /></div>
               <div className="mt-4 grid gap-4 lg:grid-cols-2">
                 <div className="rounded-2xl border border-black/5 p-4">
-                  <p className="font-bold text-brand-dark">Itens mais bem avaliados — coordenadores</p>
+                  <p className="font-semibold text-brand-dark">Itens mais bem avaliados — coordenadores</p>
                   <p className="mb-3 text-xs text-brand-dark/60">% que viu melhora, do maior para o menor.</p>
                   <Ranking itens={d.aspCoord} cor="#14909E" />
                 </div>
                 <div className="rounded-2xl border border-black/5 p-4">
-                  <p className="font-bold text-brand-dark">Itens mais bem avaliados — famílias</p>
+                  <p className="font-semibold text-brand-dark">Itens mais bem avaliados — famílias</p>
                   <p className="mb-3 text-xs text-brand-dark/60">% que viu melhora, do maior para o menor.</p>
                   <Ranking itens={d.aspFam} cor="#e0883a" />
                 </div>
@@ -298,12 +303,12 @@ export function PainelDecisao({ embutido = false }: { embutido?: boolean }) {
 
               {d.porMun.length > 1 && (
                 <div className="mt-4 rounded-2xl border border-black/5 p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-bold text-brand-dark">Situação dos municípios <span className="font-normal text-brand-dark/60">({d.porMun.length})</span></p><input value={buscaMun} onChange={(e) => setBuscaMun(e.target.value)} placeholder="Buscar município" className="w-full rounded-lg border border-black/10 px-3 py-1.5 text-sm sm:w-56" /></div>
+                  <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-semibold text-brand-dark">Situação dos municípios <span className="font-normal text-brand-dark/60">({d.porMun.length})</span></p><input value={buscaMun} onChange={(e) => setBuscaMun(e.target.value)} placeholder="Buscar município" className="w-full rounded-lg border border-black/10 px-3 py-1.5 text-sm sm:w-56" /></div>
                   <p className="mt-0.5 text-xs text-brand-dark/60">Cada município entra em um grupo, conforme as avaliações das suas escolas. O número mostra escolas com avaliação do coordenador / total.</p>
                   <div className="mt-3 grid gap-3 lg:grid-cols-3">
                     {gruposMun.map((g) => (
                       <div key={g.titulo} className="rounded-xl p-3" style={{ background: `color-mix(in srgb, ${g.cor} 9%, white)`, border: `1px solid color-mix(in srgb, ${g.cor} 25%, white)` }}>
-                        <div className="flex items-center justify-between"><p className="text-sm font-bold" style={{ color: g.cor }}>{g.titulo}</p><span className="rounded-full px-2 py-0.5 text-xs font-extrabold text-white" style={{ background: g.cor }}>{g.itens.length}</span></div>
+                        <div className="flex items-center justify-between"><p className="text-sm font-bold" style={{ color: g.cor }}>{g.titulo}</p><span className="rounded-full px-2 py-0.5 text-xs font-bold text-white" style={{ background: g.cor }}>{g.itens.length}</span></div>
                         <p className="mt-0.5 text-xs text-brand-dark/60">{g.desc}</p>
                         {g.itens.length === 0 ? <p className="mt-2 text-xs text-brand-dark/50">Nenhum município</p> : (
                           <div className="mt-2 flex max-h-72 flex-wrap gap-1.5 overflow-y-auto">
@@ -324,7 +329,7 @@ export function PainelDecisao({ embutido = false }: { embutido?: boolean }) {
                 <ul className="grid gap-3 lg:grid-cols-2">
                   {d.alertas.map(({ escola, motivos }) => (
                     <li key={escola.escola_id} className="rounded-xl border border-amber-200 bg-amber-50/60 p-3">
-                      <p className="font-bold text-brand-dark">{escola.escola} <span className="font-normal text-brand-dark/60">· {escola.municipio}</span></p>
+                      <p className="font-semibold text-brand-dark">{escola.escola} <span className="font-normal text-brand-dark/60">· {escola.municipio}</span></p>
                       <ul className="mt-1 space-y-0.5 text-sm text-brand-dark/80">{motivos.map((m) => <li key={m}>• {m}</li>)}</ul>
                     </li>
                   ))}

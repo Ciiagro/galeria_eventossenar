@@ -147,7 +147,7 @@ function DetalheEscola({ l, onFechar, blocos, chaveNota }: { l: Linha; onFechar:
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={onFechar}>
       <div className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-xl" onClick={(e) => e.stopPropagation()}>
-        <div className="relative bg-gradient-to-r from-[#4F5BD5] to-[#7A84E6] px-5 py-4 text-white sm:px-6">
+        <div className="relative bg-gradient-to-r from-[color-mix(in_srgb,var(--tab-cor,#4F5BD5)_68%,black)] to-[var(--tab-cor,#4F5BD5)] px-5 py-4 text-white sm:px-6">
           <button type="button" onClick={onFechar} className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-white/20 text-sm font-bold hover:bg-white/30" aria-label="Fechar">✕</button>
           <p className="text-xs font-semibold uppercase tracking-wide text-white/75">Avaliação do coordenador</p>
           <h2 className="mt-0.5 pr-10 text-xl font-extrabold leading-tight">{l.escola}</h2>
@@ -162,11 +162,11 @@ function DetalheEscola({ l, onFechar, blocos, chaveNota }: { l: Linha; onFechar:
         <div className="space-y-7 overflow-y-auto px-5 py-5 sm:px-8">
           {blocos.map((bl, n) => (
             <section key={bl.id}>
-              <h3 className="mb-1 flex items-center gap-2.5 border-b-2 border-[#4F5BD5]/20 pb-2 text-base font-extrabold text-brand-dark"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#4F5BD5] text-sm text-white">{n + 1}</span>{bl.titulo.replace(/^Bloco \d — /, "")}</h3>
+              <h3 className="mb-1 flex items-center gap-2.5 border-b-2 border-[var(--tab-cor,#4F5BD5)]/20 pb-2 text-base font-extrabold text-brand-dark"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#4F5BD5] text-sm text-white">{n + 1}</span>{bl.titulo.replace(/^Bloco \d — /, "")}</h3>
               <div className="divide-y divide-black/[0.06]">
                 {bl.perguntas.map((p) => (
                   <div key={p.id} className="grid gap-x-5 gap-y-1.5 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-                    <p className="flex gap-2 text-sm leading-snug text-brand-dark/65"><span className="shrink-0 font-extrabold text-[#4F5BD5]">{numero(p.id)}.</span>{p.texto}</p>
+                    <p className="flex gap-2 text-sm leading-snug text-brand-dark/65"><span className="shrink-0 font-extrabold text-[var(--tab-cor,#4F5BD5)]">{numero(p.id)}.</span>{p.texto}</p>
                     <div>
                       {p.tipo === "unica" && <p className="text-[0.95rem] font-bold leading-snug text-brand-dark">{rotulo(p, l.respostas[p.id])}</p>}
                       {p.tipo === "grade" && (
@@ -183,7 +183,7 @@ function DetalheEscola({ l, onFechar, blocos, chaveNota }: { l: Linha; onFechar:
                           })}
                         </ul>
                       )}
-                      {p.tipo === "texto" && <blockquote className="whitespace-pre-wrap rounded-lg border-l-4 border-[#4F5BD5]/60 bg-[#F4F5FD] px-4 py-3 text-sm text-brand-dark">{l.respostas[p.id] || "—"}</blockquote>}
+                      {p.tipo === "texto" && <blockquote className="whitespace-pre-wrap rounded-lg border-l-4 border-[var(--tab-cor,#4F5BD5)]/60 bg-[#F4F5FD] px-4 py-3 text-sm text-brand-dark">{l.respostas[p.id] || "—"}</blockquote>}
                       {p.tipo === "nota" && (
                         <div className="flex items-center gap-3">
                           <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#2F9E62] text-lg font-extrabold text-white">{l.respostas[p.id] ?? "—"}</span>
@@ -218,7 +218,7 @@ function grupos(perguntas: Pergunta[]) {
 function EscolaCelula({ nome, sub }: { nome: string; sub?: string }) {
   return (
     <div className="flex items-center gap-3">
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E8EAFB] text-[#4F5BD5]"><BuildingIcon className="h-5 w-5" /></span>
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--tab-fundo,#E8EAFB)] text-[var(--tab-cor,#4F5BD5)]"><BuildingIcon className="h-5 w-5" /></span>
       <div className="min-w-0"><p className="font-semibold text-brand-dark">{nome}</p>{sub && <p className="text-xs font-normal text-brand-dark/60">{sub}</p>}</div>
     </div>
   );
@@ -280,7 +280,7 @@ export function PainelAvaliacoes({ blocos, endpoint, titulo, descricao, chaveNot
                 <option value="">Todos os municípios</option>
                 {municipios.map((m) => <option key={m} value={m}>{m}</option>)}
               </select>
-              {escolaSel && <button type="button" onClick={() => setEscolaSel("")} className="rounded-full bg-[#E8EAFB] px-3 py-1.5 text-xs font-bold text-[#3A44A8]">Escola: {escolaSel} ✕</button>}
+              {escolaSel && <button type="button" onClick={() => setEscolaSel("")} className="rounded-full bg-[var(--tab-fundo,#E8EAFB)] px-3 py-1.5 text-xs font-bold text-[#3A44A8]">Escola: {escolaSel} ✕</button>}
               <div className="flex flex-wrap gap-2"><a href={familias ? "/questionarios/questionario-familias.pdf" : "/questionarios/questionario-coordenadores.pdf"} target="_blank" rel="noreferrer" className="rounded-lg border border-brand/30 bg-white px-4 py-2.5 text-sm font-bold text-brand hover:bg-brand/5">Ver perguntas (PDF)</a><button type="button" onClick={exportar} className="rounded-lg bg-brand px-4 py-2.5 text-sm font-bold text-white hover:bg-brand-dark">Exportar para planilha</button></div>
             </div>
 
@@ -305,8 +305,8 @@ export function PainelAvaliacoes({ blocos, endpoint, titulo, descricao, chaveNot
             </div>
 
             <div className="flex gap-1 border-b border-black/10">
-              {([["escola", "Por escola"], ["geral", "Resumo geral"], ["painel", "Painel geral"]] as const).map(([k, t]) => (
-                <button key={k} type="button" onClick={() => setAba(k)} className={`-mb-px border-b-2 px-4 py-2 text-sm font-bold transition ${aba === k ? "border-[#4F5BD5] text-[#4F5BD5]" : "border-transparent text-brand-dark/60 hover:text-brand-dark"}`}>{t}</button>
+              {(([["escola", "Por escola"], ["geral", "Resumo geral"], ["painel", "Painel geral"]] as const).filter(([k]) => !(familias && k === "painel"))).map(([k, t]) => (
+                <button key={k} type="button" onClick={() => setAba(k)} className={`-mb-px border-b-2 px-4 py-2 text-sm font-bold transition ${aba === k ? "border-[var(--tab-cor,#4F5BD5)] text-[var(--tab-cor,#4F5BD5)]" : "border-transparent text-brand-dark/60 hover:text-brand-dark"}`}>{t}</button>
               ))}
             </div>
 
@@ -329,17 +329,17 @@ export function PainelAvaliacoes({ blocos, endpoint, titulo, descricao, chaveNot
                   <input value={busca} onChange={(e) => { setBusca(e.target.value); setPagina(1); }} placeholder="Buscar escola ou município" className="w-full max-w-md rounded-lg border border-black/10 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-light/30" />
                   <div className="overflow-x-auto rounded-xl border border-black/5">
                     <table className="w-full text-sm">
-                      <thead className="border-b-2 border-[#4F5BD5]/40 bg-gradient-to-r from-[#4F5BD5] to-[#7A84E6] text-left text-xs font-bold uppercase tracking-wide text-white">
+                      <thead className="bg-[color-mix(in_srgb,var(--tab-cor,#1E4632)_68%,black)] text-left text-xs font-bold uppercase tracking-wide text-white">
                         <tr><th className="px-4 py-3">Escola</th><th className="px-4 py-3">Município</th><th className="px-4 py-3">Famílias que responderam</th><th className="px-4 py-3">Importância da continuidade</th><th className="px-4 py-3" /></tr>
                       </thead>
                       <tbody className="divide-y divide-black/5">
                         {daPagina.map((g) => (
-                          <tr key={g.escola} onClick={() => { setEscolaSel(g.escola); setAba("geral"); }} className="cursor-pointer hover:bg-[#4F5BD5]/[0.06]">
+                          <tr key={g.escola} onClick={() => { setEscolaSel(g.escola); setAba("geral"); }} className="cursor-pointer hover:bg-[var(--tab-fundo,#EEF0FF)]">
                             <td className="px-4 py-3"><EscolaCelula nome={g.escola} /></td>
                             <td className="px-4 py-3">{g.municipio}</td>
-                            <td className="px-4 py-3"><span className="rounded-full bg-[#E8EAFB] px-2.5 py-0.5 text-xs font-bold text-[#3A44A8]">{g.n}</span></td>
+                            <td className="px-4 py-3"><span className="rounded-full bg-[var(--tab-fundo,#E8EAFB)] px-2.5 py-0.5 text-xs font-bold text-[#3A44A8]">{g.n}</span></td>
                             <td className="px-4 py-3"><span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${corNotaChip(g.comNota ? g.soma / g.comNota : undefined)}`}>{g.comNota ? (g.soma / g.comNota).toFixed(1).replace(".", ",") : "—"}</span></td>
-                            <td className="px-4 py-3 text-right text-xs font-bold text-[#4F5BD5]">Ver gráficos →</td>
+                            <td className="px-4 py-3 text-right text-xs font-bold text-[var(--tab-cor,#4F5BD5)]">Ver gráficos →</td>
                           </tr>
                         ))}
                         {todasEscolas.length === 0 && <tr><td colSpan={5} className="px-4 py-6 text-center text-brand-dark/60">Nenhuma escola encontrada.</td></tr>}
@@ -361,18 +361,18 @@ export function PainelAvaliacoes({ blocos, endpoint, titulo, descricao, chaveNot
                   <input value={busca} onChange={(e) => { setBusca(e.target.value); setPagina(1); }} placeholder="Buscar escola ou coordenador" className="w-full max-w-md rounded-lg border border-black/10 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-light/30" />
                   <div className="overflow-x-auto rounded-xl border border-black/5">
                     <table className="w-full text-sm">
-                      <thead className="border-b-2 border-[#4F5BD5]/40 bg-gradient-to-r from-[#4F5BD5] to-[#7A84E6] text-left text-xs font-bold uppercase tracking-wide text-white">
+                      <thead className="bg-[color-mix(in_srgb,var(--tab-cor,#1E4632)_68%,black)] text-left text-xs font-bold uppercase tracking-wide text-white">
                         <tr><th className="px-4 py-3">Escola</th><th className="px-4 py-3">Município</th><th className="px-4 py-3">Coordenador</th><th className="px-4 py-3">Nota</th><th className="px-4 py-3">Enviada em</th><th className="px-4 py-3" /></tr>
                       </thead>
                       <tbody className="divide-y divide-black/5">
                         {daPagina.map((l, i) => (
-                          <tr key={i} onClick={() => setAberta(l)} className="cursor-pointer hover:bg-[#4F5BD5]/[0.06]">
+                          <tr key={i} onClick={() => setAberta(l)} className="cursor-pointer hover:bg-[var(--tab-fundo,#EEF0FF)]">
                             <td className="px-4 py-3"><EscolaCelula nome={l.escola} /></td>
                             <td className="px-4 py-3">{l.municipio}</td>
                             <td className="px-4 py-3">{l.coordenador}</td>
                             <td className="px-4 py-3"><span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${corNotaChip(l.respostas[chaveNota])}`}>{l.respostas[chaveNota] ?? "—"}</span></td>
                             <td className="px-4 py-3 text-brand-dark/70">{l.concluida_em ? new Date(l.concluida_em).toLocaleDateString("pt-BR") : "—"}</td>
-                            <td className="px-4 py-3 text-right text-xs font-bold text-[#4F5BD5]">Ver respostas →</td>
+                            <td className="px-4 py-3 text-right text-xs font-bold text-[var(--tab-cor,#4F5BD5)]">Ver respostas →</td>
                           </tr>
                         ))}
                         {filtradas.length === 0 && <tr><td colSpan={6} className="px-4 py-6 text-center text-brand-dark/60">Nenhuma avaliação encontrada.</td></tr>}
@@ -385,10 +385,10 @@ export function PainelAvaliacoes({ blocos, endpoint, titulo, descricao, chaveNot
             })()}
 
             {aba === "geral" && (
-              <div className="space-y-5">
+              <div className="space-y-8">
             {blocos.map((bl, n) => (
               <section key={bl.id} className="space-y-3">
-                <h2 className="flex items-center gap-2 text-base font-extrabold text-brand-dark"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#4F5BD5] text-xs text-white">{n + 1}</span>{bl.titulo}</h2>
+                <h2 className="flex items-center gap-3 rounded-xl bg-[color-mix(in_srgb,var(--tab-cor,#4F5BD5)_68%,black)] px-4 py-2.5 text-base font-semibold text-white shadow-sm"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/20 text-sm font-bold text-white">{n + 1}</span>{bl.titulo}</h2>
                 {grupos(bl.perguntas).map((g, gi) =>
                   g.largo ? (
                     <div key={gi} className="space-y-3">

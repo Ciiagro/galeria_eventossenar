@@ -87,7 +87,11 @@ export function montarLinks(perfil: Perfil | null): LinkMenu[] {
     : [...linkInicio, linkComunicados, ...(perfil?.role === "municipio" ? [linkAdesao, linkCompromisso] : []), ...linkDocumentosMunicipio, ...linkAnalise, ...linkEscolas, linkMaterial, ...(perfil?.role === "municipio" ? [...(perfil.avaliacao_liberada ? [linkAvaliacao] : []), linkCertificado, linkMeusDados] : [])];
 }
 
+// Páginas que não têm item no menu e herdam a cor/seleção de outra página
+const PAGINA_PAI: Record<string, string> = { "/admin/relatorio-participantes": "/admin/escolas-programa" };
+
 export function linkAtivo(link: LinkMenu, pathname: string | null) {
+  if (pathname && PAGINA_PAI[pathname]) pathname = PAGINA_PAI[pathname];
   return pathname === link.href || Boolean(link.prefixo && pathname?.startsWith(link.prefixo));
 }
 

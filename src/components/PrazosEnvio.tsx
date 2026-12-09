@@ -32,24 +32,29 @@ function CartaoDoc({ l, municipioId }: { l: Linha; municipioId: string }) {
     l.dias === null ? "sem data final" :
     l.dias < 0 ? `venceu há ${-l.dias} dia${l.dias === -1 ? "" : "s"}` :
     l.dias === 0 ? "vence hoje" : `faltam ${l.dias} dia${l.dias === 1 ? "" : "s"}`;
-  const rotuloPill = tarde ? "Enviado fora do prazo" : l.situacao === "em_dia" ? "No prazo" : e.texto;
+  const faixa = pendente && l.situacao !== "atrasado" && l.dias !== null
+    ? (l.dias <= 3 ? { pill: "bg-[#FFE0CC] text-[#9A3412]", barra: "bg-[#EA580C]", borda: "border-[#F8C4A0]", texto: "text-[#C2410C]", rotulo: "Vence agora" }
+      : l.dias <= 10 ? { pill: "bg-[#FFF1CC] text-[#7A5200]", barra: "bg-[#E0A800]", borda: "border-[#F2D98A]", texto: "text-[#8A6100]", rotulo: "Faltam poucos dias" }
+      : null)
+    : null;
+  const rotuloPill = tarde ? "Enviado fora do prazo" : faixa ? faixa.rotulo : l.situacao === "em_dia" ? "No prazo" : e.texto;
   return (
-    <div className={`flex flex-1 flex-col rounded-xl border bg-white px-3 py-2.5 ${tarde ? "border-[#F2B8B8]" : e.borda}`}>
+    <div className={`flex flex-1 flex-col rounded-xl border bg-white px-3 py-2.5 ${tarde ? "border-[#F2B8B8]" : faixa ? faixa.borda : e.borda}`}>
       <div className="flex items-center justify-between gap-2">
         <p className="text-base font-bold text-brand-dark">{rotuloDoc(l.nome)}</p>
-        <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold ${tarde ? "bg-[#FDE2E2] text-[#B42318]" : l.situacao === "em_dia" ? "bg-[#DDF3E4] text-[#17613B]" : e.pill}`}>
+        <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold ${tarde ? "bg-[#FDE2E2] text-[#B42318]" : faixa ? faixa.pill : l.situacao === "em_dia" ? "bg-[#DDF3E4] text-[#17613B]" : e.pill}`}>
           {l.situacao === "enviado" && <CheckIcon className="h-3 w-3" />}{rotuloPill}
         </span>
       </div>
       <p className="mt-1 text-sm text-brand-dark/80">
         {l.prazo ? <>Enviar até <strong className="text-brand-dark">{br(l.prazo)}</strong></> : <>Sem data final</>}
-        {tempo && l.prazo && <span className={`ml-2 font-semibold ${l.situacao === "atrasado" ? "text-[#B42318]" : "text-brand-dark/60"}`}>· {tempo}</span>}
+        {tempo && l.prazo && <span className={`ml-2 font-semibold ${l.situacao === "atrasado" ? "text-[#B42318]" : faixa ? faixa.texto : "text-brand-dark/60"}`}>· {tempo}</span>}
         {tempo && !l.prazo && <span className="ml-2 font-semibold text-brand-dark/60">· {tempo}</span>}
       </p>
       <div className="mt-2 flex items-center gap-3">
         {l.total_escolas > 0 && l.situacao !== "fechado" ? (
           <>
-            <div className="h-2 flex-1 overflow-hidden rounded-full bg-black/[0.07]"><div className={`h-full rounded-full ${tarde ? "bg-[#D64545]" : e.barra}`} style={{ width: `${pct}%` }} /></div>
+            <div className="h-2 flex-1 overflow-hidden rounded-full bg-black/[0.07]"><div className={`h-full rounded-full ${tarde ? "bg-[#D64545]" : faixa ? faixa.barra : e.barra}`} style={{ width: `${pct}%` }} /></div>
             <span className="whitespace-nowrap text-xs font-semibold text-brand-dark/75">{l.enviadas} de {l.total_escolas} escolas</span>
           </>
         ) : (
@@ -136,6 +141,21 @@ export function PrazosEnvio({ municipioId }: { municipioId: string }) {
           </button>
         </div>
       </div>
+
+      {!visivel && (() => {
+        const pend = linhas.filter((l) => l.situacao === "em_dia" || l.situacao === "vence_logo" || l.situacao === "atrasado");
+        if (pend.length === 0) return null;
+        return (
+          <div className="mt-2 flex flex-wrap gap-2">
+            {pend.map((l) => {
+              const d = l.dias;
+              const cls = l.situacao === "atrasado" || (d !== null && d < 0) ? "bg-[#FDE2E2] text-[#9B1C1C]" : d !== null && d <= 3 ? "bg-[#FFE0CC] text-[#9A3412]" : d !== null && d <= 10 ? "bg-[#FFF1CC] text-[#7A5200]" : "bg-[#DDF3E4] text-[#17613B]";
+              const t = d === null ? "sem data final" : d < 0 ? `venceu há ${-d} dia${d === -1 ? "" : "s"}` : d === 0 ? "vence hoje" : `faltam ${d} dia${d === 1 ? "" : "s"}`;
+              return <span key={l.nome} className={`rounded-full px-3 py-1 text-xs font-bold ${cls}`}>{rotuloDoc(l.nome)} · {l.prazo ? `até ${br(l.prazo)} · ` : ""}{t}</span>;
+            })}
+          </div>
+        );
+      })()}
 
       {visivel && (<>
 

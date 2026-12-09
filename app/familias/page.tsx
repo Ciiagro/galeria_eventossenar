@@ -22,9 +22,11 @@ export default function FamiliasPage() {
   const [tentou, setTentou] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [enviado, setEnviado] = useState(false);
+  const [jaRespondeu, setJaRespondeu] = useState(false); // este aparelho já enviou uma resposta
   const [isca, setIsca] = useState(""); // campo escondido: só robô preenche
 
   useEffect(() => {
+    try { if (window.localStorage.getItem("familias_respondeu")) setJaRespondeu(true); } catch { /* sem armazenamento: segue normal */ }
     fetch(API_BASE + "/api/publico/familias/escolas")
       .then((r) => r.json())
       .then((d) => {
@@ -64,6 +66,7 @@ export default function FamiliasPage() {
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || "Não foi possível enviar.");
+      try { window.localStorage.setItem("familias_respondeu", String(Date.now())); } catch { /* ignora */ }
       setEnviado(true); window.scrollTo({ top: 0 });
     } catch (e) {
       setErro((e as Error).message || "Não foi possível enviar.");
@@ -89,6 +92,12 @@ export default function FamiliasPage() {
               <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#e3f3e8] text-3xl text-[#1f6b3a]">✓</span>
               <h1 className="mt-4 text-2xl font-extrabold text-brand-dark">Obrigado pela sua participação!</h1>
               <p className="mx-auto mt-2 max-w-md text-sm text-brand-dark/75">Sua opinião ajuda o SENAR Ceará a melhorar o Projeto Valores na escola da sua criança.</p>
+            </div>
+          ) : jaRespondeu ? (
+            <div className="py-10 text-center">
+              <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#e3f3e8] text-3xl text-[#1f6b3a]">✓</span>
+              <h1 className="mt-4 text-2xl font-extrabold text-brand-dark">Você já respondeu. Obrigado!</h1>
+              <p className="mx-auto mt-2 max-w-md text-sm text-brand-dark/75">Cada família responde uma vez. Se mais alguém da sua casa ou outra família quiser participar, é só abrir este mesmo link em outro aparelho.</p>
             </div>
           ) : erro && !municipios ? (
             <p className="text-sm text-red-700">{erro}</p>
