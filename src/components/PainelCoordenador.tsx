@@ -6,7 +6,7 @@ import { apiGet } from "@/lib/api";
 import { TituloPagina } from "@/components/TituloPagina";
 import { CalendarIcon, CheckIcon, ClipboardListIcon, FileTextIcon, MegaphoneIcon } from "@/components/icons";
 
-type Prazo = { nome: string; prazo: string | null; situacao: "enviado" | "fechado" | "atrasado" | "vence_logo" | "em_dia"; dias: number | null; enviadas: number; total_escolas: number };
+type Prazo = { nome: string; abre?: string; prazo: string | null; situacao: "enviado" | "fechado" | "atrasado" | "vence_logo" | "em_dia"; dias: number | null; enviadas: number; total_escolas: number };
 type Passo = {
   chave: string;
   titulo: string;
@@ -75,6 +75,16 @@ export function PainelCoordenador({ nome, municipioId }: { nome?: string | null;
       }
 
       const docs: Prazo[] = Array.isArray(prazos) ? prazos : [];
+      // envios que ainda não abriram: mostra só os da próxima formação a abrir, com a data de abertura e o prazo
+      const fechados = docs.filter((d) => d.situacao === "fechado" && d.abre).sort((a, b) => String(a.abre).localeCompare(String(b.abre)));
+      const proximaAbertura = fechados[0]?.abre ? String(fechados[0].abre).slice(0, 10) : null;
+      for (const d of fechados.filter((x) => String(x.abre).slice(0, 10) === proximaAbertura)) {
+        lista.push({
+          chave: `futuro-${d.nome}`, titulo: d.nome.replace("Relatório de Formação", "Relatório da formação"), Icone: CalendarIcon,
+          feito: false, urgencia: "espera",
+          detalhe: `Abre em ${br(String(d.abre))}${d.prazo ? ` · enviar até ${br(d.prazo)}` : ""}`,
+        });
+      }
       for (const d of docs) {
         if (d.situacao === "fechado") continue;
         const feito = d.situacao === "enviado";
@@ -104,13 +114,14 @@ export function PainelCoordenador({ nome, municipioId }: { nome?: string | null;
       }
 
       setNovos(Number(coms?.nao_lidos ?? 0));
-      setPassos(lista);
+      setPassos([...lista.filter((p) => !p.chave.startsWith("futuro-")), ...lista.filter((p) => p.chave.startsWith("futuro-"))]);
     })();
     return () => { ativo = false; };
   }, [municipioId]);
 
-  const feitos = passos?.filter((p) => p.feito).length ?? 0;
-  const total = passos?.length ?? 0;
+  const contaveis = passos?.filter((p) => p.urgencia !== "espera" || p.feito) ?? [];
+  const feitos = contaveis.filter((p) => p.feito).length;
+  const total = contaveis.length;
   const pct = total ? Math.round((feitos / total) * 100) : 0;
   const proximo = passos?.filter((p) => !p.feito && p.href && p.botao).sort((a, b) => {
     const peso = { urgente: 0, atencao: 1, normal: 2, espera: 3, ok: 4 } as const;
