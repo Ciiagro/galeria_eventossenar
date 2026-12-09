@@ -77,16 +77,25 @@ export default function FamiliasPage() {
     <div className="min-h-screen bg-gradient-to-b from-[#f4faf6] to-[#fff6e8]">
       <header className="bg-white shadow-sm">
         <div className="h-1 w-full" style={{ background: "linear-gradient(90deg, #0f4a35 0%, #2f9e62 55%, #a3e635 100%)" }} aria-hidden />
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-4 py-3">
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-4 py-3 sm:py-4">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo-sistema-header.png" alt="Sistema FAEC SENAR Ceará — Sindicato Rural" width={800} height={294} className="h-8 w-auto sm:h-10" />
+          <img src="/logo-sistema-header.png" alt="Sistema FAEC SENAR Ceará — Sindicato Rural" width={800} height={294} className="h-10 w-auto sm:h-14" />
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo-valores-hd.png" alt="Projeto Valores" className="h-8 w-auto sm:h-10" />
+          <img src="/logo-valores-hd.png" alt="Projeto Valores" className="h-12 w-auto drop-shadow-sm sm:h-16" />
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl px-3 py-4 sm:px-4 sm:py-10">
-        <div className="rounded-2xl border border-black/5 bg-white p-4 shadow-sm sm:p-8">
+      <div className="relative overflow-hidden bg-gradient-to-br from-[#0f4a35] via-[#1f7a4d] to-[#2f9e62] text-white">
+        <div className="pointer-events-none absolute inset-0 opacity-25" style={{ backgroundImage: "url(/fundo-confete.svg)", backgroundSize: "420px" }} aria-hidden />
+        <div className="relative mx-auto max-w-3xl px-4 pb-14 pt-6 sm:pb-16 sm:pt-9">
+          <p className="text-xs font-semibold uppercase tracking-widest text-white/80">Projeto Valores · Famílias</p>
+          <h1 className="mt-1 text-2xl font-bold leading-tight sm:text-3xl">Sua opinião faz o projeto crescer</h1>
+          <p className="mt-2 max-w-xl text-sm text-white/90 sm:text-base">Conte como você percebeu as mudanças na criança e a comunicação entre escola e família. Leva poucos minutos e não pedimos nome nem CPF.</p>
+        </div>
+      </div>
+
+      <main className="mx-auto -mt-9 max-w-3xl px-3 pb-6 sm:-mt-10 sm:px-4 sm:pb-10">
+        <div className="rounded-2xl border border-black/5 bg-white p-4 shadow-lg shadow-black/10 sm:p-8">
           {enviado ? (
             <div className="py-10 text-center">
               <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#e3f3e8] text-3xl text-[#1f6b3a]">✓</span>
@@ -107,9 +116,7 @@ export default function FamiliasPage() {
             <p className="text-sm text-brand-dark/75">O formulário ainda não está disponível. Volte em breve.</p>
           ) : (
             <>
-              <h1 className="text-xl font-extrabold text-brand-dark sm:text-2xl">Projeto Valores — Famílias</h1>
-              <p className="mt-1 text-sm text-brand-dark/70">Queremos conhecer sua percepção sobre as mudanças na criança e a comunicação entre escola e família. Leva poucos minutos.</p>
-              <div className="mt-4 flex gap-1.5" aria-label="Etapas">
+              <div className="flex gap-1.5" aria-label="Etapas">
                 {[-1, 0, 1, 2].map((i) => <span key={i} className={`h-1.5 flex-1 rounded-full ${i <= etapa ? "bg-[#1f6b3a]" : "bg-black/10"}`} />)}
               </div>
 
