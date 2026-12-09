@@ -59,12 +59,10 @@ function Linha({ p }: { p: Passo }) {
   const c = COR[p.estado];
   const tarde = p.estado === "feito" && p.foraDoPrazo;
   return (
-    <li className="flex flex-wrap items-center gap-3 px-4 py-3">
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2">
       <BolaEstado estado={p.estado} />
-      <div className="min-w-0 flex-1">
-        <p className="text-[0.95rem] font-semibold text-brand-dark">{p.titulo}</p>
-        <p className="text-sm font-medium" style={{ color: tarde ? "#B42318" : c.texto }}>{p.detalhe}</p>
-      </div>
+      <p className="min-w-[9rem] text-[0.95rem] font-semibold text-brand-dark sm:w-56 sm:shrink-0">{p.titulo}</p>
+      <p className="min-w-0 flex-1 text-sm font-medium" style={{ color: tarde ? "#B42318" : c.texto }}>{p.detalhe}</p>
       {p.estado === "feito" ? (
         p.href ? <Link href={p.href} className="inline-flex items-center gap-1 rounded-full bg-[#E6F5EC] px-3 py-1 text-xs font-bold text-[#17613B] hover:brightness-95"><CheckIcon className="h-3.5 w-3.5" />Concluído</Link>
           : <span className="inline-flex items-center gap-1 rounded-full bg-[#E6F5EC] px-3 py-1 text-xs font-bold text-[#17613B]"><CheckIcon className="h-3.5 w-3.5" />Concluído</span>

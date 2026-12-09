@@ -519,7 +519,7 @@ export default function ComunicadosPage() {
               <article
                 key={c.id}
                 className="overflow-hidden rounded-xl border border-black/5 shadow-sm"
-                style={{ borderLeft: `5px solid ${corBarra}`, background: ehNovo ? "#F0E8F7" : "#fff" }}
+                style={{ borderLeft: `5px solid ${corBarra}`, background: ehNovo ? "#EADCF6" : "#fff", boxShadow: ehNovo ? "0 0 0 2px #6B3F94, 0 4px 14px rgba(107,63,148,.28)" : undefined }}
               >
                 {/* Linha compacta (sempre visível) */}
                 <div
