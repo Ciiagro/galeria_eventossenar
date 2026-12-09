@@ -125,6 +125,8 @@ export function PainelDecisao({ embutido = false }: { embutido?: boolean }) {
   const [municipio, setMunicipio] = useState("");
   const [soPendentes, setSoPendentes] = useState(true);
   const [verTodas, setVerTodas] = useState(false);
+  const [buscaMun, setBuscaMun] = useState("");
+  const [verTodosMun, setVerTodosMun] = useState(false);
 
   useEffect(() => {
     apiGet("/api/admin/decisao").then((r) => setEscolas(r.escolas ?? [])).catch((e) => setErro(e?.message || "Não foi possível carregar."));
@@ -196,6 +198,10 @@ export function PainelDecisao({ embutido = false }: { embutido?: boolean }) {
   if (erro) return <p className="p-8 text-sm text-red-700">{erro}</p>;
   if (!escolas) return <p className="p-8 text-sm text-brand-dark/60">Carregando…</p>;
 
+  const munFiltrados = d.porMun
+    .filter((m) => m.municipio.toLowerCase().includes(buscaMun.trim().toLowerCase()))
+    .sort((a, b) => (a.coord + a.fam) / (a.total * 2) - (b.coord + b.fam) / (b.total * 2) || a.municipio.localeCompare(b.municipio));
+  const munMostrar = verTodosMun ? munFiltrados : munFiltrados.slice(0, 10);
   const lista = soPendentes ? d.pendentes : base;
   const mostrar = verTodas ? lista : lista.slice(0, 12);
 
@@ -259,18 +265,28 @@ export function PainelDecisao({ embutido = false }: { embutido?: boolean }) {
 
               {d.porMun.length > 1 && (
                 <div className="mt-4 rounded-2xl border border-black/5 p-4">
-                  <p className="font-bold text-brand-dark">Por município</p>
-                  <div className="mt-3 grid gap-x-8 gap-y-3 lg:grid-cols-2">
-                    {d.porMun.map((m) => (
-                      <div key={m.municipio}>
-                        <div className="flex justify-between text-sm"><span className="font-semibold text-brand-dark">{m.municipio}</span><span className="text-brand-dark/60">{m.total} escola(s)</span></div>
-                        <div className="mt-1 space-y-1">
-                          <div className="flex items-center gap-2 text-xs text-brand-dark/70"><span className="w-20 shrink-0">Coordenador</span><div className="flex-1"><Barra valor={pct(m.coord, m.total)} cor="#14909E" /></div><span className="w-9 text-right font-semibold">{pct(m.coord, m.total)}%</span></div>
-                          <div className="flex items-center gap-2 text-xs text-brand-dark/70"><span className="w-20 shrink-0">Famílias</span><div className="flex-1"><Barra valor={pct(m.fam, m.total)} cor="#e0883a" /></div><span className="w-9 text-right font-semibold">{pct(m.fam, m.total)}%</span></div>
-                        </div>
-                      </div>
-                    ))}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-bold text-brand-dark">Por município <span className="font-normal text-brand-dark/60">({d.porMun.length})</span></p>
+                    <input value={buscaMun} onChange={(e) => { setBuscaMun(e.target.value); setVerTodosMun(false); }} placeholder="Buscar município" className="w-full rounded-lg border border-black/10 px-3 py-1.5 text-sm sm:w-56" />
                   </div>
+                  <p className="mt-0.5 text-xs text-brand-dark/60">Os municípios com menos avaliações aparecem primeiro.</p>
+                  <div className="mt-3 overflow-x-auto">
+                    <table className="w-full min-w-[32rem] text-left text-sm">
+                      <thead><tr className="border-b border-black/10 text-xs uppercase tracking-wide text-brand-dark/55"><th className="py-2 pr-3">Município</th><th className="py-2 pr-3">Escolas</th><th className="py-2 pr-3">Coordenador</th><th className="py-2">Famílias</th></tr></thead>
+                      <tbody>
+                        {munMostrar.map((m) => (
+                          <tr key={m.municipio} className="border-b border-black/5">
+                            <td className="py-2 pr-3 font-semibold text-brand-dark">{m.municipio}</td>
+                            <td className="py-2 pr-3 text-brand-dark/70">{m.total}</td>
+                            <td className="py-2 pr-3"><div className="flex items-center gap-2"><div className="w-24"><Barra valor={pct(m.coord, m.total)} cor="#14909E" /></div><span className="w-16 text-xs font-semibold text-brand-dark/75">{m.coord} de {m.total}</span></div></td>
+                            <td className="py-2"><div className="flex items-center gap-2"><div className="w-24"><Barra valor={pct(m.fam, m.total)} cor="#e0883a" /></div><span className="w-16 text-xs font-semibold text-brand-dark/75">{m.fam} de {m.total}</span></div></td>
+                          </tr>
+                        ))}
+                        {munMostrar.length === 0 && <tr><td colSpan={4} className="py-4 text-center text-brand-dark/60">Nenhum município encontrado.</td></tr>}
+                      </tbody>
+                    </table>
+                  </div>
+                  {munFiltrados.length > 10 && <button type="button" onClick={() => setVerTodosMun(!verTodosMun)} className="mt-3 text-sm font-semibold text-brand-light hover:underline">{verTodosMun ? "Mostrar menos" : `Ver todos (${munFiltrados.length})`}</button>}
                 </div>
               )}
 
