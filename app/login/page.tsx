@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabaseBrowserClient";
 import { esquecerPerfilSalvo } from "@/lib/usePerfil";
-import { apiGetCache, API_BASE } from "@/lib/api";
+import { apiGetCache, apiPost, API_BASE } from "@/lib/api";
 
 const CAMPO =
   "w-full rounded-xl border border-black/15 bg-white py-3 pl-11 pr-4 text-[0.9375rem] text-brand-dark placeholder:text-slate-400 focus:outline-none focus:ring-4 focus:ring-brand-light/15 focus:border-brand-light";
@@ -50,6 +50,7 @@ export default function LoginPage() {
       setErro(error.message);
       return;
     }
+    apiPost("/api/auditoria/acesso", {}).catch(() => null); // registro de quem entrou (não atrasa o login)
     // Vai direto para a tela de cada perfil (antes passava pelo Início só para ser redirecionado: uma volta a mais)
     let destino = "/";
     try {

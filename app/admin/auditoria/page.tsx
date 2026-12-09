@@ -66,7 +66,7 @@ function Auditoria() {
     <div className="p-3 sm:p-5">
       <div className="rounded-2xl border border-black/5 bg-white p-4 shadow-sm sm:p-5">
         <TituloPagina
-          descricao="Quem fez o quê no sistema: exclusões e mudanças de acesso. Os registros não podem ser alterados nem apagados."
+          descricao="Quem fez o quê no sistema: entradas (login), exclusões e mudanças de acesso. Os registros não podem ser alterados nem apagados."
           acao={<Indicador valor={lista.length} rotulo={lista.length === 1 ? "registro" : "registros"} />}
         >
           Registro de atividades

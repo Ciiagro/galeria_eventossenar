@@ -5750,6 +5750,21 @@ def listar_auditoria():
         return jsonify({"error": msg}), 500
 
 
+@app.post("/api/auditoria/acesso")
+def registrar_acesso():
+    """Chamado pela tela de login logo depois de entrar: registra quem entrou no sistema."""
+    auth = require_user()
+    if not auth:
+        return jsonify({"error": "Não autenticado"}), 401
+    user, _ = auth
+    try:
+        papel = (carregar_perfil(user) or {}).get("role")
+    except Exception:  # noqa: BLE001
+        papel = None
+    registrar_auditoria(user, "Entrou no sistema", "usuario", getattr(user, "id", None), {"papel": papel})
+    return jsonify({"ok": True})
+
+
 @app.get("/api/admin/documentos/novos")
 def documentos_novos():
     """Quantos relatórios/ações chegaram depois de `desde` (para o aviso no menu do administrador)."""
