@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { TituloPagina, Indicador } from "@/components/TituloPagina";
 import { AdminGuard } from "@/components/AdminGuard";
 import { apiGet, apiPost } from "@/lib/api";
+import { MenuAcoes, Pilula } from "@/components/TabelaCoordenadores";
 import { CertificadoView, CSS_IMPRESSAO_CERTIFICADO } from "@/components/CertificadoView";
 
 type Formacao = { nome: string; relatorio: boolean; lista: boolean };
@@ -80,6 +81,7 @@ function Certificados() {
                   <th className="px-4 py-3">Município</th>
                   <th className="px-4 py-3">Formações</th>
                   <th className="px-4 py-3">Certificado</th>
+                  <th className="px-4 py-3" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-black/5">
@@ -96,22 +98,23 @@ function Certificados() {
                       <span className="ml-2 text-xs text-brand-dark/70">{c.concluidas} de {c.total}</span>
                     </td>
                     <td className="px-4 py-3">
-                      {c.liberado ? (
-                        <span className="flex flex-wrap items-center gap-2">
-                          <span className="text-xs font-bold text-emerald-700">Liberado</span>
-                          <button type="button" onClick={() => setAberto(c)} className="rounded-lg border border-black/10 px-3 py-1.5 text-xs font-semibold hover:bg-black/[0.03]">Ver</button>
-                          <button type="button" disabled={salvando === c.user_id} onClick={() => liberar(c, false)} className="rounded-lg border border-black/10 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50">Retirar</button>
-                        </span>
-                      ) : c.pode_liberar ? (
-                        <button type="button" disabled={salvando === c.user_id} onClick={() => liberar(c, true)} className="rounded-lg bg-brand px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-dark disabled:opacity-60">Liberar certificado</button>
-                      ) : (
-                        <span className="text-xs font-semibold text-brand-dark/50">Aguardando formações</span>
+                      {c.liberado ? <Pilula texto="Liberado" fundo="#E3F4EA" cor="#17613B" />
+                        : c.pode_liberar ? <Pilula texto="Pronto para liberar" fundo="#FFF3CC" cor="#6E4B00" />
+                        : <Pilula texto="Aguardando formações" fundo="#EEF0EE" cor="#6B746E" />}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      {c.pode_liberar && (
+                        <MenuAcoes rotulo={c.nome} itens={[
+                          { rotulo: "Ver certificado", onClick: () => setAberto(c) },
+                          { rotulo: "Liberar certificado", oculto: c.liberado, onClick: () => liberar(c, true) },
+                          { rotulo: "Retirar liberação", oculto: !c.liberado, perigo: true, onClick: () => liberar(c, false) },
+                        ]} />
                       )}
                     </td>
                   </tr>
                 ))}
                 {filtrada.length === 0 && (
-                  <tr><td colSpan={4} className="px-4 py-6 text-center text-brand-dark/60">Nenhum coordenador encontrado.</td></tr>
+                  <tr><td colSpan={5} className="px-4 py-6 text-center text-brand-dark/60">Nenhum coordenador encontrado.</td></tr>
                 )}
               </tbody>
             </table>
