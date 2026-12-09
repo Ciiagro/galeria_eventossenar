@@ -21,6 +21,7 @@ const linksAdmin: LinkMenu[] = [
   { href: "/admin/equipe", label: "Equipe de apoio", Icon: HeartIcon },
   { href: "/admin/escolas-programa", label: "Escolas do programa", Icon: CheckIcon },
   { href: "/admin/ciclos", label: "Edições", Icon: CalendarIcon },
+  { href: "/admin/auditoria", label: "Registro de atividades", Icon: ClipboardListIcon },
 ];
 
 // Material Pedagógico (apresentações, formações, cartilha...) — todos os perfis
@@ -57,7 +58,7 @@ function menuAdmin(): LinkMenu[] {
     ...g("Acompanhamento", [por("/admin/pendencias"), por("/admin/entregas")]),
     ...g("Coordenação", [por("/admin/responsaveis"), por("/admin/certificados"), por("/admin/avaliacoes"), por("/admin/avaliacoes-familias")]),
     ...g("Comunicação", [linkComunicados, linkMaterial]),
-    ...g("Cadastros", [por("/admin/sindicatos"), por("/admin/equipe"), por("/admin/ciclos")]),
+    ...g("Cadastros", [por("/admin/sindicatos"), por("/admin/equipe"), por("/admin/ciclos"), por("/admin/auditoria")]),
   ];
 }
 

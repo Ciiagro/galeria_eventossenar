@@ -976,6 +976,7 @@ def excluir_responsavel():
         db.table("municipios_extra").delete().eq("municipio_id", municipio_id).execute()
         if responsavel_id:
             db.auth.admin.delete_user(responsavel_id)
+        registrar_auditoria(user, "Excluiu coordenador do município", "municipio", municipio_id, {"responsavel_id": responsavel_id})
         _municipios_cache.clear()
         _CACHE_RESUMO.clear()
         return jsonify({"ok": True})
@@ -1437,6 +1438,7 @@ def excluir_projeto():
     try:
         db = get_client()
         deleted = db.table("projetos").delete().eq("id", projeto_id).execute().data
+        registrar_auditoria(user, "Excluiu projeto", "projeto", projeto_id)
         return jsonify(deleted)
     except Exception as e:
         return jsonify({"error": str(e)}), 500
@@ -1530,6 +1532,7 @@ def excluir_ciclo():
         if (usados.count or 0) > 0:
             return jsonify({"error": "Esta edição já tem documentos e não pode ser excluída."}), 400
         db.table("ciclos").delete().eq("id", ciclo_id).execute()
+        registrar_auditoria(user, "Excluiu edição", "ciclo", ciclo_id)
         return jsonify({"ok": True})
     except Exception as e:
         return jsonify({"error": str(e)}), 500
@@ -1974,7 +1977,7 @@ def remover_escola():
     auth = require_user()
     if not auth:
         return jsonify({"error": "Não autenticado"}), 401
-    _, jwt = auth
+    user, jwt = auth
 
     escola_id = request.args.get("id")
     if not escola_id:
@@ -1983,6 +1986,7 @@ def remover_escola():
     try:
         db = get_db(jwt)
         deleted = db.table("escolas").delete().eq("id", escola_id).execute().data
+        registrar_auditoria(user, "Excluiu escola", "escola", escola_id)
         return jsonify(deleted)
     except Exception as e:
         return jsonify({"error": str(e)}), 500
@@ -2312,6 +2316,7 @@ def excluir_documento():
                 print(f"[drive] Não consegui excluir o arquivo {drive_file_id}: {drive_error}")
 
         db.table("documentos").delete().eq("id", documento_id).eq("responsavel_envio_id", user.id).execute()
+        registrar_auditoria(user, "Excluiu documento", "documento", documento_id, {"status": documento[0].get("status")})
         _municipios_cache.clear()
         _CACHE_RESUMO.clear()
         return jsonify({"ok": True})
@@ -2734,6 +2739,7 @@ def salvar_usuario():
         except Exception:  # noqa: BLE001
             if cpf:
                 aviso = "Os dados foram salvos, mas o CPF não: falta criar a coluna cpf na tabela perfis do Supabase (veja o arquivo LEIA-ME_CPF_EQUIPE.md)."
+        registrar_auditoria(user, "Alterou usuário da equipe" if body.get("id") else "Criou usuário da equipe", "usuario", usuario_id, {"nome": nome, "papel": role, "municipios": municipio_ids})
         limpar_caches_perfil()
         return jsonify({"id": usuario_id, "nome": nome, "email": email, "role": role, "municipio_ids": municipio_ids, "cpf": cpf or None, "aviso": aviso})
     except Exception as e:
@@ -2809,6 +2815,7 @@ def excluir_usuario():
         if not existente or existente[0]["role"] not in PAPEIS_EQUIPE:
             return jsonify({"error": "Só é possível excluir a equipe (apoiadores e administradores) por aqui."}), 404
         db.auth.admin.delete_user(usuario_id)
+        registrar_auditoria(user, "Excluiu usuário da equipe", "usuario", usuario_id, {"papel": existente[0]["role"]})
         limpar_caches_perfil()
         return jsonify({"ok": True})
     except Exception as e:
@@ -5694,6 +5701,55 @@ def avaliacoes_familias_admin():
         return jsonify({"error": str(e)}), 500
 
 
+def registrar_auditoria(user, acao, entidade=None, entidade_id=None, detalhes=None):
+    """Registro de atividades: quem fez o quê. Nunca derruba a ação principal se der erro (ou se a tabela não existir)."""
+    try:
+        nome = None
+        try:
+            nome = (carregar_perfil(user) or {}).get("nome")
+        except Exception:  # noqa: BLE001
+            pass
+        ip = (request.headers.get("X-Forwarded-For") or request.remote_addr or "").split(",")[0].strip()
+        get_client().table("auditoria").insert({
+            "usuario_id": str(getattr(user, "id", "")) or None,
+            "usuario_nome": nome or getattr(user, "email", None),
+            "acao": acao,
+            "entidade": entidade,
+            "entidade_id": None if entidade_id is None else str(entidade_id),
+            "detalhes": detalhes or None,
+            "ip": ip or None,
+        }).execute()
+    except Exception as e:  # noqa: BLE001
+        print(f"[auditoria] não consegui registrar '{acao}': {e}")
+
+
+@app.get("/api/admin/auditoria")
+def listar_auditoria():
+    """Registro de atividades para o administrador (mais recentes primeiro)."""
+    auth = require_user()
+    if not auth:
+        return jsonify({"error": "Não autenticado"}), 401
+    user, jwt = auth
+    if not require_admin(jwt, user):
+        return jsonify({"error": "Apenas administradores."}), 403
+    try:
+        db = get_client()
+        q = db.table("auditoria").select("id, criado_em, usuario_nome, acao, entidade, entidade_id, detalhes, ip").order("id", desc=True)
+        de = (request.args.get("de") or "").strip()
+        ate = (request.args.get("ate") or "").strip()
+        if de:
+            q = q.gte("criado_em", de)
+        if ate:
+            q = q.lte("criado_em", ate + "T23:59:59")
+        linhas = q.limit(1000).execute().data or []
+        return jsonify({"registros": linhas})
+    except Exception as e:  # noqa: BLE001
+        msg = str(e)
+        if "auditoria" in msg and ("does not exist" in msg or "relation" in msg or "PGRST" in msg):
+            return jsonify({"error": "Falta rodar sql/migration_auditoria.sql no Supabase."}), 500
+        return jsonify({"error": msg}), 500
+
+
 @app.get("/api/admin/documentos/novos")
 def documentos_novos():
     """Quantos relatórios/ações chegaram depois de `desde` (para o aviso no menu do administrador)."""
@@ -6369,6 +6425,7 @@ def coordenador_ativar_desativar():
             db.auth.admin.update_user_by_id(alvo, {"ban_duration": "none" if ativo else "876000h"})
         except Exception as e_ban:  # noqa: BLE001
             print(f"[ativo] não consegui {'liberar' if ativo else 'bloquear'} o login de {alvo}: {e_ban}")
+        registrar_auditoria(user, "Ativou acesso de coordenador" if ativo else "Desativou acesso de coordenador", "usuario", alvo)
         limpar_caches_perfil()
         _municipios_cache.clear()
         return jsonify({"ok": True, "ativo": ativo})
@@ -6877,6 +6934,7 @@ def excluir_comunicado():
         return jsonify({"error": "Comunicado inválido."}), 400
     try:
         get_client().table("comunicados").delete().eq("id", cid).execute()
+        registrar_auditoria(user, "Excluiu comunicado", "comunicado", cid)
         return jsonify({"ok": True})
     except Exception as e:
         return jsonify({"error": str(e)}), 500
