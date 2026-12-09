@@ -140,7 +140,6 @@ export function PainelDecisao({ embutido = false }: { embutido?: boolean }) {
   const [erro, setErro] = useState("");
   const [municipio, setMunicipio] = useState("");
   const [buscaMun, setBuscaMun] = useState("");
-  const [verTodosMun, setVerTodosMun] = useState(false);
 
   useEffect(() => {
     apiGet("/api/admin/decisao").then((r) => setEscolas(r.escolas ?? [])).catch((e) => setErro(e?.message || "Não foi possível carregar."));
@@ -216,10 +215,12 @@ export function PainelDecisao({ embutido = false }: { embutido?: boolean }) {
   if (erro) return <p className="p-8 text-sm text-red-700">{erro}</p>;
   if (!escolas) return <p className="p-8 text-sm text-brand-dark/60">Carregando…</p>;
 
-  const munFiltrados = d.porMun
-    .filter((m) => m.municipio.toLowerCase().includes(buscaMun.trim().toLowerCase()))
-    .sort((a, b) => (a.coord + a.fam) / (a.total * 2) - (b.coord + b.fam) / (b.total * 2) || a.municipio.localeCompare(b.municipio));
-  const munMostrar = verTodosMun ? munFiltrados : munFiltrados.slice(0, 10);
+  const pm = d.porMun.filter((m) => m.municipio.toLowerCase().includes(buscaMun.trim().toLowerCase()));
+  const gruposMun = [
+    { titulo: "Sem nenhuma avaliação", desc: "Nenhuma escola avaliada ainda. Prioridade para o contato.", cor: "#c0392b", itens: pm.filter((m) => m.coord === 0 && m.fam === 0) },
+    { titulo: "Em andamento", desc: "Já tem alguma avaliação, mas falta completar.", cor: "#e0883a", itens: pm.filter((m) => (m.coord > 0 || m.fam > 0) && !(m.coord === m.total && m.fam > 0)) },
+    { titulo: "Completo", desc: "Todas as escolas avaliadas pelo coordenador e com respostas de famílias.", cor: "#1f9d5c", itens: pm.filter((m) => m.coord === m.total && m.fam > 0) },
+  ];
 
   return (
     <div className={embutido ? "" : "max-w-[112.5rem] p-4 sm:p-8"}>
@@ -297,31 +298,23 @@ export function PainelDecisao({ embutido = false }: { embutido?: boolean }) {
 
               {d.porMun.length > 1 && (
                 <div className="mt-4 rounded-2xl border border-black/5 p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="font-bold text-brand-dark">Por município <span className="font-normal text-brand-dark/60">({d.porMun.length})</span></p>
-                    <input value={buscaMun} onChange={(e) => { setBuscaMun(e.target.value); setVerTodosMun(false); }} placeholder="Buscar município" className="w-full rounded-lg border border-black/10 px-3 py-1.5 text-sm sm:w-56" />
+                  <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-bold text-brand-dark">Situação dos municípios <span className="font-normal text-brand-dark/60">({d.porMun.length})</span></p><input value={buscaMun} onChange={(e) => setBuscaMun(e.target.value)} placeholder="Buscar município" className="w-full rounded-lg border border-black/10 px-3 py-1.5 text-sm sm:w-56" /></div>
+                  <p className="mt-0.5 text-xs text-brand-dark/60">Cada município entra em um grupo, conforme as avaliações das suas escolas. O número mostra escolas com avaliação do coordenador / total.</p>
+                  <div className="mt-3 grid gap-3 lg:grid-cols-3">
+                    {gruposMun.map((g) => (
+                      <div key={g.titulo} className="rounded-xl p-3" style={{ background: `color-mix(in srgb, ${g.cor} 9%, white)`, border: `1px solid color-mix(in srgb, ${g.cor} 25%, white)` }}>
+                        <div className="flex items-center justify-between"><p className="text-sm font-bold" style={{ color: g.cor }}>{g.titulo}</p><span className="rounded-full px-2 py-0.5 text-xs font-extrabold text-white" style={{ background: g.cor }}>{g.itens.length}</span></div>
+                        <p className="mt-0.5 text-xs text-brand-dark/60">{g.desc}</p>
+                        {g.itens.length === 0 ? <p className="mt-2 text-xs text-brand-dark/50">Nenhum município</p> : (
+                          <div className="mt-2 flex max-h-72 flex-wrap gap-1.5 overflow-y-auto">
+                            {g.itens.map((m) => <span key={m.municipio} className="rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-brand-dark ring-1 ring-black/10" title={`${m.coord} de ${m.total} com coordenador · ${m.fam} de ${m.total} com famílias`}>{m.municipio} <span className="text-brand-dark/50">{m.coord}/{m.total}</span></span>)}
+                          </div>
+                        )}
+                      </div>
+                    ))}
                   </div>
-                  <p className="mt-0.5 text-xs text-brand-dark/60">Os municípios com menos avaliações aparecem primeiro.</p>
-                  <div className="mt-3 overflow-x-auto">
-                    <table className="w-full min-w-[32rem] text-left text-sm">
-                      <thead><tr className="border-b border-black/10 text-xs uppercase tracking-wide text-brand-dark/55"><th className="py-2 pr-3">Município</th><th className="py-2 pr-3">Escolas</th><th className="py-2 pr-3">Coordenador</th><th className="py-2">Famílias</th></tr></thead>
-                      <tbody>
-                        {munMostrar.map((m) => (
-                          <tr key={m.municipio} className="border-b border-black/5">
-                            <td className="py-2 pr-3 font-semibold text-brand-dark">{m.municipio}</td>
-                            <td className="py-2 pr-3 text-brand-dark/70">{m.total}</td>
-                            <td className="py-2 pr-3"><div className="flex items-center gap-2"><div className="w-24"><Barra valor={pct(m.coord, m.total)} cor="#14909E" /></div><span className="w-16 text-xs font-semibold text-brand-dark/75">{m.coord} de {m.total}</span></div></td>
-                            <td className="py-2"><div className="flex items-center gap-2"><div className="w-24"><Barra valor={pct(m.fam, m.total)} cor="#e0883a" /></div><span className="w-16 text-xs font-semibold text-brand-dark/75">{m.fam} de {m.total}</span></div></td>
-                          </tr>
-                        ))}
-                        {munMostrar.length === 0 && <tr><td colSpan={4} className="py-4 text-center text-brand-dark/60">Nenhum município encontrado.</td></tr>}
-                      </tbody>
-                    </table>
-                  </div>
-                  {munFiltrados.length > 10 && <button type="button" onClick={() => setVerTodosMun(!verTodosMun)} className="mt-3 text-sm font-semibold text-brand-light hover:underline">{verTodosMun ? "Mostrar menos" : `Ver todos (${munFiltrados.length})`}</button>}
                 </div>
               )}
-
             </Secao>
 
             <Secao titulo="3. Escolas que pedem atenção" desc="Sinais para agir: nota baixa, pouca melhora ou coordenador e famílias discordando.">
