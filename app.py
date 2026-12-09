@@ -5694,6 +5694,26 @@ def avaliacoes_familias_admin():
         return jsonify({"error": str(e)}), 500
 
 
+@app.get("/api/admin/documentos/novos")
+def documentos_novos():
+    """Quantos relatórios/ações chegaram depois de `desde` (para o aviso no menu do administrador)."""
+    auth = require_user()
+    if not auth:
+        return jsonify({"error": "Não autenticado"}), 401
+    user, jwt = auth
+    if not require_admin(jwt, user):
+        return jsonify({"error": "Apenas administradores."}), 403
+    desde = (request.args.get("desde") or "").strip()
+    if not desde:
+        return jsonify({"novos": 0})
+    try:
+        db = get_client()
+        r = db.table("documentos").select("id", count="exact").gt("created_at", desde).limit(1).execute()
+        return jsonify({"novos": int(r.count or 0)})
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"error": str(e)}), 500
+
+
 @app.get("/api/admin/decisao")
 def decisao_admin():
     """Base do painel de decisão: cada escola do programa com a avaliação do coordenador e as respostas das famílias."""

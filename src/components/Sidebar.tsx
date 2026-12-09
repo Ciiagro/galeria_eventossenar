@@ -68,6 +68,30 @@ export function Sidebar() {
 
   // Comunicados novos (para quem recebe: coordenador e equipe de apoio): contador ao lado do item do menu
   const [comunicadosNovos, setComunicadosNovos] = useState(0);
+
+  // Administrador: relatórios/ações que chegaram depois da última vez que abriu "Relatórios/Ações"
+  const [docsNovos, setDocsNovos] = useState(0);
+  useEffect(() => {
+    if (!ehAdmin) { setDocsNovos(0); return; }
+    const CHAVE = "docs_visto_em";
+    const agora = () => new Date().toISOString();
+    try {
+      if (pathname?.startsWith("/admin/pendencias") || !localStorage.getItem(CHAVE)) { localStorage.setItem(CHAVE, agora()); setDocsNovos(0); }
+    } catch { /* sem armazenamento */ }
+    if (pathname?.startsWith("/admin/pendencias")) return;
+    let montado = true;
+    function atualizar() {
+      if (document.hidden) return;
+      let desde = "";
+      try { desde = localStorage.getItem(CHAVE) ?? ""; } catch { /* sem armazenamento */ }
+      if (!desde) return;
+      apiGet(`/api/admin/documentos/novos?desde=${encodeURIComponent(desde)}`).then((r) => { if (montado) setDocsNovos(r.novos ?? 0); }).catch(() => null);
+    }
+    atualizar();
+    const intervalo = window.setInterval(atualizar, 60000);
+    window.addEventListener("focus", atualizar);
+    return () => { montado = false; window.clearInterval(intervalo); window.removeEventListener("focus", atualizar); };
+  }, [ehAdmin, pathname]);
   const recebeComunicados = Boolean(perfil?.role) && perfil?.role !== "admin";
   useEffect(() => {
     if (!recebeComunicados) { setComunicadosNovos(0); return; }
@@ -180,7 +204,7 @@ export function Sidebar() {
             const cor = CORES_ICONES[i % CORES_ICONES.length];
             const primeiroDoGrupo = Boolean(grupo) && links[i - 1]?.grupo !== grupo;
             const aberto = grupo ? grupoAberto(grupo) : true;
-            const avisoGrupo = grupo === "Adesão" ? termosParaAnalisar : 0;
+            const avisoGrupo = grupo === "Adesão" ? termosParaAnalisar : grupo === "Acompanhamento" ? docsNovos : 0;
             return (
               <div key={href}>
                 {primeiroDoGrupo && grupo && (() => {
@@ -223,6 +247,11 @@ export function Sidebar() {
                 {href === "/admin/termo-adesao" && termosParaAnalisar > 0 && (
                   <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-[#E8590C] px-2 py-0.5 text-xs font-bold text-white" title={`${termosParaAnalisar} termo(s) para analisar`}>
                     <BellIcon className="h-3.5 w-3.5 animate-pulse" />{termosParaAnalisar}
+                  </span>
+                )}
+                {href === "/admin/pendencias" && docsNovos > 0 && (
+                  <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-[#E8590C] px-2 py-0.5 text-xs font-bold text-white" title={`${docsNovos} relatório(s)/ação(ões) novo(s)`}>
+                    <BellIcon className="h-3.5 w-3.5 animate-pulse" />{docsNovos}
                   </span>
                 )}
                 {href === "/comunicados" && comunicadosNovos > 0 && (
