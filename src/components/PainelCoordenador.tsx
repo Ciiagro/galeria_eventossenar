@@ -18,6 +18,8 @@ type Passo = {
   href?: string;
   botao?: string;
   abreEm?: string;
+  enviadas?: number;
+  totalEscolas?: number;
 };
 
 const br = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
@@ -63,6 +65,12 @@ function Linha({ p }: { p: Passo }) {
       <BolaEstado estado={p.estado} />
       <p className="min-w-[9rem] text-[0.95rem] font-semibold text-brand-dark sm:w-56 sm:shrink-0">{p.titulo}</p>
       <p className="min-w-0 flex-1 text-sm font-medium" style={{ color: tarde ? "#B42318" : c.texto }}>{p.detalhe}</p>
+      {p.estado !== "feito" && (p.totalEscolas ?? 0) > 0 && (
+        <span className="flex items-center gap-2 text-xs font-semibold text-brand-dark/75" title="Escolas que já enviaram">
+          <span className="h-2 w-20 overflow-hidden rounded-full bg-black/10"><span className="block h-full rounded-full bg-[#1A9B52]" style={{ width: `${Math.round(((p.enviadas ?? 0) / (p.totalEscolas ?? 1)) * 100)}%` }} /></span>
+          {p.enviadas ?? 0}/{p.totalEscolas} escolas
+        </span>
+      )}
       {p.estado === "feito" ? (
         p.href ? <Link href={p.href} className="inline-flex items-center gap-1 rounded-full bg-[#E6F5EC] px-3 py-1 text-xs font-bold text-[#17613B] hover:brightness-95"><CheckIcon className="h-3.5 w-3.5" />Concluído</Link>
           : <span className="inline-flex items-center gap-1 rounded-full bg-[#E6F5EC] px-3 py-1 text-xs font-bold text-[#17613B]"><CheckIcon className="h-3.5 w-3.5" />Concluído</span>
@@ -125,7 +133,8 @@ export function PainelCoordenador({ nome, municipioId }: { nome?: string | null;
           const estado: Estado = d.situacao === "atrasado" ? "atrasado" : d.dias !== null && d.dias <= 3 ? "urgente" : d.dias !== null && d.dias <= 10 ? "atencao" : "normal";
           lista.push({
             ...base, estado,
-            detalhe: `${d.prazo ? `Até ${br(d.prazo)} · ` : ""}${tempo(d.dias)}${d.total_escolas > 0 ? ` · ${d.enviadas} de ${d.total_escolas} escolas` : ""}`,
+            detalhe: `${d.prazo ? `Até ${br(d.prazo)} · ` : ""}${tempo(d.dias)}`,
+            enviadas: d.enviadas, totalEscolas: d.total_escolas,
             href: `/municipios/${municipioId}/novo-documento?doc=${encodeURIComponent(d.nome)}`,
             botao: d.situacao === "atrasado" ? "Enviar com atraso" : "Enviar agora",
           });
@@ -216,13 +225,13 @@ export function PainelCoordenador({ nome, municipioId }: { nome?: string | null;
               <p className="mb-3 text-right text-xs font-semibold text-brand-dark/65">{concluidas} de {total} concluídas ({pct}%)</p>
               <ol className="flex items-start overflow-x-auto pb-1">
                 {etapas.map((e, i) => (
-                  <li key={e.nome} className={`flex items-start ${i < etapas.length - 1 ? "flex-1" : ""}`}>
-                    <button type="button" onClick={() => document.getElementById(`grupo-${i}`)?.scrollIntoView({ behavior: "smooth", block: "start" })} className="flex w-24 shrink-0 flex-col items-center gap-1.5 text-center hover:opacity-80">
-                      <BolaEstado estado={e.estado} />
+                  <li key={e.nome} className="relative min-w-[5.5rem] flex-1">
+                    {i < etapas.length - 1 && <span className="absolute left-1/2 top-[18px] h-[3px] w-full -translate-y-1/2 rounded-full" style={{ background: e.estado === "feito" ? "#1A9B52" : "#D5DADE" }} />}
+                    <button type="button" onClick={() => document.getElementById(`grupo-${i}`)?.scrollIntoView({ behavior: "smooth", block: "start" })} className="relative flex w-full flex-col items-center gap-1.5 text-center hover:opacity-80">
+                      <span className="rounded-full bg-white p-0.5"><BolaEstado estado={e.estado} /></span>
                       <span className="text-[0.8rem] font-semibold leading-tight text-brand-dark">{e.rotulo}</span>
                       <span className="text-[0.7rem] leading-tight" style={{ color: COR[e.estado].texto }}>{e.sub}</span>
                     </button>
-                    {i < etapas.length - 1 && <span className="mt-[18px] h-[3px] min-w-[1.5rem] flex-1 rounded-full" style={{ background: e.estado === "feito" ? "#1A9B52" : "#D5DADE" }} />}
                   </li>
                 ))}
               </ol>
