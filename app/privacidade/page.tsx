@@ -32,7 +32,8 @@ const SECOES: { titulo: string; itens: string[] }[] = [
   {
     titulo: "4. Imagens de crianças",
     itens: [
-      "Fotos e vídeos com crianças só devem ser enviados com a autorização dos pais ou responsáveis, conforme as regras da escola e do projeto.",
+      "O Termo de Adesão assinado pelo município trata da captação e do uso de imagem e voz. Nele, o município se compromete a obter previamente as autorizações necessárias, especialmente dos pais ou responsáveis legais dos alunos menores de idade.",
+      "Por isso, fotos e vídeos com crianças só devem ser enviados ao sistema quando essas autorizações já tiverem sido obtidas.",
       "Parte do material enviado pode ser exibida na galeria pública. Se um responsável pedir a retirada de uma imagem, o pedido deve ser feito pelos canais indicados no item 8, e o material será avaliado para retirada.",
     ],
   },
