@@ -6,7 +6,7 @@ import { apiGet } from "@/lib/api";
 import { TituloPagina } from "@/components/TituloPagina";
 import { CalendarIcon, CheckIcon, ClipboardListIcon, FileTextIcon, MegaphoneIcon } from "@/components/icons";
 
-type Prazo = { nome: string; abre?: string; prazo: string | null; situacao: "enviado" | "fechado" | "atrasado" | "vence_logo" | "em_dia"; dias: number | null; enviadas: number; total_escolas: number };
+type Prazo = { nome: string; abre?: string; fora_do_prazo?: boolean; prazo: string | null; situacao: "enviado" | "fechado" | "atrasado" | "vence_logo" | "em_dia"; dias: number | null; enviadas: number; total_escolas: number };
 type Passo = {
   chave: string;
   titulo: string;
@@ -82,7 +82,7 @@ export function PainelCoordenador({ nome, municipioId }: { nome?: string | null;
         });
       }
 
-      const docs: Prazo[] = Array.isArray(prazos) ? prazos : [];
+      const docs: Prazo[] = Array.isArray(prazos?.documentos) ? prazos.documentos : Array.isArray(prazos) ? prazos : [];
       // envios que ainda não abriram: mostra só os da próxima formação a abrir, com a data de abertura e o prazo
       const fechados = docs.filter((d) => d.situacao === "fechado" && d.abre).sort((a, b) => String(a.abre).localeCompare(String(b.abre)));
       const proximaAbertura = fechados[0]?.abre ? String(fechados[0].abre).slice(0, 10) : null;
@@ -100,7 +100,7 @@ export function PainelCoordenador({ nome, municipioId }: { nome?: string | null;
         lista.push({
           chave: `doc-${d.nome}`, titulo: d.nome.replace("Relatório de Formação", "Relatório da formação"), Icone: CalendarIcon,
           feito, urgencia: urg,
-          detalhe: feito ? "Enviado" : `${d.prazo ? `até ${br(d.prazo)} · ` : ""}${tempo(d.dias)}${d.total_escolas > 0 ? ` · ${d.enviadas} de ${d.total_escolas} escolas` : ""}`,
+          detalhe: feito ? (d.fora_do_prazo ? "Enviado fora do prazo" : "Enviado no prazo") : `${d.prazo ? `até ${br(d.prazo)} · ` : ""}${tempo(d.dias)}${d.total_escolas > 0 ? ` · ${d.enviadas} de ${d.total_escolas} escolas` : ""}`,
           href: feito ? undefined : `/municipios/${municipioId}/novo-documento?doc=${encodeURIComponent(d.nome)}`,
           botao: feito ? undefined : d.situacao === "atrasado" ? "Enviar mesmo assim" : "Enviar agora",
         });
@@ -188,7 +188,7 @@ export function PainelCoordenador({ nome, municipioId }: { nome?: string | null;
                       )}
                       <div className="min-w-0 flex-1">
                         <p className="text-base font-semibold text-brand-dark">{p.titulo}</p>
-                        <p className="text-sm font-medium" style={{ color: p.feito ? "#17813F" : c.texto }}>{p.detalhe}</p>
+                        <p className="text-sm font-medium" style={{ color: p.feito ? (p.detalhe.includes("fora do prazo") ? "#B42318" : "#17813F") : c.texto }}>{p.detalhe}</p>
                       </div>
                       {p.href && p.botao ? (
                         <Link href={p.href} className="rounded-lg px-4 py-2 text-sm font-bold text-white shadow-sm hover:brightness-95" style={{ background: p.urgencia === "urgente" ? "#B42318" : "#1E6B45" }}>{p.botao}</Link>
