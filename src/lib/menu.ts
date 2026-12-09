@@ -1,6 +1,6 @@
 // Itens do menu lateral por perfil. Fica num arquivo só porque a barra lateral e os títulos das
 // páginas usam a MESMA cor: cada página pega a cor do seu item no menu (veja TituloPagina).
-import { HomeIcon, AlertIcon, UserIcon, CalendarIcon, CheckIcon, BuildingIcon, FileTextIcon, HeartIcon, ClipboardListIcon, BookOpenIcon, MegaphoneIcon, MapPinIcon, AwardIcon } from "@/components/icons";
+import { HomeIcon, AlertIcon, UserIcon, CalendarIcon, CheckIcon, BuildingIcon, FileTextIcon, HeartIcon, ClipboardListIcon, BookOpenIcon, MegaphoneIcon, MapPinIcon, AwardIcon, LightbulbIcon } from "@/components/icons";
 import type { Perfil } from "@/lib/api";
 
 export type LinkMenu = { href: string; label: string; Icon: (p: { className?: string }) => JSX.Element; prefixo?: string; grupo?: string };
@@ -17,6 +17,7 @@ const linksAdmin: LinkMenu[] = [
   { href: "/admin/certificados", label: "Certificados", Icon: AwardIcon },
   { href: "/admin/avaliacoes", label: "Avaliações", Icon: ClipboardListIcon },
   { href: "/admin/avaliacoes-familias", label: "Avaliação das famílias", Icon: HeartIcon },
+  { href: "/admin/decisao", label: "Painel de decisão", Icon: LightbulbIcon },
   { href: "/admin/sindicatos", label: "Sindicatos", Icon: MapPinIcon },
   { href: "/admin/equipe", label: "Equipe de apoio", Icon: HeartIcon },
   { href: "/admin/escolas-programa", label: "Escolas do programa", Icon: CheckIcon },
@@ -55,7 +56,7 @@ function menuAdmin(): LinkMenu[] {
     linksBase[0],
     ...g("Adesão", [linkTermo, linksBase[1], por("/admin/escolas-programa")]),
     ...g("Acompanhamento", [por("/admin/pendencias"), por("/admin/entregas")]),
-    ...g("Coordenação", [por("/admin/responsaveis"), por("/admin/certificados"), por("/admin/avaliacoes"), por("/admin/avaliacoes-familias")]),
+    ...g("Coordenação", [por("/admin/responsaveis"), por("/admin/certificados"), por("/admin/avaliacoes"), por("/admin/avaliacoes-familias"), por("/admin/decisao")]),
     ...g("Comunicação", [linkComunicados, linkMaterial]),
     ...g("Cadastros", [por("/admin/sindicatos"), por("/admin/equipe"), por("/admin/ciclos")]),
   ];

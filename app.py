@@ -5683,6 +5683,41 @@ def avaliacoes_familias_admin():
         return jsonify({"error": str(e)}), 500
 
 
+@app.get("/api/admin/decisao")
+def decisao_admin():
+    """Base do painel de decisão: cada escola do programa com a avaliação do coordenador e as respostas das famílias."""
+    auth = require_user()
+    if not auth:
+        return jsonify({"error": "Não autenticado"}), 401
+    user, jwt = auth
+    if not require_admin(jwt, user):
+        return jsonify({"error": "Apenas administradores."}), 403
+    try:
+        db = get_client()
+        ciclo_id = _com_tentativas(lambda: _ciclo_ativo_id(db))
+        if not ciclo_id:
+            return jsonify({"escolas": []})
+        escolas = {}
+        for m in _escolas_do_programa(db, ciclo_id):
+            for e in m["escolas"]:
+                escolas[e["id"]] = {"escola_id": e["id"], "escola": e["nome"], "municipio": m["nome"], "coordenador": "", "coord": None, "familias": []}
+        linhas = fetch_all(lambda: db.table("avaliacoes_coordenador").select("coordenador_id, escola_id, respostas, concluida_em").eq("ciclo_id", ciclo_id).not_.is_("concluida_em", "null").order("escola_id"))
+        coords = {c["user_id"]: c.get("nome") for c in fetch_all(lambda: db.table("coordenadores_cadastro").select("user_id, nome").order("user_id"))}
+        for l in linhas:
+            e = escolas.get(l["escola_id"])
+            if e:
+                e["coord"] = l.get("respostas") or {}
+                e["coordenador"] = coords.get(l["coordenador_id"], "") or ""
+        if _tabela_existe(db, "avaliacoes_familias"):
+            for l in fetch_all(lambda: db.table("avaliacoes_familias").select("escola_id, respostas").eq("ciclo_id", ciclo_id).order("created_at")):
+                e = escolas.get(l["escola_id"])
+                if e:
+                    e["familias"].append(l.get("respostas") or {})
+        return jsonify({"escolas": sorted(escolas.values(), key=lambda e: (e["municipio"].lower(), e["escola"].lower()))})
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"error": str(e)}), 500
+
+
 @app.get("/api/compromisso")
 def compromisso_status():
     auth = require_user()
