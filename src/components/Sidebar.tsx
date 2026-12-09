@@ -219,11 +219,11 @@ export function Sidebar() {
                       <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg" style={{ background: `${cor}1F`, color: cor }}>
                         <IconeGrupo className="h-[18px] w-[18px]" />
                       </span>
-                      {grupo}
+                      <span className="min-w-0 truncate">{grupo}</span>
                       {!aberto && avisoGrupo > 0 && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-[#E8590C] px-1.5 py-0.5 text-[0.625rem] font-bold text-white"><BellIcon className="h-3 w-3" />{avisoGrupo}</span>
+                        <span className="ml-auto flex h-5 min-w-[1.25rem] shrink-0 items-center justify-center rounded-full bg-[#E8590C] px-1.5 text-[0.6875rem] font-bold leading-none text-white" title={`${avisoGrupo} novo(s)`}>{avisoGrupo}</span>
                       )}
-                      <ChevronDownIcon className={`ml-auto h-4 w-4 shrink-0 text-slate-400 transition-transform ${aberto ? "" : "-rotate-90"}`} />
+                      <ChevronDownIcon className={`${!aberto && avisoGrupo > 0 ? "" : "ml-auto"} h-4 w-4 shrink-0 text-slate-400 transition-transform ${aberto ? "" : "-rotate-90"}`} />
                     </button>
                   );
                 })()}
