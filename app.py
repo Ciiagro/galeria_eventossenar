@@ -5521,6 +5521,10 @@ def avaliacao_salvar():
             return jsonify({"error": "A avaliação abre depois das 4 formações concluídas."}), 403
         if escola_id not in {e["id"] for e in _escolas_do_coordenador(db, ctx)}:
             return jsonify({"error": "Esta escola não é do seu município."}), 400
+        # depois de enviada, a avaliação não pode mais ser alterada
+        ja = _com_tentativas(lambda: db.table("avaliacoes_coordenador").select("concluida_em").eq("ciclo_id", ctx["ciclo_id"]).eq("coordenador_id", user.id).eq("escola_id", escola_id).limit(1).execute()).data or []
+        if ja and ja[0].get("concluida_em"):
+            return jsonify({"error": "Esta avaliação já foi enviada e não pode mais ser alterada."}), 409
         if concluir:
             faltam = [q for q in _AVAL_OBRIGATORIAS if respostas.get(q) in (None, "", {})]
             q5 = respostas.get("q5") if isinstance(respostas.get("q5"), dict) else {}
@@ -5562,6 +5566,119 @@ def avaliacoes_admin():
             "municipio": muns.get(l["municipio_id"], ""), "escola": escolas.get(l["escola_id"], ""),
             "coordenador": coords.get(l["coordenador_id"], ""), "respostas": l.get("respostas") or {}, "concluida_em": l.get("concluida_em"),
         } for l in linhas]})
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"error": str(e)}), 500
+
+
+# ---------------------------------------------------------------------------
+# Avaliação das famílias (formulário público, sem login; as famílias entram por um link)
+# ---------------------------------------------------------------------------
+_FAM_OBRIGATORIAS = ["q2", "q3", "q4", "q5", "q6", "q7", "q8"]
+_FAM_ASPECTOS_Q5 = ["respeito", "cooperacao", "carinho", "sentimentos", "autonomia", "responsabilidade"]
+_FAM_LIMITE_POR_HORA = 40  # envios por endereço de rede (evita robô/spam, mas deixa uma escola inteira usar o mesmo wi-fi)
+_FAM_ENVIOS = {}  # ip -> horários dos envios na última hora
+
+
+def _escolas_do_programa(db, ciclo_id):
+    """Escolas das adesões aprovadas da edição, por município: [{id, nome, escolas: [{id, nome}]}]."""
+    ades = fetch_all(lambda: db.table("adesoes").select("id, municipio_id").eq("status", "aprovada").eq("ciclo_id", ciclo_id).order("id"))
+    mun_da_adesao = {a["id"]: a["municipio_id"] for a in ades}
+    ids_ades = list(mun_da_adesao)
+    ligacoes = []
+    for i in range(0, len(ids_ades), 100):
+        parte = ids_ades[i:i + 100]
+        ligacoes += _com_tentativas(lambda: db.table("adesao_escolas").select("adesao_id, escola_id").in_("adesao_id", parte).execute()).data or []
+    escolas = {e["id"]: (e.get("nome") or "").strip() for e in _escolas_por_ids(db, {l["escola_id"] for l in ligacoes}, "id, nome")}
+    muns = {m["id"]: m["nome"] for m in fetch_all(lambda: db.table("municipios").select("id, nome").order("id"))}
+    por_mun = {}
+    for l in ligacoes:
+        mid = mun_da_adesao.get(l["adesao_id"])
+        nome = escolas.get(l["escola_id"])
+        if mid is None or not nome:
+            continue
+        por_mun.setdefault(mid, {})[l["escola_id"]] = nome
+    saida = [{"id": mid, "nome": muns.get(mid, ""), "escolas": sorted(({"id": eid, "nome": n} for eid, n in esc.items()), key=lambda e: e["nome"].lower())} for mid, esc in por_mun.items()]
+    return sorted(saida, key=lambda m: m["nome"].lower())
+
+
+@app.get("/api/publico/familias/escolas")
+def familias_escolas():
+    try:
+        def calcular():
+            db = get_client()
+            ciclo_id = _ciclo_ativo_id(db)
+            return {"municipios": _escolas_do_programa(db, ciclo_id) if ciclo_id else []}
+        return jsonify(_em_cache("familias_escolas", 120, calcular))
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"error": str(e)}), 500
+
+
+@app.post("/api/publico/familias")
+def familias_enviar():
+    dados = request.get_json(silent=True) or {}
+    if dados.get("site"):  # campo-isca: só robô preenche
+        return jsonify({"ok": True})
+    ip = _ip_da_requisicao()
+    agora = time.time()
+    recentes = [t for t in _FAM_ENVIOS.get(ip, []) if t > agora - 3600]
+    if len(recentes) >= _FAM_LIMITE_POR_HORA:
+        return jsonify({"error": "Muitos envios deste aparelho em pouco tempo. Tente novamente mais tarde."}), 429
+    escola_id = str(dados.get("escola_id") or "")
+    respostas = dados.get("respostas")
+    if not escola_id or not isinstance(respostas, dict):
+        return jsonify({"error": "Escolha a escola e responda o formulário."}), 400
+    faltam = [q for q in _FAM_OBRIGATORIAS if respostas.get(q) in (None, "", {})]
+    q5 = respostas.get("q5") if isinstance(respostas.get("q5"), dict) else {}
+    if any(not q5.get(a) for a in _FAM_ASPECTOS_Q5):
+        faltam.append("q5")
+    if faltam:
+        return jsonify({"error": "Falta responder: " + ", ".join(sorted(set(faltam)))}), 400
+    # guarda só as perguntas conhecidas, com texto curto
+    limpas = {}
+    for q in _FAM_OBRIGATORIAS + ["q9", "q10"]:
+        v = respostas.get(q)
+        if isinstance(v, dict):
+            limpas[q] = {str(k)[:30]: str(x)[:10] for k, x in v.items()}
+        elif v not in (None, ""):
+            limpas[q] = str(v)[:2000]
+    try:
+        db = get_client()
+        ciclo_id = _ciclo_ativo_id(db)
+        if not ciclo_id:
+            return jsonify({"error": "Não há edição em andamento."}), 400
+        escolas = _em_cache("familias_escolas", 120, lambda: {"municipios": _escolas_do_programa(db, ciclo_id)})
+        municipio_id = next((m["id"] for m in escolas["municipios"] if any(e["id"] == escola_id for e in m["escolas"])), None)
+        if municipio_id is None:
+            return jsonify({"error": "Escola não encontrada no programa."}), 400
+        db.table("avaliacoes_familias").insert({"ciclo_id": ciclo_id, "municipio_id": municipio_id, "escola_id": escola_id, "respostas": limpas}).execute()
+        _FAM_ENVIOS[ip] = recentes + [agora]
+        return jsonify({"ok": True})
+    except Exception as e:  # noqa: BLE001
+        texto = str(e)
+        if "avaliacoes_familias" in texto and ("does not exist" in texto or "PGRST" in texto or "schema cache" in texto):
+            return jsonify({"error": "A tabela das avaliações das famílias ainda não foi criada (rode sql/migration_familias.sql)."}), 500
+        return jsonify({"error": texto}), 500
+
+
+@app.get("/api/admin/avaliacoes-familias")
+def avaliacoes_familias_admin():
+    auth = require_user()
+    if not auth:
+        return jsonify({"error": "Não autenticado"}), 401
+    user, jwt = auth
+    if not require_admin(jwt, user):
+        return jsonify({"error": "Apenas administradores."}), 403
+    try:
+        db = get_client()
+        ciclo_id = _com_tentativas(lambda: _ciclo_ativo_id(db))
+        if not ciclo_id:
+            return jsonify({"respostas": []})
+        if not _tabela_existe(db, "avaliacoes_familias"):
+            return jsonify({"respostas": [], "sem_tabela": True})
+        linhas = fetch_all(lambda: db.table("avaliacoes_familias").select("municipio_id, escola_id, respostas, created_at").eq("ciclo_id", ciclo_id).order("created_at"))
+        muns = {m["id"]: m["nome"] for m in fetch_all(lambda: db.table("municipios").select("id, nome").order("id"))}
+        escolas = {e["id"]: e["nome"] for e in _escolas_por_ids(db, {l["escola_id"] for l in linhas}, "id, nome")}
+        return jsonify({"respostas": [{"municipio": muns.get(l["municipio_id"], ""), "escola": escolas.get(l["escola_id"], ""), "coordenador": "", "respostas": l.get("respostas") or {}, "concluida_em": l.get("created_at")} for l in linhas]})
     except Exception as e:  # noqa: BLE001
         return jsonify({"error": str(e)}), 500
 

@@ -16,6 +16,7 @@ const linksAdmin: LinkMenu[] = [
   { href: "/admin/responsaveis", label: "Coordenadores", Icon: UserIcon },
   { href: "/admin/certificados", label: "Certificados", Icon: AwardIcon },
   { href: "/admin/avaliacoes", label: "Avaliações", Icon: ClipboardListIcon },
+  { href: "/admin/avaliacoes-familias", label: "Avaliação das famílias", Icon: HeartIcon },
   { href: "/admin/sindicatos", label: "Sindicatos", Icon: MapPinIcon },
   { href: "/admin/equipe", label: "Equipe de apoio", Icon: HeartIcon },
   { href: "/admin/escolas-programa", label: "Escolas do programa", Icon: CheckIcon },
@@ -54,7 +55,7 @@ function menuAdmin(): LinkMenu[] {
     linksBase[0],
     ...g("Adesão", [linkTermo, linksBase[1], por("/admin/escolas-programa")]),
     ...g("Acompanhamento", [por("/admin/pendencias"), por("/admin/entregas")]),
-    ...g("Coordenação", [por("/admin/responsaveis"), por("/admin/certificados"), por("/admin/avaliacoes")]),
+    ...g("Coordenação", [por("/admin/responsaveis"), por("/admin/certificados"), por("/admin/avaliacoes"), por("/admin/avaliacoes-familias")]),
     ...g("Comunicação", [linkComunicados, linkMaterial]),
     ...g("Cadastros", [por("/admin/sindicatos"), por("/admin/equipe"), por("/admin/ciclos")]),
   ];

@@ -5,19 +5,12 @@ import { TituloPagina } from "@/components/TituloPagina";
 import { usePerfil } from "@/lib/usePerfil";
 import { ClipboardListIcon } from "@/components/icons";
 import { apiGet, apiPost } from "@/lib/api";
-import { BLOCOS, TODAS_PERGUNTAS, type Pergunta } from "@/lib/avaliacaoPerguntas";
+import { BLOCOS, TODAS_PERGUNTAS } from "@/lib/avaliacaoPerguntas";
+import { CampoPergunta, respondida, type Respostas } from "@/components/CampoPergunta";
 
 type EscolaAval = { id: string; nome: string; respondida: boolean; rascunho: boolean };
-type Respostas = Record<string, any>;
 
 const BOTAO = "rounded-lg px-5 py-2.5 text-sm font-bold transition disabled:opacity-60";
-
-function respondida(p: Pergunta, r: Respostas) {
-  const v = r[p.id];
-  if (p.tipo === "grade") return p.itens.every((i) => v?.[i.id]);
-  if (p.tipo === "texto") return typeof v === "string" && v.trim().length > 0;
-  return v !== undefined && v !== null && v !== "";
-}
 
 // Avaliação do Projeto Valores: o coordenador responde uma vez para cada escola (depois das 4 formações).
 export default function AvaliacaoPage() {
@@ -31,6 +24,13 @@ export default function AvaliacaoPage() {
   const [tentouAvancar, setTentouAvancar] = useState(false);
   const [mensagem, setMensagem] = useState("");
   const [escolhida, setEscolhida] = useState("");
+  const [copiado, setCopiado] = useState("");
+  const linkFamilias = (escolaId: string) => `${typeof window !== "undefined" ? window.location.origin : ""}/familias?escola=${escolaId}`;
+  async function copiarLink(escolaId: string) {
+    try { await navigator.clipboard.writeText(linkFamilias(escolaId)); } catch { /* o campo fica selecionável para copiar à mão */ }
+    setCopiado(escolaId);
+    setTimeout(() => setCopiado(""), 2500);
+  }
 
   function carregar() {
     return apiGet("/api/avaliacao").then(setDados).catch((e) => setErro(e?.message || "Não foi possível carregar."));
@@ -135,13 +135,48 @@ export default function AvaliacaoPage() {
                     )}
                     <div className="mt-5">
                       <button type="button" disabled={!escolhida} onClick={() => sel && abrirEscola(sel)} className={`${BOTAO} bg-brand text-white shadow-sm hover:bg-brand-dark`}>
-                        {sel?.respondida ? "Ver / corrigir respostas" : sel?.rascunho ? "Continuar avaliação →" : "Começar avaliação →"}
+                        {sel?.respondida ? "Ver respostas enviadas" : sel?.rascunho ? "Continuar avaliação →" : "Começar avaliação →"}
                       </button>
                     </div>
+                  </div>
+                  <div className="overflow-hidden rounded-2xl border border-[#14909E]/25 bg-gradient-to-br from-[#E9F6F7] via-white to-[#FFF4D6] p-5 shadow-sm lg:col-span-2">
+                    <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src="/logo-valores-hd.png" alt="Projeto Valores" className="h-16 w-auto shrink-0 self-start object-contain" />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-lg font-bold text-brand-dark">Convide as famílias para avaliar</p>
+                        <p className="mt-1 text-sm text-brand-dark/75">Envie este link por WhatsApp, bilhete ou cartaz. As famílias respondem sem entrar no sistema, e a escola já vem marcada.</p>
+                      </div>
+                    </div>
+                    {sel ? (
+                      <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
+                        <input readOnly value={linkFamilias(sel.id)} onFocus={(e) => e.currentTarget.select()} className="w-full rounded-lg border border-black/10 bg-white px-3 py-2.5 text-sm" aria-label="Link para as famílias" />
+                        <button type="button" onClick={() => copiarLink(sel.id)} className={`${BOTAO} shrink-0 bg-[#14909E] text-white hover:bg-[#0f7480]`}>{copiado === sel.id ? "Link copiado ✓" : "Copiar link"}</button>
+                      </div>
+                    ) : (
+                      <p className="mt-4 text-sm font-semibold text-[#0f7480]">Escolha a escola acima para gerar o link dela.</p>
+                    )}
                   </div>
                 </div>
               );
             })()}
+          </div>
+        ) : escola.respondida ? (
+          // já enviada: só leitura (não dá para alterar)
+          <div className="mt-5 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-bold text-brand-dark">🏫 {escola.nome}</p>
+              <button type="button" onClick={() => setEscola(null)} className="text-sm font-semibold text-brand-light hover:underline">← Voltar à lista</button>
+            </div>
+            <p className="rounded-xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">Avaliação enviada. Ela não pode mais ser alterada.</p>
+            {BLOCOS.map((b) => (
+              <section key={b.id} className="space-y-3">
+                <h2 className="text-lg font-bold text-brand-dark">{b.titulo}</h2>
+                {b.perguntas.map((p) => (
+                  <CampoPergunta key={p.id} p={p} numero={numero(p.id)} respostas={respostas} onChange={() => {}} falta={false} somenteLeitura />
+                ))}
+              </section>
+            ))}
           </div>
         ) : (
           <div className="mt-5 space-y-5">
@@ -157,62 +192,12 @@ export default function AvaliacaoPage() {
               {bloco.apresentacao && <p className="mt-1 max-w-4xl text-sm leading-relaxed text-brand-dark/75">{bloco.apresentacao}</p>}
             </div>
 
-            {bloco.perguntas.map((p) => {
-              const falta = tentouAvancar && !respondida(p, respostas);
-              return (
-                <fieldset key={p.id} className={`rounded-xl border p-4 ${falta ? "border-red-300 bg-red-50/40" : "border-black/10"}`}>
-                  <legend className="px-1 font-bold text-brand-dark">{numero(p.id)}. {p.texto} <span className="text-red-600">*</span></legend>
-                  {p.tipo === "unica" && (
-                    <div className="mt-2 space-y-1.5">
-                      {p.opcoes.map((o) => (
-                        <label key={o.valor} className="flex cursor-pointer items-start gap-3 rounded-lg px-2 py-1.5 hover:bg-black/[0.03]">
-                          <input type="radio" name={p.id} checked={respostas[p.id] === o.valor} onChange={() => setRespostas({ ...respostas, [p.id]: o.valor })} className="mt-1 h-4 w-4 accent-[#1f6b3a]" />
-                          <span className="text-sm">{o.rotulo}</span>
-                        </label>
-                      ))}
-                    </div>
-                  )}
-                  {p.tipo === "grade" && (
-                    <div className="mt-3 space-y-4">
-                      {p.itens.map((it) => (
-                        <div key={it.id}>
-                          <p className="text-sm font-semibold text-brand-dark">• {it.rotulo}</p>
-                          <div className="mt-1.5 flex flex-wrap gap-2">
-                            {p.escala.map((o) => {
-                              const ativo = respostas[p.id]?.[it.id] === o.valor;
-                              return (
-                                <button key={o.valor} type="button" onClick={() => setRespostas({ ...respostas, [p.id]: { ...(respostas[p.id] ?? {}), [it.id]: o.valor } })}
-                                  className={`rounded-lg border px-3 py-2 text-left text-xs transition ${ativo ? "border-[#1f6b3a] bg-[#e3f3e8] font-bold text-[#17613B]" : "border-black/10 bg-white hover:bg-black/[0.03]"}`}>
-                                  {o.valor}- {o.rotulo}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  {p.tipo === "texto" && (
-                    <textarea value={respostas[p.id] ?? ""} onChange={(e) => setRespostas({ ...respostas, [p.id]: e.target.value })} rows={4} placeholder="Escreva sua resposta"
-                      className="mt-2 w-full rounded-lg border border-black/10 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-light/30" />
-                  )}
-                  {p.tipo === "nota" && (
-                    <div className="mt-2">
-                      <div className="flex flex-wrap gap-2">
-                        {Array.from({ length: p.ate - p.de + 1 }, (_, i) => String(p.de + i)).map((n) => (
-                          <button key={n} type="button" onClick={() => setRespostas({ ...respostas, [p.id]: n })}
-                            className={`h-10 w-10 rounded-lg border text-sm font-semibold transition ${respostas[p.id] === n ? "border-[#1f6b3a] bg-[#1f6b3a] text-white" : "border-black/10 bg-white hover:bg-black/[0.03]"}`}>{n}</button>
-                        ))}
-                      </div>
-                      <p className="mt-1.5 flex justify-between text-xs text-brand-dark/60"><span>{p.pontaMin}</span><span>{p.pontaMax}</span></p>
-                    </div>
-                  )}
-                  {falta && <p className="mt-2 text-xs font-semibold text-red-700">Responda esta pergunta para continuar.</p>}
-                </fieldset>
-              );
-            })}
+            {bloco.perguntas.map((p) => (
+              <CampoPergunta key={p.id} p={p} numero={numero(p.id)} respostas={respostas} onChange={setRespostas} falta={tentouAvancar && !respondida(p, respostas)} />
+            ))}
 
             {erro && <p className="text-sm text-red-700">{erro}</p>}
+            {etapa === BLOCOS.length - 1 && <p className="text-xs font-semibold text-amber-800">Atenção: depois de enviada, a avaliação não poderá mais ser alterada.</p>}
             <div className="flex justify-between gap-3">
               <button type="button" disabled={etapa === 0 || salvando} onClick={() => { setEtapa(etapa - 1); setTentouAvancar(false); window.scrollTo({ top: 0 }); }} className={`${BOTAO} border border-black/10 bg-white text-brand-dark hover:bg-black/[0.03]`}>Voltar</button>
               {etapa < BLOCOS.length - 1
