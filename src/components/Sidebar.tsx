@@ -216,14 +216,13 @@ export function Sidebar() {
                       aria-expanded={aberto}
                       className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[0.9375rem] font-semibold leading-tight text-slate-800 transition-colors hover:bg-black/[0.05]"
                     >
-                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg" style={{ background: `${cor}1F`, color: cor }}>
+                      <span className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-lg" style={{ background: `${cor}1F`, color: cor }}>
                         <IconeGrupo className="h-[18px] w-[18px]" />
+                        {avisoGrupo > 0 && <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-[#E8590C] px-1 text-[0.625rem] font-bold leading-none text-white ring-2 ring-white" title={`${avisoGrupo} novo(s)`}>{avisoGrupo}</span>}
                       </span>
-                      <span className="min-w-0 truncate">{grupo}</span>
-                      {!aberto && avisoGrupo > 0 && (
-                        <span className="ml-auto flex h-5 min-w-[1.25rem] shrink-0 items-center justify-center rounded-full bg-[#E8590C] px-1.5 text-[0.6875rem] font-bold leading-none text-white" title={`${avisoGrupo} novo(s)`}>{avisoGrupo}</span>
-                      )}
-                      <ChevronDownIcon className={`${!aberto && avisoGrupo > 0 ? "" : "ml-auto"} h-4 w-4 shrink-0 text-slate-400 transition-transform ${aberto ? "" : "-rotate-90"}`} />
+                      {grupo}
+                      
+                      <ChevronDownIcon className={`ml-auto h-4 w-4 shrink-0 text-slate-400 transition-transform ${aberto ? "" : "-rotate-90"}`} />
                     </button>
                   );
                 })()}
@@ -250,9 +249,7 @@ export function Sidebar() {
                   </span>
                 )}
                 {href === "/admin/pendencias" && docsNovos > 0 && (
-                  <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-[#E8590C] px-2 py-0.5 text-xs font-bold text-white" title={`${docsNovos} relatório(s)/ação(ões) novo(s)`}>
-                    <BellIcon className="h-3.5 w-3.5 animate-pulse" />{docsNovos}
-                  </span>
+                  <span className="ml-auto flex h-5 min-w-[1.25rem] shrink-0 items-center justify-center rounded-full bg-[#E8590C] px-1.5 text-xs font-bold leading-none text-white" title={`${docsNovos} relatório(s)/ação(ões) novo(s)`}>{docsNovos}</span>
                 )}
                 {href === "/comunicados" && comunicadosNovos > 0 && (
                   <span className="ml-auto rounded-full bg-status-pendente px-2 py-0.5 text-xs font-bold text-white" title={`${comunicadosNovos} comunicado(s) novo(s)`}>
