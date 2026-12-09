@@ -123,8 +123,6 @@ export function PainelDecisao({ embutido = false }: { embutido?: boolean }) {
   const [escolas, setEscolas] = useState<Escola[] | null>(null);
   const [erro, setErro] = useState("");
   const [municipio, setMunicipio] = useState("");
-  const [soPendentes, setSoPendentes] = useState(true);
-  const [verTodas, setVerTodas] = useState(false);
   const [buscaMun, setBuscaMun] = useState("");
   const [verTodosMun, setVerTodosMun] = useState(false);
 
@@ -202,8 +200,6 @@ export function PainelDecisao({ embutido = false }: { embutido?: boolean }) {
     .filter((m) => m.municipio.toLowerCase().includes(buscaMun.trim().toLowerCase()))
     .sort((a, b) => (a.coord + a.fam) / (a.total * 2) - (b.coord + b.fam) / (b.total * 2) || a.municipio.localeCompare(b.municipio));
   const munMostrar = verTodosMun ? munFiltrados : munFiltrados.slice(0, 10);
-  const lista = soPendentes ? d.pendentes : base;
-  const mostrar = verTodas ? lista : lista.slice(0, 12);
 
   return (
     <div className={embutido ? "" : "max-w-[112.5rem] p-4 sm:p-8"}>
@@ -211,7 +207,7 @@ export function PainelDecisao({ embutido = false }: { embutido?: boolean }) {
         {!embutido && <TituloPagina descricao="Quem já avaliou, o que as respostas mostram e onde agir.">Painel de decisão</TituloPagina>}
 
         <div className="mt-4">
-          <select value={municipio} onChange={(e) => { setMunicipio(e.target.value); setVerTodas(false); }} className="rounded-lg border border-black/10 bg-white px-3 py-2 text-sm" aria-label="Município">
+          <select value={municipio} onChange={(e) => { setMunicipio(e.target.value); }} className="rounded-lg border border-black/10 bg-white px-3 py-2 text-sm" aria-label="Município">
             <option value="">Todos os municípios</option>
             {muns.map((m) => <option key={m} value={m}>{m}</option>)}
           </select>
@@ -290,29 +286,6 @@ export function PainelDecisao({ embutido = false }: { embutido?: boolean }) {
                 </div>
               )}
 
-              <div className="mt-4 rounded-2xl border border-black/5 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-bold text-brand-dark">Escola por escola</p>
-                  <label className="flex items-center gap-2 text-sm text-brand-dark/80"><input type="checkbox" checked={soPendentes} onChange={(e) => { setSoPendentes(e.target.checked); setVerTodas(false); }} className="h-4 w-4 accent-[#1f6b3a]" /> Só quem falta avaliar ({d.pendentes.length})</label>
-                </div>
-                <div className="mt-3 overflow-x-auto">
-                  <table className="w-full min-w-[34rem] text-left text-sm">
-                    <thead><tr className="border-b border-black/10 text-xs uppercase tracking-wide text-brand-dark/55"><th className="py-2 pr-3">Escola</th><th className="py-2 pr-3">Município</th><th className="py-2 pr-3">Coordenador</th><th className="py-2">Famílias</th></tr></thead>
-                    <tbody>
-                      {mostrar.map((e) => (
-                        <tr key={e.escola_id} className="border-b border-black/5">
-                          <td className="py-2 pr-3 font-semibold text-brand-dark">{e.escola}</td>
-                          <td className="py-2 pr-3 text-brand-dark/75">{e.municipio}</td>
-                          <td className="py-2 pr-3">{e.coord ? <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700">Avaliou</span> : <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-bold text-amber-700">Pendente</span>}</td>
-                          <td className="py-2">{e.familias.length > 0 ? <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700">{e.familias.length} resposta(s)</span> : <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-bold text-amber-700">Nenhuma</span>}</td>
-                        </tr>
-                      ))}
-                      {mostrar.length === 0 && <tr><td colSpan={4} className="py-4 text-center text-brand-dark/60">Todas as escolas já foram avaliadas. 🎉</td></tr>}
-                    </tbody>
-                  </table>
-                </div>
-                {lista.length > 12 && <button type="button" onClick={() => setVerTodas(!verTodas)} className="mt-3 text-sm font-semibold text-brand-light hover:underline">{verTodas ? "Mostrar menos" : `Ver todas (${lista.length})`}</button>}
-              </div>
             </Secao>
 
             <Secao titulo="3. Escolas que pedem atenção" desc="Sinais para agir: nota baixa, pouca melhora ou coordenador e famílias discordando.">
