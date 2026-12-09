@@ -78,6 +78,48 @@ function Ranking({ itens, cor }: { itens: Item[]; cor: string }) {
   );
 }
 
+// Panorama das notas (0 a 10): rosca + faixas + destaques. Sem nenhuma nota, não aparece.
+function Panorama({ titulo, notas, quem }: { titulo: string; notas: number[]; quem: string }) {
+  if (notas.length === 0) return null;
+  const alta = notas.filter((n) => n >= 8).length, meio = notas.filter((n) => n >= 6 && n < 8).length, baixa = notas.length - alta - meio;
+  const mediaGeral = notas.reduce((a, b) => a + b, 0) / notas.length;
+  const faixas = [
+    { rotulo: "Notas 8-10", n: alta, cor: "#2f9e62" },
+    { rotulo: "Notas 6-7", n: meio, cor: "#f2c94c" },
+    { rotulo: "Notas 0-5", n: baixa, cor: "#e5534b" },
+  ];
+  const R = 52, C = 2 * Math.PI * R;
+  let acumulado = 0;
+  return (
+    <div className="rounded-2xl border border-black/5 p-4">
+      <p className="font-bold text-brand-dark">{titulo}</p>
+      <div className="mt-3 flex flex-wrap items-center gap-6">
+        <div className="relative h-36 w-36 shrink-0">
+          <svg viewBox="0 0 140 140" className="h-full w-full -rotate-90">
+            <circle cx="70" cy="70" r={R} fill="none" stroke="#eee" strokeWidth="16" />
+            {faixas.filter((f) => f.n > 0).map((f) => {
+              const tam = (f.n / notas.length) * C;
+              const el = <circle key={f.rotulo} cx="70" cy="70" r={R} fill="none" stroke={f.cor} strokeWidth="16" strokeDasharray={`${tam} ${C - tam}`} strokeDashoffset={-acumulado} />;
+              acumulado += tam;
+              return el;
+            })}
+          </svg>
+          <div className="absolute inset-0 flex flex-col items-center justify-center"><span className="text-2xl font-extrabold text-brand-dark">{fmt(mediaGeral)}</span><span className="text-xs text-brand-dark/60">Média geral</span></div>
+        </div>
+        <ul className="space-y-2 text-sm">
+          {faixas.map((f) => (
+            <li key={f.rotulo} className="flex items-center gap-2"><span className="h-3 w-3 rounded-full" style={{ background: f.cor }} /><span className="font-semibold text-brand-dark">{f.rotulo}</span><span className="text-brand-dark/60">({pct(f.n, notas.length)}% · {f.n})</span></li>
+          ))}
+        </ul>
+      </div>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <div className="rounded-xl bg-emerald-50 p-3 text-sm"><p className="font-bold text-emerald-800">✔ Pontos fortes</p><p className="mt-0.5 text-emerald-900/80">{alta ? `${pct(alta, notas.length)}% das notas ${quem} ficaram entre 8 e 10.` : "Nenhuma nota entre 8 e 10 ainda."}</p></div>
+        <div className="rounded-xl bg-amber-50 p-3 text-sm"><p className="font-bold text-amber-800">! Fique atento</p><p className="mt-0.5 text-amber-900/80">{meio + baixa ? `${pct(meio + baixa, notas.length)}% das notas ${quem} ficaram abaixo de 8. Vale reforçar o acompanhamento.` : "Nenhuma nota abaixo de 8."}</p></div>
+      </div>
+    </div>
+  );
+}
+
 function Painel() {
   const [escolas, setEscolas] = useState<Escola[] | null>(null);
   const [erro, setErro] = useState("");
@@ -134,7 +176,9 @@ function Painel() {
     const feitas = (e: Escola) => Number(!!e.coord) + Number(e.familias.length > 0);
     const pendentes = base.filter((e) => feitas(e) < 2).sort((a, b) => feitas(a) - feitas(b) || a.municipio.localeCompare(b.municipio) || a.escola.localeCompare(b.escola));
 
-    return { total, comCoord: comCoord.length, comFam: comFam.length, ambas, nenhuma, respFam: respFam.length, aspCoord, aspFam, mc, mf, notaCoord, notaFam, incorporado, conhecem, porMun, alertas, pendentes };
+    const notasCoord = respCoord.map((r) => nota(r, "q11")).filter((n): n is number => n !== null);
+    const notasFam = respFam.map((r) => nota(r, "q8")).filter((n): n is number => n !== null);
+    return { notasCoord, notasFam, total, comCoord: comCoord.length, comFam: comFam.length, ambas, nenhuma, respFam: respFam.length, aspCoord, aspFam, mc, mf, notaCoord, notaFam, incorporado, conhecem, porMun, alertas, pendentes };
   }, [base, escolas, muns, municipio]);
 
   const leitura = useMemo(() => {
@@ -186,6 +230,12 @@ function Painel() {
                 <Cartao titulo="Continuidade (nota 0 a 10)" valor={`${fmt(d.notaCoord)} · ${fmt(d.notaFam)}`} sub="coordenadores · famílias" cor="#1f9d5c" />
                 <Cartao titulo="Projeto bem incorporado" valor={d.incorporado === null ? "—" : `${d.incorporado}%`} sub={d.conhecem === null ? "das escolas (coordenador)" : `das escolas · ${d.conhecem}% das famílias conhecem bem`} cor="#5b5bd6" />
               </div>
+              {(d.notasCoord.length > 0 || d.notasFam.length > 0) && (
+                <div className="mt-4 grid gap-4 lg:grid-cols-2">
+                  <Panorama titulo="Panorama das notas — coordenadores" notas={d.notasCoord} quem="dos coordenadores" />
+                  <Panorama titulo="Panorama das notas — famílias" notas={d.notasFam} quem="das famílias" />
+                </div>
+              )}
               <div className="mt-4 grid gap-4 lg:grid-cols-2">
                 <div className="rounded-2xl border border-black/5 p-4">
                   <p className="font-bold text-brand-dark">Itens mais bem avaliados — coordenadores</p>

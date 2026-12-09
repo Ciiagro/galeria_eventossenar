@@ -28,7 +28,7 @@ export default function MeusDadosPage() {
 
   useEffect(() => {
     apiGet("/api/meus-dados")
-      .then((d) => { setDados(d); setTel1(d.telefone1 ?? ""); setTel2(d.telefone2 ?? ""); setFotoSalva(d.tem_foto === true); })
+      .then((d) => { setDados(d); setTel1(mascaraTelefone(d.telefone1 ?? "")); setTel2(mascaraTelefone(d.telefone2 ?? "")); setFotoSalva(d.tem_foto === true); })
       .catch((e) => setErro(e instanceof Error ? e.message : "Não consegui carregar seus dados."));
   }, []);
 

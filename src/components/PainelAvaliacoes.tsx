@@ -213,6 +213,21 @@ function grupos(perguntas: Pergunta[]) {
   return saida;
 }
 
+// Ícone no lugar da foto da escola e cor da nota por faixa (8-10 verde, 6-7 amarelo, 0-5 vermelho)
+function EscolaCelula({ nome, sub }: { nome: string; sub?: string }) {
+  return (
+    <div className="flex items-center gap-3">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E8EAFB] text-[#4F5BD5]"><BuildingIcon className="h-5 w-5" /></span>
+      <div className="min-w-0"><p className="font-semibold text-brand-dark">{nome}</p>{sub && <p className="text-xs font-normal text-brand-dark/60">{sub}</p>}</div>
+    </div>
+  );
+}
+function corNotaChip(v: unknown) {
+  const n = Number(v);
+  if (v === undefined || v === "" || Number.isNaN(n)) return "bg-black/5 text-brand-dark/60";
+  return n >= 8 ? "bg-[#E3F4EA] text-[#17613B]" : n >= 6 ? "bg-[#FFF3CC] text-[#7A5A00]" : "bg-[#FCE4E2] text-[#A32A22]";
+}
+
 type Props = { blocos: Bloco[]; endpoint: string; titulo: string; descricao: string; chaveNota: string; arquivoCsv: string; familias?: boolean };
 
 export function PainelAvaliacoes({ blocos, endpoint, titulo, descricao, chaveNota, arquivoCsv, familias = false }: Props) {
@@ -317,10 +332,10 @@ export function PainelAvaliacoes({ blocos, endpoint, titulo, descricao, chaveNot
                       <tbody className="divide-y divide-black/5">
                         {daPagina.map((g) => (
                           <tr key={g.escola} onClick={() => { setEscolaSel(g.escola); setAba("geral"); }} className="cursor-pointer hover:bg-[#4F5BD5]/[0.06]">
-                            <td className="px-4 py-3 font-semibold text-brand-dark">{g.escola}</td>
+                            <td className="px-4 py-3"><EscolaCelula nome={g.escola} /></td>
                             <td className="px-4 py-3">{g.municipio}</td>
                             <td className="px-4 py-3"><span className="rounded-full bg-[#E8EAFB] px-2.5 py-0.5 text-xs font-bold text-[#3A44A8]">{g.n}</span></td>
-                            <td className="px-4 py-3"><span className="rounded-full bg-[#E3F4EA] px-2.5 py-0.5 text-xs font-bold text-[#17613B]">{g.comNota ? (g.soma / g.comNota).toFixed(1).replace(".", ",") : "—"}</span></td>
+                            <td className="px-4 py-3"><span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${corNotaChip(g.comNota ? g.soma / g.comNota : undefined)}`}>{g.comNota ? (g.soma / g.comNota).toFixed(1).replace(".", ",") : "—"}</span></td>
                             <td className="px-4 py-3 text-right text-xs font-bold text-[#4F5BD5]">Ver gráficos →</td>
                           </tr>
                         ))}
@@ -349,10 +364,10 @@ export function PainelAvaliacoes({ blocos, endpoint, titulo, descricao, chaveNot
                       <tbody className="divide-y divide-black/5">
                         {daPagina.map((l, i) => (
                           <tr key={i} onClick={() => setAberta(l)} className="cursor-pointer hover:bg-[#4F5BD5]/[0.06]">
-                            <td className="px-4 py-3 font-semibold text-brand-dark">{l.escola}</td>
+                            <td className="px-4 py-3"><EscolaCelula nome={l.escola} /></td>
                             <td className="px-4 py-3">{l.municipio}</td>
                             <td className="px-4 py-3">{l.coordenador}</td>
-                            <td className="px-4 py-3"><span className="rounded-full bg-[#E3F4EA] px-2.5 py-0.5 text-xs font-bold text-[#17613B]">{l.respostas[chaveNota] ?? "—"}</span></td>
+                            <td className="px-4 py-3"><span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${corNotaChip(l.respostas[chaveNota])}`}>{l.respostas[chaveNota] ?? "—"}</span></td>
                             <td className="px-4 py-3 text-brand-dark/70">{l.concluida_em ? new Date(l.concluida_em).toLocaleDateString("pt-BR") : "—"}</td>
                             <td className="px-4 py-3 text-right text-xs font-bold text-[#4F5BD5]">Ver respostas →</td>
                           </tr>
