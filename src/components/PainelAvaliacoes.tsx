@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { TituloPagina, Indicador } from "@/components/TituloPagina";
 import { apiGet } from "@/lib/api";
 import { Paginacao } from "@/components/Paginacao";
+import { PainelDecisao } from "@/components/PainelDecisao";
 import { BuildingIcon, MapPinIcon, HeartIcon } from "@/components/icons";
 import type { Bloco, Pergunta } from "@/lib/avaliacaoPerguntas";
 
@@ -237,7 +238,7 @@ export function PainelAvaliacoes({ blocos, endpoint, titulo, descricao, chaveNot
   const [erro, setErro] = useState("");
   const [municipio, setMunicipio] = useState("");
   const [escolaSel, setEscolaSel] = useState(""); // só nas avaliações das famílias: ver os gráficos de uma escola
-  const [aba, setAba] = useState<"escola" | "geral">("escola");
+  const [aba, setAba] = useState<"escola" | "geral" | "painel">("escola");
   const [aberta, setAberta] = useState<Linha | null>(null);
   const [pagina, setPagina] = useState(1);
   const [busca, setBusca] = useState("");
@@ -303,11 +304,12 @@ export function PainelAvaliacoes({ blocos, endpoint, titulo, descricao, chaveNot
             </div>
 
             <div className="flex gap-1 border-b border-black/10">
-              {([["escola", "Por escola"], ["geral", "Resumo geral"]] as const).map(([k, t]) => (
+              {([["escola", "Por escola"], ["geral", "Resumo geral"], ["painel", "Painel geral"]] as const).map(([k, t]) => (
                 <button key={k} type="button" onClick={() => setAba(k)} className={`-mb-px border-b-2 px-4 py-2 text-sm font-bold transition ${aba === k ? "border-[#4F5BD5] text-[#4F5BD5]" : "border-transparent text-brand-dark/60 hover:text-brand-dark"}`}>{t}</button>
               ))}
             </div>
 
+            {aba === "painel" && <PainelDecisao embutido />}
             {aba === "escola" && familias && (() => {
               const mapa = new Map<string, { escola: string; municipio: string; n: number; soma: number; comNota: number }>();
               for (const l of linhas.filter((x) => !municipio || x.municipio === municipio)) {
