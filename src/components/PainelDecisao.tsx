@@ -277,6 +277,16 @@ export function PainelDecisao({ embutido = false }: { embutido?: boolean }) {
               </div>
             </Secao>
 
+            <div className="mt-6 rounded-2xl border border-[#14909E]/20 bg-[#F2FAFA] p-4 text-sm text-brand-dark/85">
+              <p className="font-bold text-[#0f7480]">Observação · como os números são calculados</p>
+              <ul className="mt-2 space-y-1.5">
+                <li><b>Nota de continuidade (0 a 10):</b> vem da pergunta 11 do coordenador e da pergunta 8 das famílias. A média é a soma das notas dividida pela quantidade de notas; resposta sem nota não conta como zero. Cores: 8 a 10 verde, 6 a 7 amarelo, 0 a 5 vermelho.</li>
+                <li><b>Melhora:</b> vem da pergunta 5 (tabela de 1 a 6). Melhorou = marcou 4 ou 5. Piorou = marcou 1 ou 2. O 3 (permaneceu igual) entra no total, e o 6 (não consigo avaliar) fica fora da conta. A porcentagem é o total de “melhorou” dividido pelo total de marcações válidas dos 6 itens.</li>
+                <li><b>Famílias:</b> cada resposta conta uma vez, então uma escola com muitas respostas pesa mais na média geral.</li>
+                <li><b>Escolas que pedem atenção:</b> nota do coordenador de 6 ou menos, projeto pouco incorporado, melhora abaixo de 40%, ou coordenador e famílias com opiniões muito diferentes.</li>
+              </ul>
+            </div>
+
             <Secao titulo="2. Quem já avaliou" desc="Cobertura das escolas do programa.">
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <Cartao titulo="Escolas do programa" valor={String(d.total)} cor="#5b5bd6" />
