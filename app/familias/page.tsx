@@ -8,7 +8,7 @@ import { CampoPergunta, respondida, type Respostas } from "@/components/CampoPer
 type Escola = { id: string; nome: string };
 type Municipio = { id: number; nome: string; escolas: Escola[] };
 
-const BOTAO = "rounded-lg px-6 py-3 text-sm font-bold transition disabled:opacity-60";
+const BOTAO = "rounded-lg px-5 py-3.5 sm:px-6 sm:py-3 text-sm font-bold transition disabled:opacity-60";
 
 // Avaliação do Projeto Valores pelas famílias: página pública (sem login), aberta por um link.
 // O link pode trazer a escola (?escola=ID); sem isso a família escolhe município e escola.
@@ -76,14 +76,14 @@ export default function FamiliasPage() {
         <div className="h-1 w-full" style={{ background: "linear-gradient(90deg, #0f4a35 0%, #2f9e62 55%, #a3e635 100%)" }} aria-hidden />
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-4 py-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo-sistema-header.png" alt="Sistema FAEC SENAR Ceará — Sindicato Rural" width={800} height={294} className="h-10 w-auto" />
+          <img src="/logo-sistema-header.png" alt="Sistema FAEC SENAR Ceará — Sindicato Rural" width={800} height={294} className="h-8 w-auto sm:h-10" />
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo-valores-hd.png" alt="Projeto Valores" className="h-10 w-auto" />
+          <img src="/logo-valores-hd.png" alt="Projeto Valores" className="h-8 w-auto sm:h-10" />
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl px-4 py-6 sm:py-10">
-        <div className="rounded-2xl border border-black/5 bg-white p-5 shadow-sm sm:p-8">
+      <main className="mx-auto max-w-3xl px-3 py-4 sm:px-4 sm:py-10">
+        <div className="rounded-2xl border border-black/5 bg-white p-4 shadow-sm sm:p-8">
           {enviado ? (
             <div className="py-10 text-center">
               <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#e3f3e8] text-3xl text-[#1f6b3a]">✓</span>
@@ -113,22 +113,22 @@ export default function FamiliasPage() {
                     <h2 className="text-lg font-bold text-brand-dark">Bloco 1 — Conhecimento e participação</h2>
                     <p className="mt-1 text-sm leading-relaxed text-brand-dark/75">{BLOCOS_FAMILIAS[0].apresentacao}</p>
                   </div>
-                  <fieldset className={`rounded-xl border p-4 ${tentou && !escola ? "border-red-300 bg-red-50/40" : "border-black/10"}`}>
-                    <legend className="px-1 font-bold text-brand-dark">1. A qual escola você está vinculado(a)? <span className="text-red-600">*</span></legend>
-                    <p className="text-sm text-brand-dark/70">Considere a escola onde a criança está matriculada.</p>
+                  <fieldset className={`min-w-0 rounded-xl border p-3 sm:p-4 ${tentou && !escola ? "border-red-300 bg-red-50/40" : "border-black/10"}`}>
+                    <legend className="float-left w-full px-1 pb-2 text-[15px] font-bold leading-snug text-brand-dark sm:text-base">1. A qual escola você está vinculado(a)? <span className="text-red-600">*</span></legend>
+                    <p className="clear-both text-sm text-brand-dark/70">Considere a escola onde a criança está matriculada.</p>
                     <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                      <select value={municipioId} onChange={(e) => { setMunicipioId(e.target.value); setEscolaId(""); }} className="w-full rounded-xl border border-black/15 bg-white px-4 py-3 text-sm">
+                      <select value={municipioId} onChange={(e) => { setMunicipioId(e.target.value); setEscolaId(""); }} className="w-full rounded-xl border border-black/15 bg-white px-3 py-3 text-base sm:px-4 sm:text-sm">
                         <option value="">Município</option>
                         {municipios.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
                       </select>
-                      <select value={escolaId} onChange={(e) => setEscolaId(e.target.value)} disabled={!municipio} className="w-full rounded-xl border border-black/15 bg-white px-4 py-3 text-sm disabled:bg-black/[0.03]">
+                      <select value={escolaId} onChange={(e) => setEscolaId(e.target.value)} disabled={!municipio} className="w-full rounded-xl border border-black/15 bg-white px-3 py-3 text-base sm:px-4 sm:text-sm disabled:bg-black/[0.03]">
                         <option value="">{municipio ? "Escola" : "Escolha o município primeiro"}</option>
                         {municipio?.escolas.map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}
                       </select>
                     </div>
                     {tentou && !escola && <p className="mt-2 text-xs font-semibold text-red-700">Escolha o município e a escola para continuar.</p>}
                   </fieldset>
-                  <div className="flex justify-end"><button type="button" onClick={avancar} className={`${BOTAO} bg-brand text-white hover:bg-brand-dark`}>Começar →</button></div>
+                  <div className="flex sm:justify-end"><button type="button" onClick={avancar} className={`${BOTAO} w-full sm:w-auto bg-brand text-white hover:bg-brand-dark`}>Começar →</button></div>
                 </div>
               ) : (
                 <div className="mt-6 space-y-5">
@@ -141,11 +141,11 @@ export default function FamiliasPage() {
                     <CampoPergunta key={p.id} p={p} numero={numero(p.id)} respostas={respostas} onChange={setRespostas} falta={tentou && !respondida(p, respostas)} />
                   ))}
                   {erro && <p className="text-sm text-red-700">{erro}</p>}
-                  <div className="flex justify-between gap-3">
-                    <button type="button" disabled={enviando} onClick={() => { setEtapa(etapa - 1); setTentou(false); window.scrollTo({ top: 0 }); }} className={`${BOTAO} border border-black/10 bg-white text-brand-dark hover:bg-black/[0.03]`}>Voltar</button>
+                  <div className="flex gap-3 sm:justify-between">
+                    <button type="button" disabled={enviando} onClick={() => { setEtapa(etapa - 1); setTentou(false); window.scrollTo({ top: 0 }); }} className={`${BOTAO} flex-1 border border-black/10 bg-white text-brand-dark hover:bg-black/[0.03] sm:flex-none`}>Voltar</button>
                     {etapa < BLOCOS_FAMILIAS.length - 1
-                      ? <button type="button" onClick={avancar} className={`${BOTAO} bg-brand text-white hover:bg-brand-dark`}>Avançar</button>
-                      : <button type="button" disabled={enviando} onClick={enviar} className={`${BOTAO} bg-brand text-white hover:bg-brand-dark`}>{enviando ? "Enviando..." : "Enviar"}</button>}
+                      ? <button type="button" onClick={avancar} className={`${BOTAO} flex-1 bg-brand text-white hover:bg-brand-dark sm:flex-none`}>Avançar</button>
+                      : <button type="button" disabled={enviando} onClick={enviar} className={`${BOTAO} flex-1 bg-brand text-white hover:bg-brand-dark sm:flex-none`}>{enviando ? "Enviando..." : "Enviar"}</button>}
                   </div>
                 </div>
               )}

@@ -14,24 +14,24 @@ export function respondida(p: Pergunta, r: Respostas) {
 
 export function CampoPergunta({ p, numero, respostas, onChange, falta, somenteLeitura = false }: { p: Pergunta; numero: number; respostas: Respostas; onChange: (r: Respostas) => void; falta: boolean; somenteLeitura?: boolean }) {
   return (
-    <fieldset disabled={somenteLeitura} className={`rounded-xl border p-4 ${somenteLeitura ? "pointer-events-none bg-black/[0.02]" : ""} ${falta ? "border-red-300 bg-red-50/40" : "border-black/10"}`}>
-      <legend className="px-1 font-bold text-brand-dark">{numero}. {p.texto} {!somenteLeitura && <span className="text-red-600">*</span>}</legend>
+    <fieldset disabled={somenteLeitura} className={`min-w-0 rounded-xl border p-3 sm:p-4 ${somenteLeitura ? "pointer-events-none bg-black/[0.02]" : ""} ${falta ? "border-red-300 bg-red-50/40" : "border-black/10"}`}>
+      <legend className="float-left w-full px-1 pb-2 text-[15px] font-bold leading-snug text-brand-dark sm:text-base">{numero}. {p.texto} {!somenteLeitura && <span className="text-red-600">*</span>}</legend>
       {p.tipo === "unica" && (
-        <div className="mt-2 space-y-1.5">
+        <div className="clear-both mt-2 space-y-1.5">
           {p.opcoes.map((o) => (
-            <label key={o.valor} className="flex cursor-pointer items-start gap-3 rounded-lg px-2 py-1.5 hover:bg-black/[0.03]">
-              <input type="radio" name={p.id} checked={respostas[p.id] === o.valor} onChange={() => onChange({ ...respostas, [p.id]: o.valor })} className="mt-1 h-4 w-4 accent-[#1f6b3a]" />
+            <label key={o.valor} className="flex cursor-pointer items-start gap-3 rounded-lg px-2 py-2.5 hover:bg-black/[0.03] sm:py-1.5">
+              <input type="radio" name={p.id} checked={respostas[p.id] === o.valor} onChange={() => onChange({ ...respostas, [p.id]: o.valor })} className="mt-0.5 h-5 w-5 shrink-0 accent-[#1f6b3a] sm:mt-1 sm:h-4 sm:w-4" />
               <span className="text-sm">{o.rotulo}</span>
             </label>
           ))}
         </div>
       )}
       {p.tipo === "grade" && (
-        <div className="mt-3 space-y-4">
+        <div className="clear-both mt-3 space-y-4">
           {p.itens.map((it) => (
             <div key={it.id}>
               <p className="text-sm font-semibold text-brand-dark">• {it.rotulo}</p>
-              <div className="mt-1.5 flex flex-wrap gap-2">
+              <div className="mt-1.5 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                 {p.escala.map((o) => {
                   const ativo = respostas[p.id]?.[it.id] === o.valor;
                   return (
@@ -51,11 +51,11 @@ export function CampoPergunta({ p, numero, respostas, onChange, falta, somenteLe
           className="mt-2 w-full rounded-lg border border-black/10 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-light/30" />
       )}
       {p.tipo === "nota" && (
-        <div className="mt-2">
-          <div className="flex flex-wrap gap-2">
+        <div className="clear-both mt-2">
+          <div className="grid grid-cols-6 gap-2 sm:flex sm:flex-wrap">
             {Array.from({ length: p.ate - p.de + 1 }, (_, i) => String(p.de + i)).map((n) => (
               <button key={n} type="button" onClick={() => onChange({ ...respostas, [p.id]: n })}
-                className={`h-10 w-10 rounded-lg border text-sm font-semibold transition ${respostas[p.id] === n ? "border-[#1f6b3a] bg-[#1f6b3a] text-white" : "border-black/10 bg-white hover:bg-black/[0.03]"}`}>{n}</button>
+                className={`h-11 w-full rounded-lg border sm:h-10 sm:w-10 text-sm font-semibold transition ${respostas[p.id] === n ? "border-[#1f6b3a] bg-[#1f6b3a] text-white" : "border-black/10 bg-white hover:bg-black/[0.03]"}`}>{n}</button>
             ))}
           </div>
           <p className="mt-1.5 flex justify-between text-xs text-brand-dark/60"><span>{p.pontaMin}</span><span>{p.pontaMax}</span></p>

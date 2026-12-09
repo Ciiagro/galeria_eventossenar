@@ -109,13 +109,13 @@ export function TermoCompromisso({ onMudou }: { onMudou?: (assinado: boolean) =>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/logo-senar-termo.png" alt="SENAR" width={370} height={140} className="h-12 w-auto" />
         </div>
-        <h2 className="mt-4 text-lg font-bold text-brand-dark">{t.titulo}</h2>
+        <h2 className="mt-4 text-lg font-bold text-brand-dark">{t.titulo ?? "Termo de compromisso"}</h2>
         <dl className="mt-3 grid gap-x-6 gap-y-1 rounded-lg border border-black/5 bg-white p-3 text-sm sm:grid-cols-2">
-          {t.identificacao.map(([rotulo, valor]) => (
+          {(Array.isArray(t.identificacao) ? t.identificacao : []).map(([rotulo, valor]) => (
             <div key={rotulo}><dt className="inline font-bold text-brand-dark">{rotulo}: </dt><dd className="inline text-brand-dark/90">{valor}</dd></div>
           ))}
         </dl>
-        {t.escolas && t.escolas.length > 0 ? (
+        {Array.isArray(t.escolas) && t.escolas.length > 0 ? (
           <div className="mt-3 rounded-lg border border-black/5 bg-[#F3FAF6] p-3 text-sm">
             <p className="font-bold text-brand-dark">Escolas sob a sua coordenação ({t.escolas.length})</p>
             <ol className="mt-1 list-decimal space-y-0.5 pl-5 text-brand-dark/90 sm:columns-2">
@@ -130,8 +130,8 @@ export function TermoCompromisso({ onMudou }: { onMudou?: (assinado: boolean) =>
         )
         )}
         <div className="mt-4 space-y-3 text-justify text-sm leading-relaxed text-brand-dark">
-          {t.paragrafos.map((par, i) => (
-            <p key={i}>{par.map(([texto, negrito], k) => (negrito ? <strong key={k}>{texto}</strong> : <span key={k}>{texto}</span>))}</p>
+          {(Array.isArray(t.paragrafos) ? t.paragrafos : []).map((par, i) => (
+            <p key={i}>{(Array.isArray(par) ? par : []).map(([texto, negrito], k) => (negrito ? <strong key={k}>{texto}</strong> : <span key={k}>{texto}</span>))}</p>
           ))}
         </div>
       </article>
