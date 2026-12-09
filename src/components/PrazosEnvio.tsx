@@ -41,7 +41,7 @@ function CartaoDoc({ l, municipioId }: { l: Linha; municipioId: string }) {
   return (
     <div className={`flex flex-1 flex-col rounded-xl border bg-white px-3 py-2.5 ${tarde ? "border-[#F2B8B8]" : faixa ? faixa.borda : e.borda}`}>
       <div className="flex items-center justify-between gap-2">
-        <p className="text-base font-bold text-brand-dark">{rotuloDoc(l.nome)}</p>
+        <p className="text-lg font-bold text-brand-dark">{rotuloDoc(l.nome)}</p>
         <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold ${tarde ? "bg-[#FDE2E2] text-[#B42318]" : faixa ? faixa.pill : l.situacao === "em_dia" ? "bg-[#DDF3E4] text-[#17613B]" : e.pill}`}>
           {l.situacao === "enviado" && <CheckIcon className="h-3 w-3" />}{rotuloPill}
         </span>
@@ -54,7 +54,7 @@ function CartaoDoc({ l, municipioId }: { l: Linha; municipioId: string }) {
       <div className="mt-2 flex items-center gap-3">
         {l.total_escolas > 0 && l.situacao !== "fechado" ? (
           <>
-            <div className="h-2 flex-1 overflow-hidden rounded-full bg-black/[0.07]"><div className={`h-full rounded-full ${tarde ? "bg-[#D64545]" : faixa ? faixa.barra : e.barra}`} style={{ width: `${pct}%` }} /></div>
+            <div className="h-3 flex-1 overflow-hidden rounded-full bg-black/[0.07]"><div className={`h-full rounded-full ${tarde ? "bg-[#D64545]" : faixa ? faixa.barra : e.barra}`} style={{ width: `${pct}%` }} /></div>
             <span className="whitespace-nowrap text-xs font-semibold text-brand-dark/75">{l.enviadas} de {l.total_escolas} escolas</span>
           </>
         ) : (
@@ -79,6 +79,7 @@ export function PrazosEnvio({ municipioId }: { municipioId: string }) {
   const [linhas, setLinhas] = useState<Linha[] | null>(null);
   // mostrar/esconder o quadro (a escolha fica guardada neste navegador)
   const [visivel, setVisivel] = useState(true);
+  const [verEnviados, setVerEnviados] = useState(false);
   useEffect(() => {
     try { if (localStorage.getItem("prazos-envio-escondido") === "1") setVisivel(false); } catch { /* sem armazenamento */ }
   }, []);
@@ -126,9 +127,10 @@ export function PrazosEnvio({ municipioId }: { municipioId: string }) {
         </h2>
         <div className="flex items-center gap-2">
           {concluidas > 0 && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#DDF3E4] px-2.5 py-0.5 text-xs font-bold text-[#17613B]">
-              <CheckIcon className="h-3 w-3" /> {concluidas} {concluidas === 1 ? "formação concluída" : "formações concluídas"}
-            </span>
+            <button type="button" onClick={() => { setVerEnviados((v) => !v); setVisivel(true); }} aria-expanded={verEnviados} title="Ver o que já foi enviado"
+              className="inline-flex items-center gap-1 rounded-full bg-[#DDF3E4] px-2.5 py-0.5 text-xs font-bold text-[#17613B] transition hover:bg-[#C9EBD5]">
+              <CheckIcon className="h-3 w-3" /> {concluidas} {concluidas === 1 ? "formação concluída" : "formações concluídas"} · {verEnviados ? "ocultar" : "ver enviados"}
+            </button>
           )}
           <button
             type="button"
@@ -158,6 +160,28 @@ export function PrazosEnvio({ municipioId }: { municipioId: string }) {
       })()}
 
       {visivel && (<>
+
+      {verEnviados && (() => {
+        const enviados = linhas.filter((l) => l.situacao === "enviado");
+        return (
+          <div className="mt-3 rounded-xl border border-[#BFE3CC] bg-white px-3 py-2.5">
+            <p className="mb-2 text-sm font-bold text-[#17613B]">Já enviados ({enviados.length})</p>
+            {enviados.length === 0 ? <p className="text-sm text-brand-dark/70">Nada enviado ainda.</p> : (
+              <ul className="divide-y divide-black/5">
+                {enviados.map((l) => (
+                  <li key={l.nome} className="flex flex-wrap items-center justify-between gap-2 py-1.5 text-sm">
+                    <span className="flex items-center gap-2 font-medium text-brand-dark"><CheckIcon className="h-4 w-4 text-[#2F9E62]" />{l.nome}</span>
+                    <span className="flex items-center gap-2 text-xs text-brand-dark/65">
+                      {l.total_escolas > 0 && <span>{l.enviadas} de {l.total_escolas} escolas</span>}
+                      <span className={`rounded-full px-2 py-0.5 font-bold ${l.fora_do_prazo ? "bg-[#FDE2E2] text-[#B42318]" : "bg-[#DDF3E4] text-[#17613B]"}`}>{l.fora_do_prazo ? "Enviado fora do prazo" : "Enviado no prazo"}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        );
+      })()}
 
       {abertas.map((g) => (
         <div key={g.nome} className="mt-2">

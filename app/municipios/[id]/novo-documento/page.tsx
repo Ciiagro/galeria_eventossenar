@@ -302,7 +302,7 @@ export default function NovoDocumentoPage() {
       };
 
       // formações: um envio só, valendo para todas as escolas marcadas
-      const idsEscolas = ehFormacao ? escolasSel : [];
+      const idsEscolas = ehFormacao ? escolasSel : escolaId ? [escolaId] : [];
       const registrar = async (extra: Record<string, unknown>) => {
         // um envio só, valendo para todas as escolas marcadas
         await apiPost("/api/documentos", { ...metadados, escola_id: idsEscolas[0] || undefined, escolas_ids: idsEscolas.length > 1 ? idsEscolas : undefined, ...extra });
@@ -554,7 +554,17 @@ export default function NovoDocumentoPage() {
                     {escolas.length === 0 && <p className="p-2 text-xs text-brand-dark/70">Nenhuma escola deste município foi incluída no programa neste ciclo. Peça ao administrador para incluí-las.</p>}
                   </div>
                 </div>
-              ) : null}
+              ) : (
+                <div className="col-span-2">
+                  <label className="mb-1.5 block text-sm font-medium text-brand-dark/90" htmlFor="escola-acao">Escola *</label>
+                  <select id="escola-acao" value={escolaId} onChange={(e) => setEscolaId(e.target.value)} required
+                    className="w-full rounded-lg border border-black/10 bg-white px-3 py-2.5 text-sm focus:border-brand-light focus:outline-none focus:ring-2 focus:ring-brand-light/30">
+                    <option value="">Selecione a escola</option>
+                    {escolas.map((esc) => <option key={esc.id} value={String(esc.id)}>{esc.nome}</option>)}
+                  </select>
+                  {escolas.length === 0 && <p className="mt-1 text-xs text-brand-dark/70">Nenhuma escola deste município foi incluída no programa neste ciclo. Peça ao administrador para incluí-las.</p>}
+                </div>
+              )}
             </div>
 
             {/* Relatório/Lista/Portfólio: o tipo escolhido já diz do que se trata, então não pede descrição */}
