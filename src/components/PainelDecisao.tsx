@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { TituloPagina } from "@/components/TituloPagina";
 import { apiGet } from "@/lib/api";
+import { BuildingIcon, HeartIcon, AwardIcon, CheckIcon, AlertIcon } from "@/components/icons";
 import { BLOCOS, type Pergunta } from "@/lib/avaliacaoPerguntas";
 import { BLOCOS_FAMILIAS } from "@/lib/avaliacaoFamiliasPerguntas";
 
@@ -39,12 +40,15 @@ function melhoraGeral(respostas: Resp[], itens: { id: string }[]) {
 function Barra({ valor, cor = "#1f9d5c" }: { valor: number; cor?: string }) {
   return <div className="h-2.5 w-full overflow-hidden rounded-full bg-black/[0.07]"><div className="h-full rounded-full" style={{ width: `${Math.max(0, Math.min(100, valor))}%`, background: cor }} /></div>;
 }
-function Cartao({ titulo, valor, sub, cor }: { titulo: string; valor: string; sub?: string; cor: string }) {
+function Cartao({ titulo, valor, sub, cor, Icone }: { titulo: string; valor: string; sub?: string; cor: string; Icone?: (p: { className?: string }) => JSX.Element }) {
   return (
-    <div className="rounded-2xl border border-black/5 bg-white p-4 shadow-sm" style={{ borderLeft: `4px solid ${cor}` }}>
-      <p className="text-xs font-semibold uppercase tracking-wide text-brand-dark/55">{titulo}</p>
-      <p className="mt-1 text-3xl font-extrabold text-brand-dark">{valor}</p>
-      {sub && <p className="mt-0.5 text-xs text-brand-dark/65">{sub}</p>}
+    <div className="relative overflow-hidden rounded-2xl p-4" style={{ background: `color-mix(in srgb, ${cor} 9%, white)`, border: `1px solid color-mix(in srgb, ${cor} 22%, white)` }}>
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-[11px] font-bold uppercase tracking-wide" style={{ color: cor }}>{titulo}</p>
+        {Icone && <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white" style={{ background: cor }}><Icone className="h-5 w-5" /></span>}
+      </div>
+      <p className="mt-2 text-4xl font-extrabold leading-none text-brand-dark">{valor}</p>
+      {sub && <p className="mt-2 text-xs leading-snug text-brand-dark/65">{sub}</p>}
     </div>
   );
 }
@@ -77,43 +81,55 @@ function Ranking({ itens, cor }: { itens: Item[]; cor: string }) {
   );
 }
 
-// Panorama das notas (0 a 10): rosca + faixas + destaques. Sem nenhuma nota, não aparece.
-function Panorama({ titulo, notas, quem }: { titulo: string; notas: number[]; quem: string }) {
-  if (notas.length === 0) return null;
+// Panorama das notas (0 a 10): rosca + faixas. Sem nenhuma nota, não aparece.
+function Rosca({ titulo, notas, cor }: { titulo: string; notas: number[]; cor: string }) {
   const alta = notas.filter((n) => n >= 8).length, meio = notas.filter((n) => n >= 6 && n < 8).length, baixa = notas.length - alta - meio;
-  const mediaGeral = notas.reduce((a, b) => a + b, 0) / notas.length;
+  const mediaGeral = notas.length ? notas.reduce((a, b) => a + b, 0) / notas.length : null;
   const faixas = [
-    { rotulo: "Notas 8-10", n: alta, cor: "#2f9e62" },
-    { rotulo: "Notas 6-7", n: meio, cor: "#f2c94c" },
-    { rotulo: "Notas 0-5", n: baixa, cor: "#e5534b" },
+    { rotulo: "8 a 10", n: alta, cor: "#2f9e62" },
+    { rotulo: "6 a 7", n: meio, cor: "#f2b705" },
+    { rotulo: "0 a 5", n: baixa, cor: "#e5534b" },
   ];
-  const R = 52, C = 2 * Math.PI * R;
+  const R = 46, C = 2 * Math.PI * R;
   let acumulado = 0;
   return (
-    <div className="rounded-2xl border border-black/5 p-4">
-      <p className="font-bold text-brand-dark">{titulo}</p>
-      <div className="mt-3 flex flex-wrap items-center gap-6">
-        <div className="relative h-36 w-36 shrink-0">
-          <svg viewBox="0 0 140 140" className="h-full w-full -rotate-90">
-            <circle cx="70" cy="70" r={R} fill="none" stroke="#eee" strokeWidth="16" />
-            {faixas.filter((f) => f.n > 0).map((f) => {
-              const tam = (f.n / notas.length) * C;
-              const el = <circle key={f.rotulo} cx="70" cy="70" r={R} fill="none" stroke={f.cor} strokeWidth="16" strokeDasharray={`${tam} ${C - tam}`} strokeDashoffset={-acumulado} />;
-              acumulado += tam;
-              return el;
-            })}
-          </svg>
-          <div className="absolute inset-0 flex flex-col items-center justify-center"><span className="text-2xl font-extrabold text-brand-dark">{fmt(mediaGeral)}</span><span className="text-xs text-brand-dark/60">Média geral</span></div>
-        </div>
-        <ul className="space-y-2 text-sm">
-          {faixas.map((f) => (
-            <li key={f.rotulo} className="flex items-center gap-2"><span className="h-3 w-3 rounded-full" style={{ background: f.cor }} /><span className="font-semibold text-brand-dark">{f.rotulo}</span><span className="text-brand-dark/60">({pct(f.n, notas.length)}% · {f.n})</span></li>
-          ))}
-        </ul>
-      </div>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        <div className="rounded-xl bg-emerald-50 p-3 text-sm"><p className="font-bold text-emerald-800">✔ Pontos fortes</p><p className="mt-0.5 text-emerald-900/80">{alta ? `${pct(alta, notas.length)}% das notas ${quem} ficaram entre 8 e 10.` : "Nenhuma nota entre 8 e 10 ainda."}</p></div>
-        <div className="rounded-xl bg-amber-50 p-3 text-sm"><p className="font-bold text-amber-800">! Fique atento</p><p className="mt-0.5 text-amber-900/80">{meio + baixa ? `${pct(meio + baixa, notas.length)}% das notas ${quem} ficaram abaixo de 8. Vale reforçar o acompanhamento.` : "Nenhuma nota abaixo de 8."}</p></div>
+    <div className="flex flex-col items-center text-center">
+      <p className="text-sm font-bold" style={{ color: cor }}>{titulo}</p>
+      {notas.length === 0 ? (
+        <p className="mt-6 text-sm text-brand-dark/55">Sem notas ainda</p>
+      ) : (
+        <>
+          <div className="relative mt-2 h-36 w-36">
+            <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90">
+              <circle cx="60" cy="60" r={R} fill="none" stroke="#eef0f0" strokeWidth="14" />
+              {faixas.filter((f) => f.n > 0).map((f) => {
+                const tam = (f.n / notas.length) * C;
+                const el = <circle key={f.rotulo} cx="60" cy="60" r={R} fill="none" stroke={f.cor} strokeWidth="14" strokeDasharray={`${tam - 1.5} ${C - tam + 1.5}`} strokeDashoffset={-acumulado} />;
+                acumulado += tam;
+                return el;
+              })}
+            </svg>
+            <div className="absolute inset-0 flex flex-col items-center justify-center"><span className="text-3xl font-extrabold text-brand-dark">{fmt(mediaGeral)}</span><span className="text-[11px] text-brand-dark/55">média · {notas.length} {notas.length === 1 ? "nota" : "notas"}</span></div>
+          </div>
+          <div className="mt-3 flex flex-wrap justify-center gap-1.5">
+            {faixas.map((f) => (
+              <span key={f.rotulo} className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold" style={{ background: `color-mix(in srgb, ${f.cor} 14%, white)`, color: "#1f3b3f" }}><span className="h-2 w-2 rounded-full" style={{ background: f.cor }} />{f.rotulo}: {pct(f.n, notas.length)}%</span>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+function Panorama({ coord, fam }: { coord: number[]; fam: number[] }) {
+  if (coord.length === 0 && fam.length === 0) return null;
+  return (
+    <div className="rounded-2xl border border-black/5 bg-white p-5 shadow-sm">
+      <p className="font-bold text-brand-dark">Notas de continuidade do projeto</p>
+      <p className="text-xs text-brand-dark/60">Cada avaliação deu uma nota de 0 a 10. A média é a soma das notas dividida pela quantidade de notas.</p>
+      <div className="mt-4 grid gap-6 sm:grid-cols-2 sm:divide-x sm:divide-black/10">
+        <Rosca titulo="Coordenadores" notas={coord} cor="#14909E" />
+        <Rosca titulo="Famílias" notas={fam} cor="#e0883a" />
       </div>
     </div>
   );
@@ -193,6 +209,10 @@ export function PainelDecisao({ embutido = false }: { embutido?: boolean }) {
     return t;
   }, [d, escolas]);
 
+  const rank = (l: Item[]) => l.filter((a) => a.pct !== null).sort((a, b) => (b.pct as number) - (a.pct as number));
+  const rc = rank(d.aspCoord), rf = rank(d.aspFam);
+  const melhorCoord = rc[0] && (rc[0].pct as number) > 0 ? rc[0] : null, piorCoord = rc.length > 1 ? rc[rc.length - 1] : null, melhorFam = rf[0] && (rf[0].pct as number) > 0 ? rf[0] : null;
+
   if (erro) return <p className="p-8 text-sm text-red-700">{erro}</p>;
   if (!escolas) return <p className="p-8 text-sm text-brand-dark/60">Carregando…</p>;
 
@@ -217,26 +237,32 @@ export function PainelDecisao({ embutido = false }: { embutido?: boolean }) {
           <p className="mt-6 rounded-xl border border-dashed border-black/10 p-6 text-center text-sm text-brand-dark/70">Ainda não há escolas aprovadas no programa nesta edição.</p>
         ) : (
           <>
-            {leitura.length > 0 && (
-              <div className="mt-4 rounded-2xl bg-gradient-to-br from-[#E9F6F7] to-[#FFF4D6] p-4">
-                <p className="font-bold text-brand-dark">Leitura rápida</p>
-                <ul className="mt-2 space-y-1.5 text-sm text-brand-dark/85">{leitura.map((l, i) => <li key={i}>• {l}</li>)}</ul>
+            <div className="mt-5 grid gap-3 lg:grid-cols-3">
+              <div className="rounded-2xl bg-gradient-to-br from-[#E3F4F5] to-white p-4 ring-1 ring-[#14909E]/20">
+                <p className="flex items-center gap-2 text-sm font-bold text-[#0f7480]"><BuildingIcon className="h-5 w-5" /> Quem já avaliou</p>
+                <p className="mt-2 text-sm text-brand-dark/85"><b>{d.comCoord}</b> de <b>{d.total}</b> escolas têm avaliação do coordenador ({pct(d.comCoord, d.total)}%) e <b>{d.comFam}</b> têm respostas de famílias ({pct(d.comFam, d.total)}%).</p>
+                <div className="mt-3"><Barra valor={pct(d.comCoord, d.total)} cor="#14909E" /></div>
               </div>
-            )}
+              <div className="rounded-2xl bg-gradient-to-br from-[#E8F6EE] to-white p-4 ring-1 ring-[#2f9e62]/20">
+                <p className="flex items-center gap-2 text-sm font-bold text-[#1f7a48]"><AwardIcon className="h-5 w-5" /> Destaque</p>
+                {melhorCoord ? <p className="mt-2 text-sm text-brand-dark/85">Para os coordenadores, o que mais melhorou é <b>{melhorCoord.rotulo}</b> ({melhorCoord.pct}%).</p> : <p className="mt-2 text-sm text-brand-dark/60">Ainda sem avaliações dos coordenadores.</p>}
+                {melhorFam && <p className="mt-1.5 text-sm text-brand-dark/85">Para as famílias: <b>{melhorFam.rotulo}</b> ({melhorFam.pct}%).</p>}
+              </div>
+              <div className="rounded-2xl bg-gradient-to-br from-[#FFF3DC] to-white p-4 ring-1 ring-[#e0883a]/25">
+                <p className="flex items-center gap-2 text-sm font-bold text-[#a35a12]"><AlertIcon className="h-5 w-5" /> Atenção</p>
+                <p className="mt-2 text-sm text-brand-dark/85"><b>{d.nenhuma}</b> escolas ainda não têm nenhuma avaliação.{d.alertas.length ? <> E <b>{d.alertas.length}</b> {d.alertas.length === 1 ? "escola pede" : "escolas pedem"} atenção pelas respostas.</> : null}</p>
+                {piorCoord && <p className="mt-1.5 text-sm text-brand-dark/85">Item que menos melhorou (coordenadores): <b>{piorCoord.rotulo}</b> ({piorCoord.pct}%).</p>}
+              </div>
+            </div>
 
             <Secao titulo="1. Resultados gerais do projeto" desc="Melhora = quem marcou “melhorou um pouco” ou “melhorou significativamente”, sem contar “não consigo avaliar”.">
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <Cartao titulo="Melhora vista pelos coordenadores" valor={d.mc.pct === null ? "—" : `${d.mc.pct}%`} sub="média dos 6 aspectos" cor="#14909E" />
-                <Cartao titulo="Melhora vista pelas famílias" valor={d.mf.pct === null ? "—" : `${d.mf.pct}%`} sub="média dos 6 comportamentos" cor="#e0883a" />
-                <Cartao titulo="Continuidade (nota 0 a 10)" valor={`${fmt(d.notaCoord)} · ${fmt(d.notaFam)}`} sub="coordenadores · famílias" cor="#1f9d5c" />
-                <Cartao titulo="Projeto bem incorporado" valor={d.incorporado === null ? "—" : `${d.incorporado}%`} sub={d.conhecem === null ? "das escolas (coordenador)" : `das escolas · ${d.conhecem}% das famílias conhecem bem`} cor="#5b5bd6" />
+                <Cartao titulo="Melhora vista pelos coordenadores" valor={d.mc.pct === null ? "—" : `${d.mc.pct}%`} sub={`média dos 6 aspectos · ${d.mc.total} respostas`} cor="#14909E" Icone={CheckIcon} />
+                <Cartao titulo="Melhora vista pelas famílias" valor={d.mf.pct === null ? "—" : `${d.mf.pct}%`} sub={`média dos 6 comportamentos · ${d.mf.total} respostas`} cor="#e0883a" Icone={HeartIcon} />
+                <Cartao titulo="Nota de continuidade" valor={`${fmt(d.notaCoord)} · ${fmt(d.notaFam)}`} sub="coordenadores · famílias (0 a 10)" cor="#1f9d5c" Icone={AwardIcon} />
+                <Cartao titulo="Projeto bem incorporado" valor={d.incorporado === null ? "—" : `${d.incorporado}%`} sub={d.conhecem === null ? "das escolas (coordenador)" : `das escolas · ${d.conhecem}% das famílias conhecem bem`} cor="#5b5bd6" Icone={BuildingIcon} />
               </div>
-              {(d.notasCoord.length > 0 || d.notasFam.length > 0) && (
-                <div className="mt-4 grid gap-4 lg:grid-cols-2">
-                  <Panorama titulo="Panorama das notas — coordenadores" notas={d.notasCoord} quem="dos coordenadores" />
-                  <Panorama titulo="Panorama das notas — famílias" notas={d.notasFam} quem="das famílias" />
-                </div>
-              )}
+              <div className="mt-4"><Panorama coord={d.notasCoord} fam={d.notasFam} /></div>
               <div className="mt-4 grid gap-4 lg:grid-cols-2">
                 <div className="rounded-2xl border border-black/5 p-4">
                   <p className="font-bold text-brand-dark">Itens mais bem avaliados — coordenadores</p>

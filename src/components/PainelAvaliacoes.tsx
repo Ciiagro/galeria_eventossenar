@@ -281,7 +281,7 @@ export function PainelAvaliacoes({ blocos, endpoint, titulo, descricao, chaveNot
                 {municipios.map((m) => <option key={m} value={m}>{m}</option>)}
               </select>
               {escolaSel && <button type="button" onClick={() => setEscolaSel("")} className="rounded-full bg-[#E8EAFB] px-3 py-1.5 text-xs font-bold text-[#3A44A8]">Escola: {escolaSel} ✕</button>}
-              <button type="button" onClick={exportar} className="rounded-lg bg-brand px-4 py-2.5 text-sm font-bold text-white hover:bg-brand-dark">Exportar para planilha</button>
+              <div className="flex flex-wrap gap-2"><a href={familias ? "/questionarios/questionario-familias.pdf" : "/questionarios/questionario-coordenadores.pdf"} target="_blank" rel="noreferrer" className="rounded-lg border border-brand/30 bg-white px-4 py-2.5 text-sm font-bold text-brand hover:bg-brand/5">Ver perguntas (PDF)</a><button type="button" onClick={exportar} className="rounded-lg bg-brand px-4 py-2.5 text-sm font-bold text-white hover:bg-brand-dark">Exportar para planilha</button></div>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-3">
