@@ -8,7 +8,7 @@ import { CertificadoView, CSS_IMPRESSAO_CERTIFICADO } from "@/components/Certifi
 
 type Formacao = { nome: string; relatorio: boolean; lista: boolean };
 type Coord = {
-  user_id: string; nome: string; municipio: string; formacoes: Formacao[]; concluidas: number; total: number;
+  user_id: string; nome: string; email?: string; municipio: string; formacoes: Formacao[]; concluidas: number; total: number;
   pode_liberar: boolean; liberado: boolean; carga_horaria: number; edicao?: string | null; data_conclusao?: string | null;
 };
 
@@ -50,7 +50,7 @@ function Certificados() {
     }
   }
 
-  const filtrada = lista.filter((c) => `${c.nome} ${c.municipio}`.toLowerCase().includes(busca.trim().toLowerCase()));
+  const filtrada = lista.filter((c) => `${c.nome} ${c.email ?? ""} ${c.municipio}`.toLowerCase().includes(busca.trim().toLowerCase()));
   const liberados = lista.filter((c) => c.liberado).length;
 
   return (
@@ -85,7 +85,7 @@ function Certificados() {
               <tbody className="divide-y divide-black/5">
                 {filtrada.map((c) => (
                   <tr key={c.user_id}>
-                    <td className="px-4 py-3 font-semibold text-brand-dark">{c.nome}</td>
+                    <td className="px-4 py-3"><p className="font-semibold text-brand-dark">{c.nome}</p>{c.email && <p className="text-[0.6875rem] leading-tight text-brand-dark/55">{c.email}</p>}</td>
                     <td className="px-4 py-3">{c.municipio}</td>
                     <td className="px-4 py-3">
                       <span className="inline-flex gap-1" title={c.formacoes.map((f) => `${f.nome}: ${f.relatorio && f.lista ? "concluída" : "pendente"}`).join("\n")}>

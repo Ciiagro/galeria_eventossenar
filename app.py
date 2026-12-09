@@ -5278,10 +5278,15 @@ def _cert_docs(db, ciclo_id, nomes_docs, municipio_id=None):
     return [d for d in fetch_all(consulta) if not (d.get("ciclo_id") and ciclo_id and d["ciclo_id"] != ciclo_id)]
 
 
+def _cert_codigo(user_id, ciclo_id, ano=None):
+    """Código de validação do certificado (sempre o mesmo para o mesmo coordenador e edição)."""
+    return f"PV{ano or _hoje_br().year}-{_sha(f'cert:{user_id}:{ciclo_id}')[:6].upper()}"
+
+
 def _cert_liberados(db, ciclo_id):
     """Coordenadores (user_id) cujo certificado o administrador já liberou nesta edição."""
     try:
-        return {r["coordenador_id"]: r.get("liberado_em") for r in db.table("certificados_liberados").select("coordenador_id, liberado_em").eq("ciclo_id", ciclo_id).execute().data or []}
+        return {r["coordenador_id"]: r.get("liberado_em") for r in _com_tentativas(lambda: db.table("certificados_liberados").select("coordenador_id, liberado_em").eq("ciclo_id", ciclo_id).execute()).data or []}
     except Exception:  # noqa: BLE001 - tabela ainda não criada: nada liberado
         return {}
 
@@ -5296,7 +5301,7 @@ def certificado_status():
         return jsonify({"error": "Apenas coordenadores têm certificado."}), 403
     try:
         db = get_client()
-        ctx = _contexto_compromisso(db, user)
+        ctx = _com_tentativas(lambda: _contexto_compromisso(db, user))
         if not ctx:
             return jsonify({"sem_edicao": True})
         formacoes = [{"nome": n, "relatorio": False, "lista": False} for n, _a, _p in _FORMACOES_PROJETO]
@@ -5316,6 +5321,7 @@ def certificado_status():
             "sem_edicao": False, "liberado": liberado, "formacoes_ok": formacoes_ok, "concluidas": concluidas, "total": len(formacoes),
             "formacoes": formacoes, "carga_horaria": _CERT_CARGA_HORARIA,
             "nome": ctx["nome"], "municipio": ctx["municipio_nome"], "edicao": ctx["ciclo_nome"],
+            "codigo": _cert_codigo(user.id, ctx["ciclo_id"]),
             "data_conclusao": max([d for d in datas if d]) if formacoes_ok and any(datas) else None,
         })
     except Exception as e:  # noqa: BLE001
@@ -5334,15 +5340,15 @@ def certificados_admin():
         return jsonify({"error": "Apenas administradores."}), 403
     try:
         db = get_client()
-        ciclo_id = _ciclo_ativo_id(db)
+        ciclo_id = _com_tentativas(lambda: _ciclo_ativo_id(db))
         if not ciclo_id:
             return jsonify({"sem_edicao": True, "coordenadores": []})
-        ciclo_nome = (db.table("ciclos").select("nome").eq("id", ciclo_id).limit(1).execute().data or [{}])[0].get("nome")
+        ciclo_nome = (_com_tentativas(lambda: db.table("ciclos").select("nome").eq("id", ciclo_id).limit(1).execute()).data or [{}])[0].get("nome")
         try:
-            inativos = {p["id"] for p in (db.table("perfis").select("id").eq("ativo", False).execute().data or [])}
+            inativos = {p["id"] for p in (_com_tentativas(lambda: db.table("perfis").select("id").eq("ativo", False).execute()).data or [])}
         except Exception:  # noqa: BLE001 - coluna ativo ainda não criada
             inativos = set()
-        cads = [c for c in fetch_all(lambda: db.table("coordenadores_cadastro").select("user_id, nome, municipio_id").order("user_id"))
+        cads = [c for c in fetch_all(lambda: db.table("coordenadores_cadastro").select("user_id, nome, email, municipio_id").order("user_id"))
                 if c.get("municipio_id") and c["user_id"] not in inativos]
         liberados = _cert_liberados(db, ciclo_id)
         nomes_mun = {m["id"]: m["nome"] for m in fetch_all(lambda: db.table("municipios").select("id, nome").order("id"))}
@@ -5360,10 +5366,10 @@ def certificados_admin():
             pode_liberar = concluidas == len(formacoes)
             datas = [_data_br(d.get("created_at")).isoformat() if _data_br(d.get("created_at")) else "" for d in dm]
             saida.append({
-                "user_id": c["user_id"], "nome": c.get("nome") or "", "municipio": nomes_mun.get(c["municipio_id"], ""),
+                "user_id": c["user_id"], "nome": c.get("nome") or "", "email": c.get("email") or "", "municipio": nomes_mun.get(c["municipio_id"], ""),
                 "formacoes": formacoes, "concluidas": concluidas, "total": len(formacoes),
                 "pode_liberar": pode_liberar, "liberado": c["user_id"] in liberados,
-                "carga_horaria": _CERT_CARGA_HORARIA, "edicao": ciclo_nome,
+                "carga_horaria": _CERT_CARGA_HORARIA, "edicao": ciclo_nome, "codigo": _cert_codigo(c["user_id"], ciclo_id),
                 "data_conclusao": max([x for x in datas if x]) if pode_liberar and any(datas) else None,
             })
         saida.sort(key=lambda x: (not x["pode_liberar"], x["liberado"], x["municipio"].lower()))
@@ -5387,20 +5393,20 @@ def certificado_liberar():
         return jsonify({"error": "Informe o coordenador."}), 400
     try:
         db = get_client()
-        ciclo_id = _ciclo_ativo_id(db)
+        ciclo_id = _com_tentativas(lambda: _ciclo_ativo_id(db))
         if not ciclo_id:
             return jsonify({"error": "Não há edição ativa."}), 400
         if body.get("liberar", True):
-            cad = (db.table("coordenadores_cadastro").select("municipio_id").eq("user_id", coord_id).limit(1).execute().data or [{}])[0]
+            cad = (_com_tentativas(lambda: db.table("coordenadores_cadastro").select("municipio_id").eq("user_id", coord_id).limit(1).execute()).data or [{}])[0]
             nomes_docs = [f"{t} - {n}" for n, _a, _p in _FORMACOES_PROJETO for t in ("Relatório de Formação", "Lista de Presença")]
             ok = set()
             if cad.get("municipio_id"):
                 ok = {d["subtipo"] for d in _cert_docs(db, ciclo_id, nomes_docs, cad["municipio_id"])}
             if len(ok) < len(nomes_docs):
                 return jsonify({"error": "O coordenador ainda não concluiu as 4 formações."}), 400
-            db.table("certificados_liberados").upsert({"ciclo_id": ciclo_id, "coordenador_id": coord_id, "liberado_por": user.id}, on_conflict="ciclo_id,coordenador_id").execute()
+            _com_tentativas(lambda: db.table("certificados_liberados").upsert({"ciclo_id": ciclo_id, "coordenador_id": coord_id, "liberado_por": user.id}, on_conflict="ciclo_id,coordenador_id").execute())
         else:
-            db.table("certificados_liberados").delete().eq("ciclo_id", ciclo_id).eq("coordenador_id", coord_id).execute()
+            _com_tentativas(lambda: db.table("certificados_liberados").delete().eq("ciclo_id", ciclo_id).eq("coordenador_id", coord_id).execute())
         return jsonify({"ok": True})
     except Exception as e:  # noqa: BLE001
         msg = str(e)
