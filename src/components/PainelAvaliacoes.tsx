@@ -251,7 +251,8 @@ export function PainelAvaliacoes({ blocos, endpoint, titulo, descricao, chaveNot
   const municipios = useMemo(() => [...new Set(linhas.map((l) => l.municipio))].sort((a, b) => a.localeCompare(b, "pt-BR")), [linhas]);
   const visiveis = useMemo(() => linhas.filter((l) => (!municipio || l.municipio === municipio) && (!escolaSel || l.escola === escolaSel)), [linhas, municipio, escolaSel]);
 
-  const notas = visiveis.map((l) => Number(l.respostas[chaveNota])).filter((n) => !Number.isNaN(n));
+  const lerNota = (v: unknown) => (v === undefined || v === null || v === "" ? NaN : Number(v)); // vazio não vira nota 0
+  const notas = visiveis.map((l) => lerNota(l.respostas[chaveNota])).filter((n) => !Number.isNaN(n));
   const media = notas.length ? (notas.reduce((a, b) => a + b, 0) / notas.length).toFixed(1).replace(".", ",") : "—";
 
   function exportar() {
@@ -315,8 +316,8 @@ export function PainelAvaliacoes({ blocos, endpoint, titulo, descricao, chaveNot
               for (const l of linhas.filter((x) => !municipio || x.municipio === municipio)) {
                 const g = mapa.get(l.escola) ?? { escola: l.escola, municipio: l.municipio, n: 0, soma: 0, comNota: 0 };
                 g.n += 1;
-                const nt = Number(l.respostas[chaveNota]);
-                if (!Number.isNaN(nt) && l.respostas[chaveNota] !== undefined) { g.soma += nt; g.comNota += 1; }
+                const nt = lerNota(l.respostas[chaveNota]);
+                if (!Number.isNaN(nt)) { g.soma += nt; g.comNota += 1; }
                 mapa.set(l.escola, g);
               }
               const q = busca.trim().toLowerCase();
