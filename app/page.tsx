@@ -11,6 +11,7 @@ import { AlertIcon, CheckIcon, ClipboardListIcon, FileTextIcon, FolderIcon, Imag
 import { IconeAcao } from "@/components/IconesAcoes";
 import { AlcancePrograma } from "@/components/AlcancePrograma";
 import { AtencaoProgresso } from "@/components/AtencaoProgresso";
+import { PainelCoordenador } from "@/components/PainelCoordenador";
 import MapaMunicipios from "@/components/MapaMunicipios";
 import { Ciclo, useCiclos } from "@/lib/ciclos";
 
@@ -84,9 +85,6 @@ export default function HomePage() {
 
   // Coordenador já liberado: a página dele é Relatórios/Ações (sem passar pelo Início)
   const ehCoordLiberado = !carregandoPerfil && perfil?.role === "municipio" && Boolean(perfil.municipio_id);
-  useEffect(() => {
-    if (ehCoordLiberado && perfil?.municipio_id) router.replace(`/municipios/${perfil.municipio_id}`);
-  }, [ehCoordLiberado, perfil?.municipio_id, router]);
 
   // Apoiador de Relatórios só analisa os documentos (não envia): a página dele é a Análise
   const ehApoioRelatorios = !carregandoPerfil && perfil?.role === "apoiador_relatorios";
@@ -105,7 +103,8 @@ export default function HomePage() {
     if (municipioId) router.push(`/municipios/${municipioId}/novo-documento`);
   }
 
-  if (carregandoPerfil || aguardandoAdesao || ehApoioRelatorios || ehCoordLiberado || municipioApoioVisitas) return null;
+  if (carregandoPerfil || aguardandoAdesao || ehApoioRelatorios || municipioApoioVisitas) return null;
+  if (ehCoordLiberado && perfil?.municipio_id) return <PainelCoordenador nome={perfil.nome} municipioId={perfil.municipio_id} />;
 
   if (perfil?.role === "admin") {
     if (erroResumo) {
