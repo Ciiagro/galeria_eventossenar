@@ -3,7 +3,7 @@
 import { HomeIcon, AlertIcon, UserIcon, CalendarIcon, CheckIcon, BuildingIcon, FileTextIcon, HeartIcon, ClipboardListIcon, BookOpenIcon, MegaphoneIcon, MapPinIcon, AwardIcon } from "@/components/icons";
 import type { Perfil } from "@/lib/api";
 
-export type LinkMenu = { href: string; label: string; Icon: (p: { className?: string }) => JSX.Element; prefixo?: string };
+export type LinkMenu = { href: string; label: string; Icon: (p: { className?: string }) => JSX.Element; prefixo?: string; grupo?: string };
 
 const linksBase: LinkMenu[] = [
   { href: "/", label: "Início", Icon: HomeIcon },
@@ -15,6 +15,7 @@ const linksAdmin: LinkMenu[] = [
   { href: "/admin/entregas", label: "Entregas", Icon: CheckIcon },
   { href: "/admin/responsaveis", label: "Coordenadores", Icon: UserIcon },
   { href: "/admin/certificados", label: "Certificados", Icon: AwardIcon },
+  { href: "/admin/avaliacoes", label: "Avaliações", Icon: ClipboardListIcon },
   { href: "/admin/sindicatos", label: "Sindicatos", Icon: MapPinIcon },
   { href: "/admin/equipe", label: "Equipe de apoio", Icon: HeartIcon },
   { href: "/admin/escolas-programa", label: "Escolas do programa", Icon: CheckIcon },
@@ -40,7 +41,24 @@ const linkCompromisso: LinkMenu = { href: "/compromisso", label: "Termo de compr
 const linkCertificado: LinkMenu = { href: "/certificado", label: "Certificado", Icon: AwardIcon };
 
 // Coordenador do município: foto, telefones e senha
+// Coordenador do município: avaliação do projeto (só aparece depois das 4 formações concluídas)
+const linkAvaliacao: LinkMenu = { href: "/avaliacao", label: "Avaliação", Icon: ClipboardListIcon };
+
 const linkMeusDados: LinkMenu = { href: "/meus-dados", label: "Meus dados", Icon: UserIcon };
+
+// Administrador: itens agrupados (a barra lateral mostra cada grupo recolhível; os itens de um grupo ficam juntos na lista)
+function menuAdmin(): LinkMenu[] {
+  const por = (href: string) => linksAdmin.find((l) => l.href === href)!;
+  const g = (grupo: string, itens: LinkMenu[]) => itens.map((l) => ({ ...l, grupo }));
+  return [
+    linksBase[0],
+    ...g("Adesão", [linkTermo, linksBase[1], por("/admin/escolas-programa")]),
+    ...g("Acompanhamento", [por("/admin/pendencias"), por("/admin/entregas")]),
+    ...g("Coordenação", [por("/admin/responsaveis"), por("/admin/certificados"), por("/admin/avaliacoes")]),
+    ...g("Comunicação", [linkComunicados, linkMaterial]),
+    ...g("Cadastros", [por("/admin/sindicatos"), por("/admin/equipe"), por("/admin/ciclos")]),
+  ];
+}
 
 export function montarLinks(perfil: Perfil | null): LinkMenu[] {
   // Responsável municipal: "Documentos" leva à lista de documentos do próprio município
@@ -63,9 +81,9 @@ export function montarLinks(perfil: Perfil | null): LinkMenu[] {
   // "Início" também não aparece nesse caso: ele só levaria de volta para a Ficha de adesão.
   const linkInicio: LinkMenu[] = aguardandoLiberacao || (perfil?.role === "municipio" && perfil.municipio_id) ? [] : [linksBase[0]];
   return perfil?.role === "admin"
-    ? [linksBase[0], linkComunicados, linkTermo, ...linksBase.slice(1), ...linksAdmin, linkMaterial]
+    ? menuAdmin()
     
-    : [...linkInicio, linkComunicados, ...(perfil?.role === "municipio" ? [linkAdesao, linkCompromisso] : []), ...linkDocumentosMunicipio, ...linkAnalise, ...linkEscolas, linkMaterial, ...(perfil?.role === "municipio" ? [linkCertificado, linkMeusDados] : [])];
+    : [...linkInicio, linkComunicados, ...(perfil?.role === "municipio" ? [linkAdesao, linkCompromisso] : []), ...linkDocumentosMunicipio, ...linkAnalise, ...linkEscolas, linkMaterial, ...(perfil?.role === "municipio" ? [...(perfil.avaliacao_liberada ? [linkAvaliacao] : []), linkCertificado, linkMeusDados] : [])];
 }
 
 export function linkAtivo(link: LinkMenu, pathname: string | null) {

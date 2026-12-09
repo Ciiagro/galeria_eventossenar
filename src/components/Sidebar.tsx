@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabaseBrowserClient";
 import { esquecerPerfilSalvo, usePerfil } from "@/lib/usePerfil";
-import { BellIcon, LogoutIcon, ImageIcon, MapPinIcon } from "@/components/icons";
+import { BellIcon, LogoutIcon, ImageIcon, MapPinIcon, ChevronDownIcon, FileTextIcon, CheckIcon, UserIcon, MegaphoneIcon, BuildingIcon } from "@/components/icons";
 import { montarLinks, linkAtivo, CORES_ICONES } from "@/lib/menu";
 import { apiGet, apiGetCache, ROTULO_PAPEL } from "@/lib/api";
 import { FotoCoordenador } from "@/components/FotoCoordenador";
@@ -14,6 +14,9 @@ import { Estrela } from "@/components/Desenhos";
 import { useCiclos } from "@/lib/ciclos";
 
 // uma cor para cada item do menu (a mesma do ícone; no item selecionado ela vira o destaque)
+
+// ícone de cada grupo do menu do administrador
+const ICONE_GRUPO: Record<string, (p: { className?: string }) => JSX.Element> = { "Adesão": FileTextIcon, "Acompanhamento": CheckIcon, "Coordenação": UserIcon, "Comunicação": MegaphoneIcon, "Cadastros": BuildingIcon };
 
 // "Maria de Jesus" -> "MJ" · "maria@gmail.com" -> "M"
 function iniciais(texto?: string | null) {
@@ -106,6 +109,13 @@ export function Sidebar() {
   const aguardandoPerfil = carregandoPerfil && !perfil; // ainda não sabemos quem é: não mostra um menu que pode estar errado
   const links = aguardandoPerfil || (ehCoordLiberado && semCompromisso === null) ? [] : semCompromisso ? montarLinks(perfil).filter((l) => l.href === "/compromisso") : montarLinks(perfil);
 
+  // Grupos do menu do administrador: o da página aberta fica aberto; os outros o usuário abre e fecha
+  const [gruposAbertos, setGruposAbertos] = useState<Record<string, boolean>>({});
+  function grupoAberto(nome: string) {
+    const temAtivo = links.some((l) => l.grupo === nome && linkAtivo(l, pathname));
+    return gruposAbertos[nome] ?? temAtivo;
+  }
+
   async function sair() {
     esquecerPerfilSalvo();
     await supabaseBrowser.auth.signOut();
@@ -159,21 +169,45 @@ export function Sidebar() {
 
         {/* menu: cada item com uma cor do programa */}
         <div className="flex flex-1 flex-col justify-center py-2">
-        <nav className="space-y-0.5" aria-label="Menu principal">
+        <nav className={links.some((l) => l.grupo) ? "space-y-2" : "space-y-0.5"} aria-label="Menu principal">
           {aguardandoPerfil && (
             <div aria-hidden="true" className="space-y-1.5 pt-1">
               {[0, 1, 2, 3, 4].map((n) => <div key={n} className="h-9 animate-pulse rounded-xl bg-black/[0.06]" />)}
             </div>
           )}
-          {links.map(({ href, label, Icon, prefixo }, i) => {
+          {links.map(({ href, label, Icon, prefixo, grupo }, i) => {
             const active = linkAtivo({ href, label, Icon, prefixo }, pathname);
             const cor = CORES_ICONES[i % CORES_ICONES.length];
+            const primeiroDoGrupo = Boolean(grupo) && links[i - 1]?.grupo !== grupo;
+            const aberto = grupo ? grupoAberto(grupo) : true;
+            const avisoGrupo = grupo === "Adesão" ? termosParaAnalisar : 0;
             return (
+              <div key={href}>
+                {primeiroDoGrupo && grupo && (() => {
+                  const IconeGrupo = ICONE_GRUPO[grupo] ?? FileTextIcon;
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => setGruposAbertos({ ...gruposAbertos, [grupo]: !aberto })}
+                      aria-expanded={aberto}
+                      className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[0.9375rem] font-semibold leading-tight text-slate-800 transition-colors hover:bg-black/[0.05]"
+                    >
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg" style={{ background: `${cor}1F`, color: cor }}>
+                        <IconeGrupo className="h-[18px] w-[18px]" />
+                      </span>
+                      {grupo}
+                      {!aberto && avisoGrupo > 0 && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#E8590C] px-1.5 py-0.5 text-[0.625rem] font-bold text-white"><BellIcon className="h-3 w-3" />{avisoGrupo}</span>
+                      )}
+                      <ChevronDownIcon className={`ml-auto h-4 w-4 shrink-0 text-slate-400 transition-transform ${aberto ? "" : "-rotate-90"}`} />
+                    </button>
+                  );
+                })()}
+                {aberto && (
               <Link
-                key={href}
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={`relative flex items-center gap-3 rounded-xl px-3 py-1.5 text-[0.875rem] leading-tight transition-colors ${active ? "font-bold" : "font-medium text-slate-700 hover:bg-black/[0.05]"}`}
+                className={`relative flex items-center gap-3 rounded-xl px-3 ${grupo ? "py-2" : "py-2.5"} text-[0.875rem] leading-tight transition-colors ${grupo ? "ml-6 border-l border-black/10 !rounded-l-none pl-3" : ""} ${active ? "font-bold" : "font-medium text-slate-700 hover:bg-black/[0.05]"}`}
                 style={active ? { background: `${cor}22`, color: "#1B1B2F" } : undefined}
               >
                 {active && <span className="absolute -left-4 top-1 bottom-1 w-1 rounded-r-full" style={{ background: cor }} aria-hidden />}
@@ -197,6 +231,8 @@ export function Sidebar() {
                   </span>
                 )}
               </Link>
+                )}
+              </div>
             );
           })}
           {/* Galeria pública abre em outra aba (é a página que o público vê, sem login).

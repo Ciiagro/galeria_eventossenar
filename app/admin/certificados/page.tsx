@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Paginacao } from "@/components/Paginacao";
 import { TituloPagina, Indicador } from "@/components/TituloPagina";
 import { AdminGuard } from "@/components/AdminGuard";
 import { apiGet, apiPost } from "@/lib/api";
@@ -27,6 +28,8 @@ function Certificados() {
   const [erro, setErro] = useState("");
   const [aberto, setAberto] = useState<Coord | null>(null);
   const [busca, setBusca] = useState("");
+  const [pagina, setPagina] = useState(1);
+  const [porPagina, setPorPagina] = useState(10);
 
   const [salvando, setSalvando] = useState<string | null>(null);
 
@@ -52,6 +55,8 @@ function Certificados() {
   }
 
   const filtrada = lista.filter((c) => `${c.nome} ${c.email ?? ""} ${c.municipio}`.toLowerCase().includes(busca.trim().toLowerCase()));
+  const paginaAtual = Math.min(pagina, Math.max(1, Math.ceil(filtrada.length / porPagina)));
+  const daPagina = filtrada.slice((paginaAtual - 1) * porPagina, paginaAtual * porPagina);
   const liberados = lista.filter((c) => c.liberado).length;
 
   return (
@@ -65,7 +70,7 @@ function Certificados() {
 
         <input
           value={busca}
-          onChange={(e) => setBusca(e.target.value)}
+          onChange={(e) => { setBusca(e.target.value); setPagina(1); }}
           placeholder="Buscar coordenador ou município"
           className="mt-4 w-full max-w-md rounded-lg border border-black/10 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-light/30"
         />
@@ -85,7 +90,7 @@ function Certificados() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-black/5">
-                {filtrada.map((c) => (
+                {daPagina.map((c) => (
                   <tr key={c.user_id}>
                     <td className="px-4 py-3"><p className="font-semibold text-brand-dark">{c.nome}</p>{c.email && <p className="text-[0.6875rem] leading-tight text-brand-dark/55">{c.email}</p>}</td>
                     <td className="px-4 py-3">{c.municipio}</td>
@@ -119,6 +124,9 @@ function Certificados() {
               </tbody>
             </table>
           </div>
+        )}
+        {!carregando && !erro && (
+          <Paginacao pagina={paginaAtual} total={filtrada.length} porPagina={porPagina} onChange={setPagina} onChangePorPagina={(v) => { setPorPagina(v); setPagina(1); }} />
         )}
       </div>
 

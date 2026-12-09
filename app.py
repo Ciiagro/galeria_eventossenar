@@ -381,9 +381,17 @@ def obter_perfil():
             except Exception:  # noqa: BLE001 - só enfeite: nunca derruba o login
                 municipio_nome, municipio_pendente = None, False
 
+        avaliacao_liberada = False
+        if perfil.get("role") == "municipio" and perfil.get("municipio_id") is not None:
+            try:
+                avaliacao_liberada = _avaliacao_liberada(get_client(), perfil["municipio_id"], user.id)
+            except Exception as e_av:  # noqa: BLE001 - só some o item do menu; o login continua
+                print(f"[avaliacao] não consegui conferir as formações: {e_av}", flush=True)
+
         return jsonify(
             {
                 "role": perfil.get("role"),
+                "avaliacao_liberada": avaliacao_liberada,
                 "municipio_id": perfil.get("municipio_id"),
                 "municipio_nome": municipio_nome,
                 "municipio_pendente": municipio_pendente,
@@ -5413,6 +5421,149 @@ def certificado_liberar():
         if "certificados_liberados" in msg:
             msg = "Falta criar a tabela certificados_liberados (rode sql/migration_certificados.sql no Supabase)."
         return jsonify({"error": msg}), 500
+
+
+# ------------------------------------------------------------
+# AVALIAÇÃO DO PROJETO (coordenador): aparece depois das 4 formações concluídas; uma por escola.
+# As perguntas ficam em src/lib/avaliacaoPerguntas.ts. Se mudar as obrigatórias, mude aqui também.
+# ------------------------------------------------------------
+_AVAL_OBRIGATORIAS = ["q2", "q3", "q4", "q5", "q6", "q7", "q8", "q9", "q10", "q11"]
+_AVAL_ASPECTOS_Q5 = ["respeito", "cooperacao", "autonomia", "conflitos", "clima", "professores"]
+_CACHE_AVAL = {}
+
+
+def _formacoes_concluidas(db, ciclo_id, municipio_id):
+    nomes_docs = [f"{t} - {n}" for n, _a, _p in _FORMACOES_PROJETO for t in ("Relatório de Formação", "Lista de Presença")]
+    ok = {d["subtipo"] for d in _cert_docs(db, ciclo_id, nomes_docs, municipio_id)}
+    return all(n in ok for n in nomes_docs)
+
+
+def _avaliacao_liberada(db, municipio_id, user_id):
+    em_cache = _CACHE_AVAL.get(user_id)
+    if em_cache and em_cache[1] > time.time():
+        return em_cache[0]
+    ciclo_id = _com_tentativas(lambda: _ciclo_ativo_id(db))
+    liberada = bool(ciclo_id) and _formacoes_concluidas(db, ciclo_id, municipio_id)
+    _CACHE_AVAL[user_id] = (liberada, time.time() + 60)
+    return liberada
+
+
+def _escolas_do_coordenador(db, ctx):
+    """Escolas da ficha de adesão do coordenador: [{id, nome}]."""
+    ades = _com_tentativas(lambda: db.table("adesoes").select("id").eq("ciclo_id", ctx["ciclo_id"]).eq("coordenador_id", ctx["user_id"]).limit(1).execute()).data or []
+    if not ades and ctx["municipio_id"]:
+        ades = _com_tentativas(lambda: db.table("adesoes").select("id").eq("ciclo_id", ctx["ciclo_id"]).eq("municipio_id", ctx["municipio_id"]).limit(1).execute()).data or []
+    if not ades:
+        return []
+    itens = _com_tentativas(lambda: db.table("adesao_escolas").select("escola_id").eq("adesao_id", ades[0]["id"]).execute()).data or []
+    escolas = _escolas_por_ids(db, [i["escola_id"] for i in itens], "id, nome")
+    return sorted(({"id": e["id"], "nome": (e.get("nome") or "").strip()} for e in escolas), key=lambda e: e["nome"].lower())
+
+
+@app.get("/api/avaliacao")
+def avaliacao_status():
+    auth = require_user()
+    if not auth:
+        return jsonify({"error": "Não autenticado"}), 401
+    user, _ = auth
+    if not _eh_coordenador(user):
+        return jsonify({"error": "Apenas coordenadores respondem a avaliação."}), 403
+    try:
+        db = get_client()
+        ctx = _com_tentativas(lambda: _contexto_compromisso(db, user))
+        if not ctx or not ctx["municipio_id"]:
+            return jsonify({"liberada": False, "escolas": []})
+        ctx["user_id"] = user.id
+        if not _formacoes_concluidas(db, ctx["ciclo_id"], ctx["municipio_id"]):
+            return jsonify({"liberada": False, "escolas": []})
+        escolas = _escolas_do_coordenador(db, ctx)
+        feitas = {r["escola_id"]: r for r in _com_tentativas(lambda: db.table("avaliacoes_coordenador").select("escola_id, respostas, concluida_em").eq("ciclo_id", ctx["ciclo_id"]).eq("coordenador_id", user.id).execute()).data or []} if _tabela_existe(db, "avaliacoes_coordenador") else {}
+        escola_id = request.args.get("escola_id")
+        saida = [{"id": e["id"], "nome": e["nome"], "respondida": bool(feitas.get(e["id"], {}).get("concluida_em")), "rascunho": e["id"] in feitas and not feitas[e["id"]].get("concluida_em")} for e in escolas]
+        resp = {"liberada": True, "escolas": saida}
+        if escola_id and escola_id in feitas:
+            resp["respostas"] = feitas[escola_id].get("respostas") or {}
+            resp["concluida"] = bool(feitas[escola_id].get("concluida_em"))
+        return jsonify(resp)
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"error": str(e)}), 500
+
+
+def _tabela_existe(db, nome):
+    try:
+        db.table(nome).select("*").limit(1).execute()
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+@app.post("/api/avaliacao")
+def avaliacao_salvar():
+    auth = require_user()
+    if not auth:
+        return jsonify({"error": "Não autenticado"}), 401
+    user, _ = auth
+    if not _eh_coordenador(user):
+        return jsonify({"error": "Apenas coordenadores respondem a avaliação."}), 403
+    body = request.get_json(force=True, silent=True) or {}
+    escola_id = body.get("escola_id")
+    respostas = body.get("respostas")
+    concluir = bool(body.get("concluida"))
+    if not escola_id or not isinstance(respostas, dict):
+        return jsonify({"error": "Escolha a escola e responda as perguntas."}), 400
+    try:
+        db = get_client()
+        ctx = _com_tentativas(lambda: _contexto_compromisso(db, user))
+        if not ctx or not ctx["municipio_id"]:
+            return jsonify({"error": "Sem edição ativa."}), 400
+        ctx["user_id"] = user.id
+        if not _formacoes_concluidas(db, ctx["ciclo_id"], ctx["municipio_id"]):
+            return jsonify({"error": "A avaliação abre depois das 4 formações concluídas."}), 403
+        if escola_id not in {e["id"] for e in _escolas_do_coordenador(db, ctx)}:
+            return jsonify({"error": "Esta escola não é do seu município."}), 400
+        if concluir:
+            faltam = [q for q in _AVAL_OBRIGATORIAS if respostas.get(q) in (None, "", {})]
+            q5 = respostas.get("q5") if isinstance(respostas.get("q5"), dict) else {}
+            if "q5" not in faltam and any(q5.get(a) in (None, "") for a in _AVAL_ASPECTOS_Q5):
+                faltam.append("q5")
+            if faltam:
+                return jsonify({"error": "Falta responder perguntas obrigatórias.", "faltam": faltam}), 400
+        agora = datetime.now(timezone.utc).isoformat()
+        _com_tentativas(lambda: db.table("avaliacoes_coordenador").upsert({
+            "ciclo_id": ctx["ciclo_id"], "coordenador_id": user.id, "municipio_id": ctx["municipio_id"], "escola_id": escola_id,
+            "respostas": respostas, "concluida_em": agora if concluir else None, "updated_at": agora,
+        }, on_conflict="ciclo_id,coordenador_id,escola_id").execute())
+        return jsonify({"ok": True})
+    except Exception as e:  # noqa: BLE001
+        msg = str(e)
+        if "avaliacoes_coordenador" in msg:
+            msg = "Falta criar a tabela das avaliações (rode sql/migration_avaliacoes.sql no Supabase)."
+        return jsonify({"error": msg}), 500
+
+
+@app.get("/api/admin/avaliacoes")
+def avaliacoes_admin():
+    auth = require_user()
+    if not auth:
+        return jsonify({"error": "Não autenticado"}), 401
+    user, jwt = auth
+    if not require_admin(jwt, user):
+        return jsonify({"error": "Apenas administradores."}), 403
+    try:
+        db = get_client()
+        ciclo_id = _com_tentativas(lambda: _ciclo_ativo_id(db))
+        if not ciclo_id:
+            return jsonify({"respostas": []})
+        linhas = fetch_all(lambda: db.table("avaliacoes_coordenador").select("coordenador_id, municipio_id, escola_id, respostas, concluida_em").eq("ciclo_id", ciclo_id).not_.is_("concluida_em", "null").order("escola_id"))
+        muns = {m["id"]: m["nome"] for m in fetch_all(lambda: db.table("municipios").select("id, nome").order("id"))}
+        escolas = {e["id"]: e["nome"] for e in _escolas_por_ids(db, {l["escola_id"] for l in linhas}, "id, nome")}
+        coords = {c["user_id"]: c.get("nome") for c in fetch_all(lambda: db.table("coordenadores_cadastro").select("user_id, nome").order("user_id"))}
+        return jsonify({"respostas": [{
+            "municipio": muns.get(l["municipio_id"], ""), "escola": escolas.get(l["escola_id"], ""),
+            "coordenador": coords.get(l["coordenador_id"], ""), "respostas": l.get("respostas") or {}, "concluida_em": l.get("concluida_em"),
+        } for l in linhas]})
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"error": str(e)}), 500
 
 
 @app.get("/api/compromisso")

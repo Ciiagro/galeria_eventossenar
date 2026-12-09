@@ -222,6 +222,7 @@ export type Perfil = {
   role: Papel | null;
   municipio_id?: number | null;
   municipio_nome?: string | null; // nome do município (já liberado ou escolhido no cadastro)
+  avaliacao_liberada?: boolean; // coordenador que já concluiu as 4 formações: libera a Avaliação do projeto
   municipio_pendente?: boolean; // coordenador cujo município só será liberado após a aprovação da adesão
   municipio_ids?: number[] | null; // municípios em que atua (null = todos)
   nome?: string | null;

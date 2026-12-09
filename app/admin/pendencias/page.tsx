@@ -52,7 +52,7 @@ function PainelAprovacao() {
 
   // Filtros
   const [aba, setAba] = useState<Aba | null>(null); // null = ainda decidindo (Pendentes se houver, senão Todos)
-  const [ordem, setOrdem] = useState<Ordem>("recentes");
+  const [ordem, setOrdem] = useState<Ordem>("data_acao");
   // Padrão: ciclo ativo, todos os meses ("" = todos os ciclos)
   const { ciclos, cicloId: filtroCiclo, setCicloId: setFiltroCiclo, ehPadrao: cicloPadrao } = useFiltroCiclo();
   const [filtroMes, setFiltroMes] = useState("");
@@ -683,11 +683,11 @@ function LinhaCompacta(p: CartaoProps) {
           <span className="inline-flex h-6 items-center whitespace-nowrap rounded-full px-2.5 text-[0.6875rem] font-bold" title={status.texto === "Em análise" ? "Aguardando o Apoiador de Relatórios" : status.texto === "Analisado" ? "Validado pelo Apoiador de Relatórios" : undefined} style={{ background: status.fundo, color: status.cor }}>
             {status.texto}
           </span>
-          {validaApoio(doc) && !doc.arquivado && doc.status !== "aprovado" && (
+          {!doc.arquivado && doc.status !== "aprovado" && (validaApoio(doc) || doc.analise_por_nome || doc.apoio_relatorios_nomes?.length) ? (
             <span className="max-w-full truncate text-xs text-brand-dark/75" title="Apoiador de Relatórios">
-              {doc.analise_por_nome || (doc.apoio_relatorios_nomes?.length ? doc.apoio_relatorios_nomes.join(", ") : "Sem apoiador definido")}
+              Apoiador: {doc.analise_por_nome || (doc.apoio_relatorios_nomes?.length ? doc.apoio_relatorios_nomes.join(", ") : "Sem apoiador definido")}
             </span>
-          )}
+          ) : null}
           </div>
           {pdf ? (
             temLinkPdf && <button type="button" onClick={(e) => { e.stopPropagation(); p.onVisualizar(); }} className={`${btn} !h-7 !px-2.5 !text-xs border border-brand-light text-brand-light hover:bg-brand-light/5`}>Abrir PDF</button>
