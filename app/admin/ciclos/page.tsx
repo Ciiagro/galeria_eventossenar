@@ -212,7 +212,7 @@ function FormularioCiclo({
         <button type="button" onClick={onCancelar} disabled={salvando} className="px-3 py-2 rounded-lg border border-black/10 text-sm font-medium text-brand-dark/85 hover:bg-brand-light/5 disabled:opacity-50">
           Cancelar
         </button>
-        <button type="submit" disabled={salvando || !nome.trim()} className="px-4 py-2 rounded-lg bg-status-completo text-white text-sm font-semibold disabled:opacity-50">
+        <button type="submit" disabled={salvando || !nome.trim()} className="px-4 py-2 rounded-lg bg-brand-light text-white text-sm font-semibold shadow-sm transition-colors hover:bg-brand-accent disabled:opacity-50">
           {salvando ? "Salvando..." : "Salvar edição"}
         </button>
       </div>

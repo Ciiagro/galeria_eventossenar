@@ -2,6 +2,17 @@
 
 import { useEffect, useState } from "react";
 import { apiGet, apiPost } from "@/lib/api";
+import { BookOpenIcon, CalendarIcon, ClipboardListIcon, FileTextIcon } from "@/components/icons";
+
+// relógio pequeno para a coluna "Prazo"
+function RelogioIcon({ className = "h-3.5 w-3.5" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
+      <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
+    </svg>
+  );
+}
+const ROT = "inline-flex items-center justify-center gap-1.5";
 
 type Linha = { nome: string; abre_em: string; prazo: string | null };
 
@@ -58,17 +69,17 @@ export function PrazosDocumentos() {
       </p>
       <div className="mt-4 overflow-x-auto">
         <table className="w-full min-w-[640px] text-left text-sm">
-          <thead className="bg-[#F6F9F7] text-brand-dark">
+          <thead className="bg-[var(--tab-fundo,#F6F9F7)] text-brand-dark">
             <tr>
-              <th rowSpan={2} className="px-3 py-1.5 align-middle font-bold">Formação</th>
-              <th colSpan={2} className="border-l border-black/10 px-3 py-1.5 text-center font-bold">Relatório</th>
-              <th colSpan={2} className="border-l border-black/10 px-3 py-1.5 text-center font-bold">Lista de presença</th>
+              <th rowSpan={2} className="px-3 py-1.5 align-middle font-bold"><span className="inline-flex items-center gap-2"><BookOpenIcon className="h-4 w-4 text-[#C8387F]" />Formação</span></th>
+              <th colSpan={2} className="border-l border-black/10 px-3 py-1.5 text-center font-bold"><span className={ROT}><FileTextIcon className="h-4 w-4 text-[#C8387F]" />Relatório</span></th>
+              <th colSpan={2} className="border-l border-black/10 px-3 py-1.5 text-center font-bold"><span className={ROT}><ClipboardListIcon className="h-4 w-4 text-[#C8387F]" />Lista de presença</span></th>
             </tr>
             <tr className="text-xs text-brand-dark/75">
-              <th className="border-l border-black/10 px-3 pb-1.5 font-semibold">Aparece em</th>
-              <th className="px-3 pb-1.5 font-semibold">Prazo</th>
-              <th className="border-l border-black/10 px-3 pb-1.5 font-semibold">Aparece em</th>
-              <th className="px-3 pb-1.5 font-semibold">Prazo</th>
+              <th className="border-l border-black/10 px-3 pb-1.5 text-center font-bold"><span className={ROT}><CalendarIcon className="h-3.5 w-3.5" />Disponível em</span></th>
+              <th className="px-3 pb-1.5 text-center font-bold"><span className={ROT}><RelogioIcon />Prazo</span></th>
+              <th className="border-l border-black/10 px-3 pb-1.5 text-center font-bold"><span className={ROT}><CalendarIcon className="h-3.5 w-3.5" />Disponível em</span></th>
+              <th className="px-3 pb-1.5 text-center font-bold"><span className={ROT}><RelogioIcon />Prazo</span></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-black/10">
@@ -77,7 +88,7 @@ export function PrazosDocumentos() {
                 <td className="px-3 py-1.5 font-semibold text-brand-dark">{formacao}</td>
                 {[relatorio, lista].map((l, k) => l ? (
                   [
-                    <td key={`${k}a`} className={`px-2 py-1.5 ${k === 1 ? "border-l border-black/10" : "border-l border-black/10"}`}><input type="month" aria-label={`${l.nome}: aparece em`} className={CAMPO} value={mesDe(l.abre_em)} onChange={(e) => mudar(l.nome, "abre_em", e.target.value)} /></td>,
+                    <td key={`${k}a`} className={`px-2 py-1.5 ${k === 1 ? "border-l border-black/10" : "border-l border-black/10"}`}><input type="month" aria-label={`${l.nome}: disponível em`} className={CAMPO} value={mesDe(l.abre_em)} onChange={(e) => mudar(l.nome, "abre_em", e.target.value)} /></td>,
                     <td key={`${k}b`} className="px-2 py-1.5"><input type="month" aria-label={`${l.nome}: prazo`} className={CAMPO} value={mesDe(l.prazo)} onChange={(e) => mudar(l.nome, "prazo", e.target.value)} /></td>,
                   ]
                 ) : (
@@ -91,7 +102,7 @@ export function PrazosDocumentos() {
       {erro && <p className="mt-3 text-sm text-status-pendente">{erro}</p>}
       {msg && <p className="mt-3 text-sm font-medium text-status-completo">{msg}</p>}
       <div className="mt-3 flex justify-end">
-        <button type="button" onClick={salvar} disabled={salvando} className="rounded-lg bg-status-completo px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+        <button type="button" onClick={salvar} disabled={salvando} className="rounded-lg bg-brand-light px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-accent disabled:opacity-50">
           {salvando ? "Salvando..." : "Salvar prazos"}
         </button>
       </div>

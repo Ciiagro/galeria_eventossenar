@@ -275,12 +275,21 @@ export function PainelAvaliacoes({ blocos, endpoint, titulo, descricao, chaveNot
           <p className="mt-4 rounded-xl border border-dashed border-black/10 p-6 text-center text-sm text-brand-dark/70">Nenhuma avaliação enviada ainda.</p>
         ) : (
           <div className="mt-5 space-y-5">
+            {escolaSel && (
+              <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-[#3A44A8]/20 bg-[var(--tab-fundo,#E8EAFB)] px-5 py-4">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-[#3A44A8]"><BuildingIcon className="h-6 w-6" /></span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-bold uppercase tracking-wide text-[#3A44A8]/80">Escola selecionada</p>
+                  <p className="text-lg font-extrabold leading-tight text-brand-dark">{escolaSel}</p>
+                </div>
+                <button type="button" onClick={() => { setEscolaSel(""); setAba("escola"); }} className="inline-flex items-center gap-1.5 rounded-lg border border-[#3A44A8]/30 bg-white px-4 py-2.5 text-sm font-bold text-[#3A44A8] hover:bg-white/70">← Voltar para as escolas</button>
+              </div>
+            )}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <select value={municipio} onChange={(e) => { setMunicipio(e.target.value); setPagina(1); }} className="rounded-lg border border-black/10 bg-white px-3 py-2.5 text-sm">
                 <option value="">Todos os municípios</option>
                 {municipios.map((m) => <option key={m} value={m}>{m}</option>)}
               </select>
-              {escolaSel && <button type="button" onClick={() => setEscolaSel("")} className="rounded-full bg-[var(--tab-fundo,#E8EAFB)] px-3 py-1.5 text-xs font-bold text-[#3A44A8]">Escola: {escolaSel} ✕</button>}
               <div className="flex flex-wrap gap-2"><a href={familias ? "/questionarios/questionario-familias.pdf" : "/questionarios/questionario-coordenadores.pdf"} target="_blank" rel="noreferrer" className="rounded-lg border border-brand/30 bg-white px-4 py-2.5 text-sm font-bold text-brand hover:bg-brand/5">Ver perguntas (PDF)</a><button type="button" onClick={exportar} className="rounded-lg bg-brand px-4 py-2.5 text-sm font-bold text-white hover:bg-brand-dark">Exportar para planilha</button></div>
             </div>
 

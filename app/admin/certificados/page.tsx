@@ -3,10 +3,26 @@
 import { useEffect, useState } from "react";
 import { Paginacao } from "@/components/Paginacao";
 import { TituloPagina, Indicador } from "@/components/TituloPagina";
-import { AdminGuard } from "@/components/AdminGuard";
+import { useRouter } from "next/navigation";
+import { usePerfil } from "@/lib/usePerfil";
 import { apiGet, apiPost } from "@/lib/api";
-import { MenuAcoes, Pilula } from "@/components/TabelaCoordenadores";
+import { MenuAcoes } from "@/components/TabelaCoordenadores";
+import { FotoCoordenador } from "@/components/FotoCoordenador";
+import { AwardIcon, BookOpenIcon, CheckIcon, MapPinIcon, UserIcon } from "@/components/icons";
 import { CertificadoView, CSS_IMPRESSAO_CERTIFICADO } from "@/components/CertificadoView";
+
+// selo de situação com ícone (o Pilula compartilhado fica como está, porque outras telas usam)
+function RelogioIcon({ className = "h-3.5 w-3.5" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
+      <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
+    </svg>
+  );
+}
+function Selo({ texto, fundo, cor, icone }: { texto: string; fundo: string; cor: string; icone: React.ReactNode }) {
+  return <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold" style={{ background: fundo, color: cor }}>{icone}{texto}</span>;
+}
+const TH = "inline-flex items-center gap-1.5";
 
 type Formacao = { nome: string; relatorio: boolean; lista: boolean };
 type Coord = {
@@ -14,15 +30,17 @@ type Coord = {
   pode_liberar: boolean; liberado: boolean; carga_horaria: number; edicao?: string | null; data_conclusao?: string | null;
 };
 
+// Administrador (todos os coordenadores) e Apoiador de Relatórios (só os dos municípios dele; o servidor filtra)
 export default function CertificadosAdminPage() {
-  return (
-    <AdminGuard>
-      <Certificados />
-    </AdminGuard>
-  );
+  const { perfil, carregando } = usePerfil();
+  const router = useRouter();
+  const permitido = perfil?.role === "admin" || perfil?.role === "apoiador_relatorios";
+  useEffect(() => { if (!carregando && !permitido) router.replace("/"); }, [carregando, permitido, router]);
+  if (carregando || !permitido) return null;
+  return <Certificados somenteMeusMunicipios={perfil?.role === "apoiador_relatorios"} />;
 }
 
-function Certificados() {
+function Certificados({ somenteMeusMunicipios }: { somenteMeusMunicipios: boolean }) {
   const [lista, setLista] = useState<Coord[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
@@ -64,7 +82,7 @@ function Certificados() {
       <style>{CSS_IMPRESSAO_CERTIFICADO}</style>
       <div className="rounded-2xl border border-black/5 bg-white p-4 shadow-sm sm:p-5">
         <TituloPagina
-          descricao="Quando o coordenador conclui as 4 formações (relatório e lista de presença enviados), você libera o certificado de 32 horas."
+          descricao={`Quando o coordenador conclui as 4 formações (relatório e lista de presença enviados), você libera o certificado de 32 horas.${somenteMeusMunicipios ? " Aqui aparecem só os coordenadores dos municípios aos quais você está vinculado." : ""}`}
           acao={<Indicador valor={liberados} rotulo="certificados liberados" />}
         >Certificados</TituloPagina>
 
@@ -82,18 +100,23 @@ function Certificados() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-xs font-bold uppercase" style={{ background: "var(--tab-fundo)" }}>
-                  <th className="px-4 py-3">Coordenador</th>
-                  <th className="px-4 py-3">Município</th>
-                  <th className="px-4 py-3">Formações</th>
-                  <th className="px-4 py-3">Certificado</th>
+                  <th className="px-4 py-3"><span className={TH}><UserIcon className="h-4 w-4" />Coordenador</span></th>
+                  <th className="px-4 py-3"><span className={TH}><MapPinIcon className="h-4 w-4" />Município</span></th>
+                  <th className="px-4 py-3"><span className={TH}><BookOpenIcon className="h-4 w-4" />Formações</span></th>
+                  <th className="px-4 py-3"><span className={TH}><AwardIcon className="h-4 w-4" />Certificado</span></th>
                   <th className="px-4 py-3" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-black/5">
                 {daPagina.map((c) => (
                   <tr key={c.user_id}>
-                    <td className="px-4 py-3"><p className="font-semibold text-brand-dark">{c.nome}</p>{c.email && <p className="text-[0.6875rem] leading-tight text-brand-dark/55">{c.email}</p>}</td>
-                    <td className="px-4 py-3">{c.municipio}</td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-3">
+                        <FotoCoordenador userId={c.user_id} nome={c.nome} tamanho={36} />
+                        <div><p className="font-semibold text-brand-dark">{c.nome}</p>{c.email && <p className="text-[0.6875rem] leading-tight text-brand-dark/55">{c.email}</p>}</div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3"><span className="inline-flex items-center gap-1.5"><MapPinIcon className="h-4 w-4 shrink-0 text-[#1E6B45]" />{c.municipio}</span></td>
                     <td className="px-4 py-3">
                       <span className="inline-flex gap-1" title={c.formacoes.map((f) => `${f.nome}: ${f.relatorio && f.lista ? "concluída" : "pendente"}`).join("\n")}>
                         {c.formacoes.map((f) => (
@@ -103,9 +126,9 @@ function Certificados() {
                       <span className="ml-2 text-xs text-brand-dark/70">{c.concluidas} de {c.total}</span>
                     </td>
                     <td className="px-4 py-3">
-                      {c.liberado ? <Pilula texto="Liberado" fundo="#E3F4EA" cor="#17613B" />
-                        : c.pode_liberar ? <Pilula texto="Pronto para liberar" fundo="#FFF3CC" cor="#6E4B00" />
-                        : <Pilula texto="Aguardando formações" fundo="#EEF0EE" cor="#6B746E" />}
+                      {c.liberado ? <Selo texto="Liberado" fundo="#E3F4EA" cor="#17613B" icone={<CheckIcon className="h-3.5 w-3.5" />} />
+                        : c.pode_liberar ? <Selo texto="Pronto para liberar" fundo="#FFF3CC" cor="#6E4B00" icone={<AwardIcon className="h-3.5 w-3.5" />} />
+                        : <Selo texto="Aguardando formações" fundo="#EEF0EE" cor="#6B746E" icone={<RelogioIcon />} />}
                     </td>
                     <td className="px-4 py-3 text-right">
                       {c.pode_liberar && (

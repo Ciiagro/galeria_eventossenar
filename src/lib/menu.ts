@@ -75,7 +75,10 @@ export function montarLinks(perfil: Perfil | null): LinkMenu[] {
   // Apoiador de Relatórios: fila de análise dos documentos (o admin valida depois)
   const linkAnalise: LinkMenu[] =
     perfil?.role === "apoiador_relatorios"
-      ? [{ href: "/analise", label: "Análise de documentos", Icon: ClipboardListIcon }]
+      ? [
+          { href: "/analise", label: "Análise de documentos", Icon: ClipboardListIcon },
+          { href: "/admin/certificados", label: "Certificados", Icon: AwardIcon },
+        ]
       : [];
   // Coordenador que ainda aguarda a liberação do município não vê "Escolas": as escolas são escolhidas
   // e corrigidas na própria Ficha de adesão. Depois da aprovação o item aparece, para completar o cadastro.

@@ -10,6 +10,9 @@ import { usePerfil } from "@/lib/usePerfil";
 import { AlertIcon, CheckIcon, ClipboardListIcon, FileTextIcon, FolderIcon, ImageIcon, MapPinIcon, SearchIcon, UploadCloudIcon, VideoIcon } from "@/components/icons";
 import { IconeAcao } from "@/components/IconesAcoes";
 import { AlcancePrograma } from "@/components/AlcancePrograma";
+import { NumerosGerais } from "@/components/NumerosGerais";
+import { BoasVindas } from "@/components/BoasVindas";
+import { GaleriaRecente } from "@/components/GaleriaRecente";
 import { AtencaoProgresso } from "@/components/AtencaoProgresso";
 import { PainelCoordenador } from "@/components/PainelCoordenador";
 import MapaMunicipios from "@/components/MapaMunicipios";
@@ -227,6 +230,15 @@ type DashboardProps = {
 
 function Dashboard({ resumo, acoes, ciclos, cicloEfetivo, filtros, onFiltrosChange, atualizando }: DashboardProps) {
   const [municipioSelecionado, setMunicipioSelecionado] = useState("");
+  // pendências reais de validação (relatórios + ações da edição ativa): mesmo número em todo o painel
+  const [pendValidacao, setPendValidacao] = useState<number | null>(null);
+  useEffect(() => {
+    let montado = true;
+    apiGet("/api/admin/pendentes-validacao")
+      .then((r) => { if (montado && r && typeof r.relatorios === "number") setPendValidacao(r.relatorios + (r.acoes ?? 0)); })
+      .catch(() => null);
+    return () => { montado = false; };
+  }, []);
   // lista "Município por município": busca, filtro de situação e página (para quando houver 80+ municípios)
   const [buscaMun, setBuscaMun] = useState("");
   const [sitMun, setSitMun] = useState<"" | "pend" | "escolas" | "ok">("");
@@ -299,37 +311,19 @@ function Dashboard({ resumo, acoes, ciclos, cicloEfetivo, filtros, onFiltrosChan
             className="inline-flex items-center gap-2 rounded-xl bg-[var(--tab-cor,#8E5BB5)] px-4 py-2.5 text-sm font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:brightness-90"
           >
             Validar documentos
-            {indicadores.documentos_pendentes > 0 && (
-              <span className="rounded-full bg-[#E5231B] px-2.5 py-0.5 text-xs font-bold text-white">{indicadores.documentos_pendentes}</span>
+            {(pendValidacao ?? indicadores.documentos_pendentes) > 0 && (
+              <span className="rounded-full bg-[#E5231B] px-2.5 py-0.5 text-xs font-bold text-white">{pendValidacao ?? indicadores.documentos_pendentes}</span>
             )}
             <span aria-hidden>→</span>
           </Link>
         }
       >Painel geral</TituloPagina>
 
-      <section className="mb-4 grid grid-cols-2 divide-black/5 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-black/5 lg:grid-cols-4 lg:divide-x">
-        {[
-          { v: indicadores.municipios_participantes, t: "Municípios que já enviaram", d: `${percentualParticipacao}% dos ${indicadores.municipios_total} municípios do Ceará`, c: "#0A7A3E" },
-          { v: indicadores.escolas_total, t: "Escolas no programa", d: `${indicadores.escolas_participantes} já enviaram`, c: "#0F4C85" },
-          { v: indicadores.documentos_total, t: "Envios recebidos", d: `${(resumo.por_documento ?? []).reduce((t, d) => t + d.total, 0)} documentos em PDF · ${Math.max(indicadores.documentos_total - (resumo.por_documento ?? []).reduce((t, d) => t + d.total, 0), 0)} ações · ${percentualDocumentosAprovados}% validados`, c: "#7A5200" },
-          { v: indicadores.documentos_pendentes, t: "Aguardando validação", d: "ainda não validados", c: "#9B1C1C" },
-        ].map((k) => (
-          <div key={k.t} className="px-5 py-3">
-            <p className="text-xs font-semibold text-brand-dark/70">{k.t}</p>
-            <p className="text-3xl font-extrabold leading-tight" style={{ color: k.c }}>{k.v.toLocaleString("pt-BR")}</p>
-            <p className="text-xs text-brand-dark/65">{k.d}</p>
-          </div>
-        ))}
-      </section>
+      <BoasVindas pendentes={indicadores.documentos_pendentes} />
 
-      <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[1fr_1.5fr]">
-      <AlcancePrograma municipios={municipios} />
-      <MapaMunicipios municipios={municipios} escolas={escolasFiltradas} />
-      </div>
+      <NumerosGerais />
 
-      <AtencaoProgresso pendentes={indicadores.documentos_pendentes} />
-
-      <p className="mb-1.5 px-1 text-xs font-semibold text-brand-dark/65">Os filtros abaixo valem para as ações pedagógicas e o mapa.</p>
+      <p className="mb-1.5 px-1 text-xs font-semibold text-brand-dark/65">Os filtros valem para o mapa e para as ações pedagógicas.</p>
       <section className="mb-4 rounded-2xl bg-white/80 px-4 py-3 shadow-sm ring-1 ring-black/5 sm:px-5">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1fr_1.3fr_auto] gap-3 items-end">
           <CampoFiltro rotulo="Mês" id="mes-dashboard" icone={<><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5" aria-hidden><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M8 3v4M16 3v4M3 10h18" /></svg></>}>
@@ -358,12 +352,31 @@ function Dashboard({ resumo, acoes, ciclos, cicloEfetivo, filtros, onFiltrosChan
         </div>
       </section>
 
+      <div className="mb-4 rounded-3xl bg-[#E8F5EC] p-3 ring-1 ring-black/5">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_1.5fr]">
+      <AlcancePrograma municipios={municipios} />
+      <MapaMunicipios municipios={municipios} escolas={escolasFiltradas} />
+      </div>
+      </div>
+
+<div className="mb-4 rounded-3xl p-3 ring-1 ring-black/5 [&>section]:mb-0" style={{ background: "#FBE9F1" }}>
       <AcoesPedagogicasDoCiclo
         acoes={resumo.por_acao ?? []}
         semAcao={resumo.sem_acao ?? 0}
         selecionada={filtros.acao}
         onSelecionar={(acao) => onFiltrosChange({ ...filtros, acao })}
       />
+      </div>
+
+      <GaleriaRecente nomeMunicipio={(id) => String(municipios.find((m) => String(m.id) === String(id))?.nome ?? "")} />
+
+      <div className="mb-4 rounded-3xl p-3 ring-1 ring-black/5 [&>section]:mb-0" style={{ background: "#EFE9F8" }}>
+      <AtencaoProgresso pendentes={indicadores.documentos_pendentes} parte="andamento" />
+      </div>
+
+      <div className="mb-4 rounded-3xl p-3 ring-1 ring-black/5 [&>section]:mb-0" style={{ background: "#FFEFE0" }}>
+      <AtencaoProgresso pendentes={indicadores.documentos_pendentes} parte="atencao" />
+      </div>
 
     </div>
   );

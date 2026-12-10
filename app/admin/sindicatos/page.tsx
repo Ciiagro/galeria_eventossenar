@@ -3,10 +3,24 @@
 import { useEffect, useMemo, useState } from "react";
 import { TituloPagina, Indicador } from "@/components/TituloPagina";
 import { AdminGuard } from "@/components/AdminGuard";
-import { SearchIcon } from "@/components/icons";
-import { MenuAcoes, Pilula, RodapeTabela, Th, ordenar, type Ordem } from "@/components/TabelaCoordenadores";
+import { AlertIcon, BuildingIcon, CheckIcon, MailIcon, MapPinIcon, SearchIcon, UserIcon } from "@/components/icons";
+
+import { MenuAcoes, RodapeTabela, Th, ordenar, type Ordem } from "@/components/TabelaCoordenadores";
 import { apiGet, apiPost } from "@/lib/api";
 import { mascaraCpf } from "@/lib/mascaras";
+
+// selo de situação com ícone (o Pilula compartilhado fica como está, porque outras telas usam)
+function SeloSituacao({ texto, fundo, cor, icone }: { texto: string; fundo: string; cor: string; icone: React.ReactNode }) {
+  return <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold" style={{ background: fundo, color: cor }}>{icone}{texto}</span>;
+}
+// cartão de identidade pequeno, para a linha do CPF
+function CpfIcon({ className = "h-3.5 w-3.5" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
+      <rect x="2.5" y="5" width="19" height="14" rx="2.5" /><circle cx="8.5" cy="11" r="2" /><path d="M5.5 16c.5-1.6 1.7-2.4 3-2.4s2.5.8 3 2.4M14.5 10h4M14.5 13.5h3" />
+    </svg>
+  );
+}
 
 type Linha = {
   id: number; nome: string; regiao_faec: string | null; regiao_sebrae: string | null; presidente_nome: string | null;
@@ -78,7 +92,11 @@ function Pagina() {
 
   const pil = (l: Linha) => {
     const s = situacaoDe(l);
-    return s === "pronto" ? <Pilula texto="Pronto" fundo="#E3F4EA" cor="#17613B" /> : s === "cpf" ? <Pilula texto="Falta o CPF" fundo="#FFF3CC" cor="#6E4B00" /> : <Pilula texto="Sem presidente" fundo="#EFEDE4" cor="#4A453A" />;
+    return s === "pronto"
+      ? <SeloSituacao texto="Pronto" fundo="#E3F4EA" cor="#17613B" icone={<CheckIcon className="h-3.5 w-3.5" />} />
+      : s === "cpf"
+        ? <SeloSituacao texto="Falta o CPF" fundo="#FFF3CC" cor="#6E4B00" icone={<AlertIcon className="h-3.5 w-3.5" />} />
+        : <SeloSituacao texto="Sem presidente" fundo="#EFEDE4" cor="#4A453A" icone={<UserIcon className="h-3.5 w-3.5" />} />;
   };
 
   return (
@@ -130,16 +148,22 @@ function Pagina() {
                     {filtrada.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA).map((l) => (
                       <tr key={l.id} className="transition-colors hover:bg-[#F1F8F3]">
                         <td className="px-4 py-3 align-middle">
-                          <div className="font-bold text-brand-dark">{l.nome}</div>
-                          <div className="text-xs text-brand-dark/65">{l.regiao_faec ?? "—"}</div>
+                          <div className="flex items-center gap-3">
+                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#D3EFDD] text-[#1E6B45]" aria-hidden><MapPinIcon className="h-5 w-5" /></span>
+                            <div>
+                              <div className="font-bold text-brand-dark">{l.nome}</div>
+                              <div className="text-xs text-brand-dark/65">{l.regiao_faec ?? "—"}</div>
+                            </div>
+                          </div>
                         </td>
                         <td className="px-4 py-3 align-middle">
                           <div className="font-semibold text-brand-dark">{l.presidente_nome ?? "—"}</div>
-                          <div className="text-xs text-brand-dark/65">{l.sindicato_nome ? `Sindicato Rural de ${l.sindicato_nome}` : "—"}</div>
+                          <div className="flex items-center gap-1.5 text-xs text-brand-dark/65"><BuildingIcon className="h-3.5 w-3.5 shrink-0 text-[#1E6B45]" />{l.sindicato_nome ? `Sindicato Rural de ${l.sindicato_nome}` : "—"}</div>
                         </td>
                         <td className="px-4 py-3 align-middle">
-                          <div className="text-brand-dark [overflow-wrap:anywhere]">{emailEfetivo(l) ?? "—"}</div>
-                          <div className="text-xs text-brand-dark/65">
+                          <div className="flex items-center gap-1.5 text-brand-dark [overflow-wrap:anywhere]"><MailIcon className="h-4 w-4 shrink-0 text-[#1E6B45]" />{emailEfetivo(l) ?? "—"}</div>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-brand-dark/65">
+                            <CpfIcon className="h-3.5 w-3.5 shrink-0 text-[#1E6B45]" />
                             {l.cpf_termo ? `CPF ${mascaraCpf(l.cpf_termo)}` : "CPF não informado"}
                             {emailsDe(l).length > 1 && !l.email_termo && <span className="ml-2 font-semibold text-[#6E4B00]">· {emailsDe(l).length} e-mails: escolha um</span>}
                           </div>

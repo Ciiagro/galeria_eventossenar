@@ -19,6 +19,12 @@ const CAMPO_FORM =
 const CAMPO =
   "w-full rounded-lg border border-black/10 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-light/30";
 
+function TelefoneMiniIcon({ className = "w-4 h-4" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M22 16.9v3a2 2 0 01-2.2 2 19.8 19.8 0 01-8.6-3.1 19.5 19.5 0 01-6-6A19.8 19.8 0 012.1 4.2 2 2 0 014.1 2h3a2 2 0 012 1.7c.1 1 .4 1.9.7 2.8a2 2 0 01-.5 2.1L8.1 9.9a16 16 0 006 6l1.3-1.3a2 2 0 012.1-.4c.9.3 1.8.6 2.8.7a2 2 0 011.7 2z" /></svg>
+  );
+}
+
 export default function ResponsaveisPageGuarded() {
   return (
     <AdminGuard>
@@ -727,10 +733,10 @@ ${tabelaEscolas}
                               </div>
                             </td>
                             <td className="px-4 py-3.5">
-                              <span className="block whitespace-nowrap text-brand-dark">{c.email}</span>
-                              <span className="block whitespace-nowrap text-xs text-brand-dark/65">{c.telefone1 ?? "—"}</span>
+                              <span className="flex items-center gap-1.5 whitespace-nowrap text-brand-dark"><MailIcon className="h-4 w-4 shrink-0 text-brand-light" />{c.email}</span>
+                              <span className="flex items-center gap-1.5 whitespace-nowrap text-xs text-brand-dark/65"><TelefoneMiniIcon className="h-3.5 w-3.5 shrink-0 text-brand-light" />{c.telefone1 ? mascaraTelefone(c.telefone1) : "—"}</span>
                             </td>
-                            <td className="whitespace-nowrap px-4 py-3.5 font-medium">{c.municipio_nome ?? "—"}</td>
+                            <td className="whitespace-nowrap px-4 py-3.5 font-medium"><span className="inline-flex items-center gap-1.5"><MapPinIcon className="h-4 w-4 shrink-0 text-brand-light" />{c.municipio_nome ?? "—"}</span></td>
                             <td className="px-4 py-3.5"><span className="inline-block whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold" style={{ background: st.fundo, color: st.cor }} title={`Adesão: ${st.texto}`}>{st.texto}</span></td>
                             <td className="px-4 py-3.5">
                               {sit(c.user_id)?.ativo === false
@@ -788,10 +794,10 @@ ${tabelaEscolas}
                             </div>
                           </td>
                           <td className="px-4 py-3.5">
-                            <span className="block whitespace-nowrap text-brand-dark">{d.email}</span>
-                            <span className="block whitespace-nowrap text-xs text-brand-dark/65">{d.telefone1 ?? "—"}</span>
+                            <span className="flex items-center gap-1.5 whitespace-nowrap text-brand-dark"><MailIcon className="h-4 w-4 shrink-0 text-brand-light" />{d.email}</span>
+                            <span className="flex items-center gap-1.5 whitespace-nowrap text-xs text-brand-dark/65"><TelefoneMiniIcon className="h-3.5 w-3.5 shrink-0 text-brand-light" />{d.telefone1 ? mascaraTelefone(d.telefone1) : "—"}</span>
                           </td>
-                          <td className="whitespace-nowrap px-4 py-3.5 font-medium">{d.municipio_nome ?? "—"}</td>
+                          <td className="whitespace-nowrap px-4 py-3.5 font-medium"><span className="inline-flex items-center gap-1.5"><MapPinIcon className="h-4 w-4 shrink-0 text-brand-light" />{d.municipio_nome ?? "—"}</span></td>
                           <td className="px-4 py-3.5"><Pilula texto={d.substituido ? "Substituído" : "Desativado"} fundo="#F8E1DF" cor="#9B2C25" /></td>
                           <td className="whitespace-nowrap px-4 py-3.5 font-medium">{d.desativado_em ? dataCurta(d.desativado_em) : "—"}</td>
                           <td className="whitespace-nowrap px-4 py-3.5 font-medium">{d.created_at ? dataCurta(d.created_at) : "—"}</td>
@@ -856,10 +862,10 @@ ${tabelaEscolas}
                             </div>
                           </td>
                           <td className="px-4 py-3.5">
-                            <span className="block whitespace-nowrap text-brand-dark">{municipio.responsavel_email}</span>
-                            <span className="block whitespace-nowrap text-xs text-brand-dark/65">{x?.telefone1 || "—"}</span>
+                            <span className="flex items-center gap-1.5 whitespace-nowrap text-brand-dark"><MailIcon className="h-4 w-4 shrink-0 text-brand-light" />{municipio.responsavel_email}</span>
+                            <span className="flex items-center gap-1.5 whitespace-nowrap text-xs text-brand-dark/65"><TelefoneMiniIcon className="h-3.5 w-3.5 shrink-0 text-brand-light" />{x?.telefone1 ? mascaraTelefone(x.telefone1) : "—"}</span>
                           </td>
-                          <td className="whitespace-nowrap px-4 py-3.5 font-medium">{municipio.nome}</td>
+                          <td className="whitespace-nowrap px-4 py-3.5 font-medium"><span className="inline-flex items-center gap-1.5"><MapPinIcon className="h-4 w-4 shrink-0 text-brand-light" />{municipio.nome}</span></td>
                           <td className="px-4 py-3.5">
                             {!ativo ? <Pilula texto="Desativado" fundo="#F8E1DF" cor="#9B2C25" />
                               : x?.compromisso_em && x?.adesao_assinada ? <Pilula texto="Ativo" fundo="#E3F4EA" cor="#17613B" />
@@ -924,8 +930,8 @@ ${tabelaEscolas}
                 <Campo rotulo="CPF" valor={x?.cpf ? mascaraCpf(x.cpf) : null} Icone={DocIcon} />
                 <Campo rotulo="RG" valor={x?.rg} Icone={DocIcon} />
                 <Campo rotulo="Município" valor={m.nome} Icone={MapPinIcon} />
-                <Campo rotulo="Telefone 1" valor={x?.telefone1} Icone={TelefoneIcon} />
-                {x?.telefone2 ? <Campo rotulo="Telefone 2" valor={x.telefone2} Icone={TelefoneIcon} /> : null}
+                <Campo rotulo="Telefone 1" valor={x?.telefone1 ? mascaraTelefone(x.telefone1) : x?.telefone1} Icone={TelefoneIcon} />
+                {x?.telefone2 ? <Campo rotulo="Telefone 2" valor={mascaraTelefone(x.telefone2)} Icone={TelefoneIcon} /> : null}
               </div>
               {historico && historico.length > 1 && (
                 <div className="mt-5">
@@ -1056,8 +1062,8 @@ ${tabelaEscolas}
                 <Campo rotulo="CPF" valor={c.cpf ? mascaraCpf(c.cpf) : null} />
                 <Campo rotulo="RG" valor={x?.rg} />
                 <Campo rotulo="Município" valor={c.municipio_nome} />
-                <Campo rotulo="Telefone 1" valor={c.telefone1} />
-                <Campo rotulo="Telefone 2" valor={x?.telefone2 ?? c.telefone2} />
+                <Campo rotulo="Telefone 1" valor={c.telefone1 ? mascaraTelefone(c.telefone1) : c.telefone1} />
+                <Campo rotulo="Telefone 2" valor={(() => { const t = x?.telefone2 ?? c.telefone2; return t ? mascaraTelefone(t) : t; })()} />
                 <Campo rotulo="Cadastrado em" valor={dataCurta(c.cadastrado_em)} />
               </div>
               <div className="mt-5 flex flex-wrap gap-2">

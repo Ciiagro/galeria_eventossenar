@@ -61,6 +61,7 @@ function PainelAprovacao({ fixo }: { fixo: "acao" | "documento" }) {
   const [filtroTipo, setFiltroTipo] = useState("");
   const grupo = fixo; // "documento" = Relatórios (PDF); "acao" = Ações Pedagógicas (imagens/vídeos)
   const [busca, setBusca] = useState("");
+  const [filtroApoiadorNome, setFiltroApoiadorNome] = useState("");
   const [filtroApoio, setFiltroApoio] = useState<"" | "nao" | "sim" | "visita">(""); // só relatórios (PDF): já validados pelo Apoiador de Relatórios?
 
   // Interação
@@ -164,11 +165,12 @@ function PainelAprovacao({ fixo }: { fixo: "acao" | "documento" }) {
         noCicloEMes(doc, filtroCiclo, ciclos, filtroMes) &&
         (!filtroApoio ||
           (filtroApoio === "visita" ? doc.origem === "visita" : doc.origem !== "visita" && (filtroApoio === "sim") === Boolean(doc.analise_status))) &&
+        (!filtroApoiadorNome || doc.analise_por_nome === filtroApoiadorNome || Boolean(doc.apoio_relatorios_nomes?.includes(filtroApoiadorNome))) &&
         (!termo ||
           [doc.descricao, doc.acao_evento, doc.acoes_pedagogicas?.nome, doc.subtipo, doc.tipos_documento?.nome, doc.escolas?.nome, doc.responsavel_nome, nomeMunicipio(doc.municipio_id)]
             .some((v) => normalizar(v).includes(termo)))
     );
-  }, [documentos, grupo, filtroCiclo, ciclos, filtroMes, busca, nomeMunicipio, filtroApoio]);
+  }, [documentos, grupo, filtroCiclo, ciclos, filtroMes, busca, nomeMunicipio, filtroApoio, filtroApoiadorNome]);
 
   const contagem = useMemo(
     () => ({
@@ -204,7 +206,12 @@ function PainelAprovacao({ fixo }: { fixo: "acao" | "documento" }) {
   const pendentesForaDoPeriodo = (documentos ?? []).filter(
     (d) => d.status === "pendente" && !noCicloEMes(d, filtroCiclo, ciclos, filtroMes)
   ).length;
-  const temFiltro = Boolean(!cicloPadrao || filtroMes || filtroMunicipio || filtroTipo || filtroApoio || busca.trim());
+  const nomesApoiadores = useMemo(() => {
+    const nomes = new Set<string>();
+    (documentos ?? []).forEach((d) => { if (d.analise_por_nome) nomes.add(d.analise_por_nome); (d.apoio_relatorios_nomes ?? []).forEach((n: string) => nomes.add(n)); });
+    return Array.from(nomes).sort((a, b) => a.localeCompare(b, "pt-BR"));
+  }, [documentos]);
+  const temFiltro = Boolean(!cicloPadrao || filtroMes || filtroMunicipio || filtroTipo || filtroApoio || filtroApoiadorNome || busca.trim());
 
   useEffect(() => {
     setSelecionado((i) => Math.min(i, Math.max(0, itensDaPagina.length - 1)));
@@ -351,9 +358,9 @@ function PainelAprovacao({ fixo }: { fixo: "acao" | "documento" }) {
 
         {/* Filtros */}
         <BarraFiltros
-          colunas={grupo === "documento" ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1.3fr_1.5fr]" : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1.2fr_1.2fr_1.5fr]"}
+          colunas={grupo === "documento" ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1.3fr_1.5fr_1.7fr]" : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1.1fr_1.1fr_1.4fr_1.6fr]"}
           mostrarLimpar={temFiltro}
-          onLimpar={() => { setFiltroCiclo(null); setFiltroMes(""); setFiltroMunicipio(""); setFiltroTipo(""); setFiltroApoio(""); setBusca(""); }}
+          onLimpar={() => { setFiltroCiclo(null); setFiltroMes(""); setFiltroMunicipio(""); setFiltroTipo(""); setFiltroApoio(""); setFiltroApoiadorNome(""); setBusca(""); }}
         >
           <CampoBusca value={busca} onChange={setBusca} placeholder="Buscar escola, ação pedagógica, município..." />
           <select value={filtroMes} onChange={(e) => setFiltroMes(e.target.value)} className={CLASSE_SELECT}>
@@ -363,6 +370,10 @@ function PainelAprovacao({ fixo }: { fixo: "acao" | "documento" }) {
           <select value={filtroMunicipio} onChange={(e) => setFiltroMunicipio(e.target.value)} className={CLASSE_SELECT}>
             <option value="">Todos os municípios</option>
             {municipiosPrograma.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
+          </select>
+          <select value={filtroApoiadorNome} onChange={(e) => setFiltroApoiadorNome(e.target.value)} className={CLASSE_SELECT}>
+            <option value="">Todos os apoiadores</option>
+            {nomesApoiadores.map((n) => <option key={n} value={n}>{n}</option>)}
           </select>
           {(
             <select value={filtroApoio} onChange={(e) => setFiltroApoio(e.target.value as "" | "nao" | "sim" | "visita")} className={CLASSE_SELECT}>
@@ -679,7 +690,7 @@ function LinhaCompacta(p: CartaoProps) {
           {doc.analise_obs && (
             <button type="button" title="Ver observação do analista" aria-label="Ver observação do analista" aria-expanded={obsAberta}
               onClick={(e) => { e.stopPropagation(); setObsAberta((v) => !v); }}
-              className={`${btn} w-8 border border-black/10 px-0 ${obsAberta ? "bg-[#FFF3CC] text-[#6B4000]" : "bg-white text-brand-dark/70 hover:bg-black/5"}`}>
+              className={`${btn} w-8 border px-0 ${obsAberta ? "border-[#E0A800] bg-[#FFE082] text-[#6B4000]" : "border-[#F0C94A] bg-[#FFF3CC] text-[#6B4000] hover:bg-[#FFE9A6]"}`}>
               💬
             </button>
           )}
@@ -688,8 +699,8 @@ function LinhaCompacta(p: CartaoProps) {
             {status.texto}
           </span>
           {!doc.arquivado && doc.status !== "aprovado" && (validaApoio(doc) || doc.analise_por_nome || doc.apoio_relatorios_nomes?.length) ? (
-            <span className="max-w-full truncate text-xs text-brand-dark/75" title="Apoiador de Relatórios">
-              Apoiador: <strong className="font-bold text-brand-dark">{doc.analise_por_nome || (doc.apoio_relatorios_nomes?.length ? doc.apoio_relatorios_nomes.join(", ") : "Sem apoiador definido")}</strong>
+            <span className="max-w-full truncate text-[0.8125rem] font-medium text-[#6B4C8A]" title="Apoiador de Relatórios">
+              Apoiador: <strong className="font-bold text-[#4B2A75]">{doc.analise_por_nome || (doc.apoio_relatorios_nomes?.length ? doc.apoio_relatorios_nomes.join(", ") : "Sem apoiador definido")}</strong>
             </span>
           ) : null}
           </div>

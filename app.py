@@ -3322,7 +3322,24 @@ def municipios_numeros():
     try:
         db = get_client()
         _prof, _alu, por_municipio = _totais_professores_alunos(db, _ciclo_ativo_id(db))
-        return jsonify({"por_municipio": por_municipio})
+        # totais gerais do sistema para a faixa do painel: coordenadores e apoiadores ativos
+        try:
+            perfis = fetch_all(lambda: db.table("perfis").select("id, role, ativo").order("id"))
+        except Exception:  # noqa: BLE001 - coluna ativo ainda não criada
+            perfis = fetch_all(lambda: db.table("perfis").select("id, role").order("id"))
+        ativos = [p for p in perfis if p.get("ativo") is not False]
+        inativos = {p["id"] for p in perfis if p.get("ativo") is False}
+        cadastros = [c for c in fetch_all(lambda: db.table("coordenadores_cadastro").select("user_id, municipio_id").order("user_id")) if c.get("municipio_id")]
+        coordenadores = sum(1 for c in cadastros if c["user_id"] not in inativos)
+        coordenadores_desativados = sum(1 for c in cadastros if c["user_id"] in inativos)
+        desativados_relatorios = sum(1 for p in perfis if p.get("ativo") is False and p.get("role") == "apoiador_relatorios")
+        desativados_visitas = sum(1 for p in perfis if p.get("ativo") is False and p.get("role") == "apoiador_visitas")
+        apoiadores_relatorios = sum(1 for p in ativos if p.get("role") == "apoiador_relatorios")
+        apoiadores_visitas = sum(1 for p in ativos if p.get("role") == "apoiador_visitas")
+        return jsonify({"por_municipio": por_municipio, "coordenadores": coordenadores,
+                        "apoiadores_relatorios": apoiadores_relatorios, "apoiadores_visitas": apoiadores_visitas,
+                        "coordenadores_desativados": coordenadores_desativados,
+                        "apoiadores_relatorios_desativados": desativados_relatorios, "apoiadores_visitas_desativados": desativados_visitas})
     except Exception as e:  # noqa: BLE001
         return jsonify({"error": str(e)}), 500
 
@@ -5400,15 +5417,27 @@ def certificado_status():
 
 
 
+def _alcance_certificados(user, jwt):
+    """Quem lida com os certificados: (permitido, municipios). Administrador vê todos (municipios=None);
+    o Apoiador de Relatórios só os municípios aos quais está vinculado."""
+    if require_admin(jwt, user):
+        return True, None
+    perfil = carregar_perfil(user)
+    if perfil.get("role") == "apoiador_relatorios":
+        return True, {int(m) for m in (perfil.get("municipios_ids") or [])}
+    return False, None
+
+
 @app.get("/api/admin/certificados")
 def certificados_admin():
-    """Administrador: situação das 4 formações de cada coordenador e dados para emitir o certificado."""
+    """Administrador (todos) ou Apoiador de Relatórios (só os municípios dele): situação das 4 formações de cada coordenador."""
     auth = require_user()
     if not auth:
         return jsonify({"error": "Não autenticado"}), 401
     user, jwt = auth
-    if not require_admin(jwt, user):
-        return jsonify({"error": "Apenas administradores."}), 403
+    permitido, meus_municipios = _alcance_certificados(user, jwt)
+    if not permitido:
+        return jsonify({"error": "Apenas administradores ou apoiadores de relatórios."}), 403
     try:
         db = get_client()
         ciclo_id = _com_tentativas(lambda: _ciclo_ativo_id(db))
@@ -5420,7 +5449,8 @@ def certificados_admin():
         except Exception:  # noqa: BLE001 - coluna ativo ainda não criada
             inativos = set()
         cads = [c for c in fetch_all(lambda: db.table("coordenadores_cadastro").select("user_id, nome, email, municipio_id").order("user_id"))
-                if c.get("municipio_id") and c["user_id"] not in inativos]
+                if c.get("municipio_id") and c["user_id"] not in inativos
+                and (meus_municipios is None or int(c["municipio_id"]) in meus_municipios)]
         liberados = _cert_liberados(db, ciclo_id)
         nomes_mun = {m["id"]: m["nome"] for m in fetch_all(lambda: db.table("municipios").select("id, nome").order("id"))}
         nomes_docs = [f"{t} - {n}" for n, _a, _p in _FORMACOES_PROJETO for t in ("Relatório de Formação", "Lista de Presença")]
@@ -5451,13 +5481,15 @@ def certificados_admin():
 
 @app.post("/api/admin/certificados/liberar")
 def certificado_liberar():
-    """Administrador libera (ou retira a liberação) do certificado de um coordenador. Só libera com as 4 formações concluídas."""
+    """Administrador (qualquer coordenador) ou Apoiador de Relatórios (só os dos municípios dele) libera ou retira a liberação
+    do certificado. Só libera com as 4 formações concluídas."""
     auth = require_user()
     if not auth:
         return jsonify({"error": "Não autenticado"}), 401
     user, jwt = auth
-    if not require_admin(jwt, user):
-        return jsonify({"error": "Apenas administradores."}), 403
+    permitido, meus_municipios = _alcance_certificados(user, jwt)
+    if not permitido:
+        return jsonify({"error": "Apenas administradores ou apoiadores de relatórios."}), 403
     body = request.get_json(force=True, silent=True) or {}
     coord_id = body.get("user_id")
     if not coord_id:
@@ -5467,8 +5499,10 @@ def certificado_liberar():
         ciclo_id = _com_tentativas(lambda: _ciclo_ativo_id(db))
         if not ciclo_id:
             return jsonify({"error": "Não há edição ativa."}), 400
+        cad = (_com_tentativas(lambda: db.table("coordenadores_cadastro").select("municipio_id").eq("user_id", coord_id).limit(1).execute()).data or [{}])[0]
+        if meus_municipios is not None and (not cad.get("municipio_id") or int(cad["municipio_id"]) not in meus_municipios):
+            return jsonify({"error": "Este coordenador não é de um município ao qual você está vinculado."}), 403
         if body.get("liberar", True):
-            cad = (_com_tentativas(lambda: db.table("coordenadores_cadastro").select("municipio_id").eq("user_id", coord_id).limit(1).execute()).data or [{}])[0]
             nomes_docs = [f"{t} - {n}" for n, _a, _p in _FORMACOES_PROJETO for t in ("Relatório de Formação", "Lista de Presença")]
             ok = set()
             if cad.get("municipio_id"):
@@ -5833,6 +5867,36 @@ def documentos_novos():
             return jsonify({"novos": sum(1 for l in linhas if _eh_pdf(l) == (tipo == "relatorios"))})
         r = db.table("documentos").select("id", count="exact").gt("created_at", desde).limit(1).execute()
         return jsonify({"novos": int(r.count or 0)})
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"error": str(e)}), 500
+
+
+@app.get("/api/admin/pendentes-validacao")
+def pendentes_validacao():
+    """Quantos envios aguardam validação, separados em relatórios/documentos (PDF) e ações pedagógicas (imagens e vídeos)."""
+    auth = require_user()
+    if not auth:
+        return jsonify({"error": "Não autenticado"}), 401
+    user, jwt = auth
+    if not require_admin(jwt, user):
+        return jsonify({"error": "Apenas administradores."}), 403
+    try:
+        db = get_client()
+        ciclo_id = _com_tentativas(lambda: _ciclo_ativo_id(db))
+        def consulta():
+            q = db.table("documentos").select("id, ciclo_id, arquivado, acoes_pedagogicas(exige_pdf)").eq("status", "pendente").order("id")
+            return q
+        linhas = fetch_all(consulta)
+        relatorios = acoes = 0
+        for l in linhas:
+            if l.get("arquivado") or (ciclo_id and l.get("ciclo_id") and l["ciclo_id"] != ciclo_id):
+                continue
+            ap = l.get("acoes_pedagogicas")
+            if isinstance(ap, dict) and ap.get("exige_pdf"):
+                relatorios += 1
+            else:
+                acoes += 1
+        return jsonify({"relatorios": relatorios, "acoes": acoes})
     except Exception as e:  # noqa: BLE001
         return jsonify({"error": str(e)}), 500
 
