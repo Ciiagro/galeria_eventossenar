@@ -7,7 +7,7 @@ import { supabaseBrowser } from "@/lib/supabaseBrowserClient";
 import { esquecerPerfilSalvo, usePerfil } from "@/lib/usePerfil";
 import { BellIcon, LogoutIcon, ImageIcon, MapPinIcon, ChevronDownIcon, FileTextIcon, CheckIcon, UserIcon, MegaphoneIcon, BuildingIcon } from "@/components/icons";
 import { montarLinks, linkAtivo, CORES_ICONES } from "@/lib/menu";
-import { apiGet, apiGetCache, ROTULO_PAPEL } from "@/lib/api";
+import { apiGet, apiGetCache, ROTULO_PAPEL, Documento, ehDocumentoPdf } from "@/lib/api";
 import { FotoCoordenador } from "@/components/FotoCoordenador";
 import { FaixaValores, LogoValores } from "@/components/Sol";
 import { Estrela } from "@/components/Desenhos";
@@ -33,14 +33,19 @@ export function Sidebar() {
   const { perfil, carregando: carregandoPerfil } = usePerfil();
   const { ativo: cicloAtivo } = useCiclos();
   // Apoiador de Relatórios: contador de documentos esperando análise ao lado do item do menu
-  const [paraAnalisar, setParaAnalisar] = useState(0);
+  const [paraAnalisar, setParaAnalisar] = useState({ documento: 0, acao: 0 });
   const ehApoioRelatorios = perfil?.role === "apoiador_relatorios";
   useEffect(() => {
-    if (!ehApoioRelatorios) { setParaAnalisar(0); return; }
+    if (!ehApoioRelatorios) { setParaAnalisar({ documento: 0, acao: 0 }); return; }
     let montado = true;
     function atualizar() {
       if (document.hidden) return;
-      apiGet("/api/analise/pendentes").then((r) => { if (montado) setParaAnalisar(r.para_analisar ?? 0); }).catch(() => null);
+      apiGet("/api/documentos?fila_analise=1").then((lista: Documento[]) => {
+        if (!montado) return;
+        const abertos = lista.filter((d) => !d.arquivado && !d.analise_status);
+        const doc = abertos.filter((d) => ehDocumentoPdf(d)).length;
+        setParaAnalisar({ documento: doc, acao: abertos.length - doc });
+      }).catch(() => null);
     }
     atualizar();
     const intervalo = window.setInterval(atualizar, 60000);
@@ -253,9 +258,9 @@ export function Sidebar() {
                   <Icon className="h-[18px] w-[18px]" />
                 </span>
                 {label}
-                {href === "/analise" && paraAnalisar > 0 && (
-                  <span className="ml-auto rounded-full bg-status-pendente px-2 py-0.5 text-xs font-bold text-white" title={`${paraAnalisar} para analisar`}>
-                    {paraAnalisar}
+                {(href === "/analise" || href === "/analise/acoes") && (href === "/analise" ? paraAnalisar.documento : paraAnalisar.acao) > 0 && (
+                  <span className="ml-auto rounded-full bg-status-pendente px-2 py-0.5 text-xs font-bold text-white" title={`${href === "/analise" ? paraAnalisar.documento : paraAnalisar.acao} para analisar`}>
+                    {href === "/analise" ? paraAnalisar.documento : paraAnalisar.acao}
                   </span>
                 )}
                 {href === "/admin/termo-adesao" && termosParaAnalisar > 0 && (

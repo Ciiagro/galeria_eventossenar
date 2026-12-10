@@ -82,7 +82,8 @@ export function montarLinks(perfil: Perfil | null): LinkMenu[] {
   const linkAnalise: LinkMenu[] =
     perfil?.role === "apoiador_relatorios"
       ? [
-          { href: "/analise", label: "Análise de documentos", Icon: ClipboardListIcon },
+          { href: "/analise", label: "Relatórios", Icon: ClipboardListIcon },
+          { href: "/analise/acoes", label: "Ações Pedagógicas", Icon: ImageIcon },
           { href: "/admin/certificados", label: "Certificados", Icon: AwardIcon },
         ]
       : [];
