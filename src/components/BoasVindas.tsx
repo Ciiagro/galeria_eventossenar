@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { apiGet } from "@/lib/api";
 import { usePerfil } from "@/lib/usePerfil";
+import { MegaphoneIcon, FileTextIcon, ClipboardListIcon, AwardIcon, CalendarIcon } from "@/components/icons";
 
 // Faixa de abertura do painel: cumprimenta e diz, numa frase, por onde começar o dia.
 export function BoasVindas({ pendentes }: { pendentes: number }) {
@@ -44,10 +45,24 @@ export function BoasVindas({ pendentes }: { pendentes: number }) {
         <p className="mt-1 text-sm font-medium text-white/90 sm:text-base">{resumo}</p>
       </div>
       {destino && (
-        <Link href={destino.href} className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-sm font-extrabold text-[#0A6B36] shadow-md transition hover:-translate-y-0.5 hover:bg-white/90">
+        <Link href={destino.href} className="inline-flex items-center gap-2 rounded-xl bg-[#FFC83D] px-5 py-2.5 text-sm font-extrabold text-[#4A3300] shadow-md transition hover:-translate-y-0.5 hover:bg-[#FFD35E]">
           {destino.texto} <span aria-hidden>→</span>
         </Link>
       )}
+      <nav aria-label="Atalhos" className="grid basis-full grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        {[
+          { href: "/comunicados", t: "Novo comunicado", Icone: MegaphoneIcon },
+          { href: "/admin/termo-adesao", t: "Termos de adesão", Icone: FileTextIcon },
+          { href: "/admin/pendencias", t: "Relatórios", Icone: ClipboardListIcon },
+          { href: "/admin/certificados", t: "Certificados", Icone: AwardIcon },
+          { href: "/admin/entregas", t: "Entregas", Icone: CalendarIcon },
+        ].map((l) => (
+          <Link key={l.href} href={l.href} className="group flex items-center gap-3 rounded-xl bg-white/95 px-4 py-3 text-sm font-extrabold text-[#0A6B36] shadow-sm transition hover:-translate-y-0.5 hover:bg-white hover:shadow-md">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#E3F4EA] text-[#12A04A] transition group-hover:bg-[#12A04A] group-hover:text-white"><l.Icone className="h-5 w-5" /></span>
+            {l.t}
+          </Link>
+        ))}
+      </nav>
     </section>
   );
 }

@@ -20,12 +20,16 @@ const rotulo = (nome: string) => nome.replace("Relatório de Formação", "Relat
 export function AtencaoProgresso({ pendentes, parte = "ambos" }: { pendentes: number; parte?: "ambos" | "atencao" | "andamento" }) {
   const [dados, setDados] = useState<Entregas | null>(null);
   const [termos, setTermos] = useState(0);
+  const [certProntos, setCertProntos] = useState(0);
   const [pend, setPend] = useState<{ relatorios: number; acoes: number } | null>(null);
 
   useEffect(() => {
     let montado = true;
     apiGet("/api/admin/entregas").then((r) => { if (montado) setDados(r); }).catch(() => null);
     apiGet("/api/admin/pendentes-validacao").then((r) => { if (montado && r && typeof r.relatorios === "number") setPend({ relatorios: r.relatorios, acoes: r.acoes ?? 0 }); }).catch(() => null);
+    apiGet("/api/admin/certificados")
+      .then((r) => { if (montado) setCertProntos((r?.coordenadores ?? []).filter((c: { pode_liberar?: boolean; liberado?: boolean }) => c.pode_liberar && !c.liberado).length); })
+      .catch(() => null);
     apiGet("/api/admin/adesoes")
       .then((r) => { if (montado && Array.isArray(r)) setTermos(r.filter((a: { status?: string }) => a.status === "enviada").length); })
       .catch(() => null);
@@ -85,6 +89,7 @@ export function AtencaoProgresso({ pendentes, parte = "ambos" }: { pendentes: nu
           { n: pend.acoes, texto: pend.acoes === 1 ? "ação pedagógica aguardando validação" : "ações pedagógicas aguardando validação", href: "/admin/acoes-pedagogicas", fundo: "#FDE2E2", cor: "#9B1C1C" },
         ]
       : [{ n: pendentes, texto: pendentes === 1 ? "envio aguardando validação" : "envios aguardando validação", href: "/admin/pendencias", fundo: "#FDE2E2", cor: "#9B1C1C" }]),
+    { n: certProntos, texto: certProntos === 1 ? "coordenador pronto para receber o certificado" : "coordenadores prontos para receber o certificado", href: "/admin/certificados", fundo: "#DDF3E4", cor: "#17613B" },
     { n: termos, texto: termos === 1 ? "termo de adesão para analisar" : "termos de adesão para analisar", href: "/admin/termo-adesao", fundo: "#FFE8D1", cor: "#9A3B00" },
     { n: analise?.nomesAtraso.length ?? 0, texto: ((analise?.nomesAtraso.length ?? 0) === 1 ? "município com envio vencido" : "municípios com envio vencido") + ` · ${analise?.pctMunAtraso ?? 0}% dos participantes`, detalhe: lista(analise?.nomesAtraso ?? []), href: "/admin/entregas", fundo: "#FFF1CC", cor: "#7A5200" },
     { n: analise?.nomesSemNada.length ?? 0, texto: (analise?.nomesSemNada.length ?? 0) === 1 ? "município sem nenhum envio" : "municípios sem nenhum envio", detalhe: lista(analise?.nomesSemNada ?? []), href: "/admin/entregas", fundo: "#E2EFFB", cor: "#0F4C85" },

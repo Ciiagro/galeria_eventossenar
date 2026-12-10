@@ -5901,6 +5901,42 @@ def pendentes_validacao():
         return jsonify({"error": str(e)}), 500
 
 
+@app.get("/api/admin/atividade-recente")
+def atividade_recente():
+    """Os últimos envios recebidos (para a lista "Atividade recente" do painel do administrador)."""
+    auth = require_user()
+    if not auth:
+        return jsonify({"error": "Não autenticado"}), 401
+    user, jwt = auth
+    if not require_admin(jwt, user):
+        return jsonify({"error": "Apenas administradores."}), 403
+    try:
+        db = get_client()
+        linhas = _com_tentativas(lambda: db.table("documentos").select(
+            "id, created_at, municipio_id, subtipo, status, escolas(nome), acoes_pedagogicas(nome, exige_pdf)"
+        ).order("created_at", desc=True).limit(6).execute()).data or []
+        ids = list({l["municipio_id"] for l in linhas if l.get("municipio_id")})
+        nomes = {}
+        if ids:
+            nomes = {m["id"]: m["nome"] for m in (db.table("municipios").select("id, nome").in_("id", ids).execute().data or [])}
+        itens = []
+        for l in linhas:
+            ap = l.get("acoes_pedagogicas") if isinstance(l.get("acoes_pedagogicas"), dict) else {}
+            esc = l.get("escolas") if isinstance(l.get("escolas"), dict) else {}
+            itens.append({
+                "id": l["id"],
+                "quando": l.get("created_at"),
+                "municipio": nomes.get(l.get("municipio_id"), ""),
+                "escola": esc.get("nome") or "",
+                "o_que": l.get("subtipo") or ap.get("nome") or "Envio",
+                "pdf": bool(ap.get("exige_pdf")),
+                "status": l.get("status"),
+            })
+        return jsonify({"itens": itens})
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"error": str(e)}), 500
+
+
 @app.get("/api/admin/decisao")
 def decisao_admin():
     """Base do painel de decisão: cada escola do programa com a avaliação do coordenador e as respostas das famílias."""
