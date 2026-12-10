@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Paginacao } from "@/components/Paginacao";
-import { TituloPagina, Indicador } from "@/components/TituloPagina";
+import { TituloPagina } from "@/components/TituloPagina";
 import { useRouter } from "next/navigation";
 import { usePerfil } from "@/lib/usePerfil";
 import { apiGet, apiPost } from "@/lib/api";
@@ -76,6 +76,9 @@ function Certificados({ somenteMeusMunicipios }: { somenteMeusMunicipios: boolea
   const paginaAtual = Math.min(pagina, Math.max(1, Math.ceil(filtrada.length / porPagina)));
   const daPagina = filtrada.slice((paginaAtual - 1) * porPagina, paginaAtual * porPagina);
   const liberados = lista.filter((c) => c.liberado).length;
+  const prontos = lista.filter((c) => c.pode_liberar && !c.liberado).length;
+  const aguardando = lista.filter((c) => !c.pode_liberar && !c.liberado).length;
+  const pct = (n: number) => (lista.length ? Math.round((n / lista.length) * 100) : 0);
 
   return (
     <div className="max-w-[112.5rem] p-4 sm:p-8">
@@ -83,8 +86,31 @@ function Certificados({ somenteMeusMunicipios }: { somenteMeusMunicipios: boolea
       <div className="rounded-2xl border border-black/5 bg-white p-4 shadow-sm sm:p-5">
         <TituloPagina
           descricao={`Quando o coordenador conclui as 4 formações (relatório e lista de presença enviados), você libera o certificado de 32 horas.${somenteMeusMunicipios ? " Aqui aparecem só os coordenadores dos municípios aos quais você está vinculado." : ""}`}
-          acao={<Indicador valor={liberados} rotulo="certificados liberados" />}
         >Certificados</TituloPagina>
+
+        {lista.length > 0 && (
+          <ul className="mt-4 grid gap-3 md:grid-cols-3">
+            {[
+              { t: "Liberados", n: liberados, cor: "#17613B", fundo: "#E3F4EA", barra: "#12A04A", Icone: CheckIcon },
+              { t: "Prontos para liberar", n: prontos, cor: "#7A5200", fundo: "#FFF1CC", barra: "#E0A100", Icone: AwardIcon },
+              { t: "Aguardando formações", n: aguardando, cor: "#4B5563", fundo: "#EEF0F2", barra: "#8A94A0", Icone: RelogioIcon },
+            ].map((c) => (
+              <li key={c.t} className="rounded-2xl px-5 py-4" style={{ background: c.fundo }}>
+                <div className="flex items-center gap-4">
+                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white shadow-sm" style={{ color: c.cor }}><c.Icone className="h-6 w-6" /></span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold uppercase tracking-wide" style={{ color: c.cor }}>{c.t}</p>
+                    <p className="text-3xl font-extrabold leading-tight text-brand-dark">{c.n}</p>
+                  </div>
+                </div>
+                <div className="mt-3 flex items-center gap-3">
+                  <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/80"><span className="block h-full rounded-full" style={{ width: `${pct(c.n)}%`, background: c.barra }} /></span>
+                  <span className="text-xs font-extrabold" style={{ color: c.cor }}>{pct(c.n)}%</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
 
         <input
           value={busca}

@@ -8,12 +8,11 @@ import Link from "next/link";
 import { AcaoPedagogica, AcaoResumo, apiGet, EscolaParticipante, Municipio, ResumoDashboard, apiGetCache } from "@/lib/api";
 import { usePerfil } from "@/lib/usePerfil";
 import { AlertIcon, CheckIcon, ClipboardListIcon, FileTextIcon, FolderIcon, ImageIcon, MapPinIcon, SearchIcon, UploadCloudIcon, VideoIcon } from "@/components/icons";
-import { IconeAcao } from "@/components/IconesAcoes";
+import { IconeAcao, corDaAcao } from "@/components/IconesAcoes";
 import { AlcancePrograma } from "@/components/AlcancePrograma";
 import { NumerosGerais } from "@/components/NumerosGerais";
 import { BoasVindas } from "@/components/BoasVindas";
 import { GaleriaRecente } from "@/components/GaleriaRecente";
-import { Destaques } from "@/components/Destaques";
 import { AtencaoProgresso } from "@/components/AtencaoProgresso";
 import { PainelCoordenador } from "@/components/PainelCoordenador";
 import MapaMunicipios from "@/components/MapaMunicipios";
@@ -375,8 +374,6 @@ function Dashboard({ resumo, acoes, ciclos, cicloEfetivo, filtros, onFiltrosChan
       />
       </div>
 
-      <Destaques municipios={municipios} escolas={escolasFiltradas} acoes={soAcoesPedagogicas} />
-
       <GaleriaRecente nomeMunicipio={(id) => String(municipios.find((m) => String(m.id) === String(id))?.nome ?? "")} />
 
       <div className="mb-4 rounded-3xl p-3 ring-1 ring-black/5 [&>section]:mb-0" style={{ background: "#EFE9F8" }}>
@@ -432,37 +429,36 @@ function AcoesPedagogicasDoCiclo({
       ) : (
         <>
           {(() => {
-            const cartao = (acao: AcaoResumo, destaque: number) => {
+            const cartao = (acao: AcaoResumo) => {
               const marcada = selecionada === acao.id;
               const pct = total ? Math.round((acao.total / total) * 100) : 0;
-              const grande = destaque > 0;
+              const cor = corDaAcao(acao.nome).fundo;
               return (
                 <button
                   type="button"
                   aria-pressed={marcada}
                   onClick={() => onSelecionar(marcada ? "" : acao.id)}
-                  className={`relative h-full w-full rounded-xl border text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-light/40 ${grande ? "p-4" : "p-3"} ${
-                    marcada ? "border-[#12A04A] bg-[#E8F7EE] ring-2 ring-[#12A04A]/40 shadow-md" : "border-black/5 bg-white shadow-sm hover:-translate-y-0.5 hover:shadow-md"
+                  style={{ borderLeftColor: cor }}
+                  className={`h-full w-full rounded-xl border border-l-[5px] p-3 text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-light/40 ${
+                    marcada ? "border-y-[#12A04A] border-r-[#12A04A] bg-[#E8F7EE] ring-2 ring-[#12A04A]/40 shadow-md" : "border-y-black/5 border-r-black/5 bg-white shadow-sm hover:-translate-y-0.5 hover:shadow-md"
                   }`}
                 >
-                  {grande && (
-                    <span className="absolute right-3 top-3 flex h-7 w-7 items-center justify-center rounded-full text-sm font-extrabold text-white shadow-sm" style={{ background: destaque === 1 ? "#D99A00" : destaque === 2 ? "#8A94A0" : "#B0703A" }}>{destaque}º</span>
-                  )}
-                  <div className="flex items-center gap-2.5 pr-8">
+                  <div className="flex items-center gap-3">
                     <IconeAcao nome={acao.nome} />
-                    <p className={`${grande ? "text-base" : "text-sm"} font-semibold leading-snug text-brand-dark`}>{acao.nome}</p>
+                    <span className="h-6 w-px shrink-0 bg-black/10" aria-hidden />
+                    <p className="text-sm font-semibold leading-snug text-brand-dark">{acao.nome}</p>
                   </div>
-                  <p className="mt-2 flex items-baseline gap-2">
-                    <span className={`${grande ? "text-4xl" : "text-2xl"} font-extrabold leading-tight text-brand-dark`}>{acao.total.toLocaleString("pt-BR")}</span>
+                  <p className="mt-2 flex items-center gap-3">
+                    <span className="min-w-[1.5rem] text-3xl font-extrabold leading-none text-brand-dark">{acao.total.toLocaleString("pt-BR")}</span>
+                    <span className="h-5 w-px shrink-0 bg-black/10" aria-hidden />
                     <span className="text-xs font-bold text-brand-dark/60">{pct}% dos envios</span>
                   </p>
-                  {grande && <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-black/[0.07]"><span className="block h-full rounded-full bg-[#12A04A]" style={{ width: `${pct}%` }} /></span>}
                 </button>
               );
             };
             return (
               <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                {comEnvio.map((acao) => <li key={acao.id}>{cartao(acao, 0)}</li>)}
+                {comEnvio.map((acao) => <li key={acao.id}>{cartao(acao)}</li>)}
               </ul>
             );
           })()}
