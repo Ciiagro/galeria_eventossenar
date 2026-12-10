@@ -68,9 +68,15 @@ export function montarLinks(perfil: Perfil | null): LinkMenu[] {
   // (o admin tem o "Documentos" do Painel de Aprovação, em linksAdmin).
   const linkDocumentosMunicipio: LinkMenu[] =
     perfil?.role === "municipio" && perfil.municipio_id
-      ? [{ href: `/municipios/${perfil.municipio_id}`, label: "Relatórios/Ações", Icon: FileTextIcon, prefixo: "/municipios/" }]
+      ? [
+          { href: `/municipios/${perfil.municipio_id}`, label: "Relatórios", Icon: FileTextIcon },
+          { href: `/municipios/${perfil.municipio_id}/acoes`, label: "Ações Pedagógicas", Icon: ImageIcon },
+        ]
       : perfil?.role === "apoiador_visitas" && perfil.municipio_ids?.length
-        ? [{ href: `/municipios/${perfil.municipio_ids[0]}`, label: "Relatórios/Ações", Icon: FileTextIcon, prefixo: "/municipios/" }]
+        ? [
+            { href: `/municipios/${perfil.municipio_ids[0]}`, label: "Relatórios", Icon: FileTextIcon },
+            { href: `/municipios/${perfil.municipio_ids[0]}/acoes`, label: "Ações Pedagógicas", Icon: ImageIcon },
+          ]
         : [];
   // Apoiador de Relatórios: fila de análise dos documentos (o admin valida depois)
   const linkAnalise: LinkMenu[] =
