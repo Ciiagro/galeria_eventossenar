@@ -59,6 +59,11 @@ function PainelAprovacao({ fixo }: { fixo: "acao" | "documento" }) {
   const [filtroMes, setFiltroMes] = useState("");
   const [filtroMunicipio, setFiltroMunicipio] = useState("");
   const [filtroTipo, setFiltroTipo] = useState("");
+  // vindo do painel geral (/admin/acoes-pedagogicas?acao=ID): abre já filtrado por aquela ação, em "Todos" (não só os pendentes)
+  const [filtroAcaoId, setFiltroAcaoId] = useState("");
+  useEffect(() => {
+    try { const a = new URLSearchParams(window.location.search).get("acao"); if (a) { setFiltroAcaoId(a); setAba(""); } } catch { /* ignora */ }
+  }, []);
   const grupo = fixo; // "documento" = Relatórios (PDF); "acao" = Ações Pedagógicas (imagens/vídeos)
   const [busca, setBusca] = useState("");
   const [filtroApoiadorNome, setFiltroApoiadorNome] = useState("");
@@ -165,12 +170,13 @@ function PainelAprovacao({ fixo }: { fixo: "acao" | "documento" }) {
         noCicloEMes(doc, filtroCiclo, ciclos, filtroMes) &&
         (!filtroApoio ||
           (filtroApoio === "visita" ? doc.origem === "visita" : doc.origem !== "visita" && (filtroApoio === "sim") === Boolean(doc.analise_status))) &&
+        (!filtroAcaoId || doc.acao_pedagogica_id === filtroAcaoId) &&
         (!filtroApoiadorNome || doc.analise_por_nome === filtroApoiadorNome || Boolean(doc.apoio_relatorios_nomes?.includes(filtroApoiadorNome))) &&
         (!termo ||
           [doc.descricao, doc.acao_evento, doc.acoes_pedagogicas?.nome, doc.subtipo, doc.tipos_documento?.nome, doc.escolas?.nome, doc.responsavel_nome, nomeMunicipio(doc.municipio_id)]
             .some((v) => normalizar(v).includes(termo)))
     );
-  }, [documentos, grupo, filtroCiclo, ciclos, filtroMes, busca, nomeMunicipio, filtroApoio, filtroApoiadorNome]);
+  }, [documentos, grupo, filtroCiclo, ciclos, filtroMes, busca, nomeMunicipio, filtroApoio, filtroApoiadorNome, filtroAcaoId]);
 
   const contagem = useMemo(
     () => ({
@@ -206,12 +212,17 @@ function PainelAprovacao({ fixo }: { fixo: "acao" | "documento" }) {
   const pendentesForaDoPeriodo = (documentos ?? []).filter(
     (d) => d.status === "pendente" && !noCicloEMes(d, filtroCiclo, ciclos, filtroMes)
   ).length;
+  const acoesDoGrupo = useMemo(() => {
+    const mapa = new Map<string, string>();
+    (documentos ?? []).forEach((d) => { if (d.acao_pedagogica_id && d.acoes_pedagogicas?.nome && !ehDocumentoPdf(d)) mapa.set(d.acao_pedagogica_id, d.acoes_pedagogicas.nome); });
+    return Array.from(mapa, ([id, nome]) => ({ id, nome })).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  }, [documentos]);
   const nomesApoiadores = useMemo(() => {
     const nomes = new Set<string>();
     (documentos ?? []).forEach((d) => { if (d.analise_por_nome) nomes.add(d.analise_por_nome); (d.apoio_relatorios_nomes ?? []).forEach((n: string) => nomes.add(n)); });
     return Array.from(nomes).sort((a, b) => a.localeCompare(b, "pt-BR"));
   }, [documentos]);
-  const temFiltro = Boolean(!cicloPadrao || filtroMes || filtroMunicipio || filtroTipo || filtroApoio || filtroApoiadorNome || busca.trim());
+  const temFiltro = Boolean(!cicloPadrao || filtroMes || filtroMunicipio || filtroTipo || filtroAcaoId || filtroApoio || filtroApoiadorNome || busca.trim());
 
   useEffect(() => {
     setSelecionado((i) => Math.min(i, Math.max(0, itensDaPagina.length - 1)));
@@ -358,9 +369,9 @@ function PainelAprovacao({ fixo }: { fixo: "acao" | "documento" }) {
 
         {/* Filtros */}
         <BarraFiltros
-          colunas={grupo === "documento" ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1.3fr_1.5fr_1.7fr]" : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1.1fr_1.1fr_1.4fr_1.6fr]"}
+          colunas={grupo === "documento" ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1.3fr_1.5fr_1.7fr]" : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1.2fr_0.9fr_1fr_1fr_1.2fr_1.3fr_1fr]"}
           mostrarLimpar={temFiltro}
-          onLimpar={() => { setFiltroCiclo(null); setFiltroMes(""); setFiltroMunicipio(""); setFiltroTipo(""); setFiltroApoio(""); setFiltroApoiadorNome(""); setBusca(""); }}
+          onLimpar={() => { setFiltroCiclo(null); setFiltroMes(""); setFiltroMunicipio(""); setFiltroTipo(""); setFiltroApoio(""); setFiltroApoiadorNome(""); setFiltroAcaoId(""); setBusca(""); }}
         >
           <CampoBusca value={busca} onChange={setBusca} placeholder="Buscar escola, ação pedagógica, município..." />
           <select value={filtroMes} onChange={(e) => setFiltroMes(e.target.value)} className={CLASSE_SELECT}>
@@ -381,6 +392,12 @@ function PainelAprovacao({ fixo }: { fixo: "acao" | "documento" }) {
               <option value="nao">Ainda não validados pelo apoiador</option>
               <option value="sim">Validados pelo apoiador</option>
               <option value="visita">Enviados pelo Apoiador de Visitas</option>
+            </select>
+          )}
+          {grupo === "acao" && (
+            <select value={filtroAcaoId} onChange={(e) => setFiltroAcaoId(e.target.value)} className={CLASSE_SELECT}>
+              <option value="">Todas as ações</option>
+              {acoesDoGrupo.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
             </select>
           )}
           {grupo === "acao" && (

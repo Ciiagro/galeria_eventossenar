@@ -13,6 +13,7 @@ import { AlcancePrograma } from "@/components/AlcancePrograma";
 import { NumerosGerais } from "@/components/NumerosGerais";
 import { BoasVindas } from "@/components/BoasVindas";
 import { GaleriaRecente } from "@/components/GaleriaRecente";
+import { Destaques } from "@/components/Destaques";
 import { AtencaoProgresso } from "@/components/AtencaoProgresso";
 import { PainelCoordenador } from "@/components/PainelCoordenador";
 import MapaMunicipios from "@/components/MapaMunicipios";
@@ -229,6 +230,7 @@ type DashboardProps = {
 };
 
 function Dashboard({ resumo, acoes, ciclos, cicloEfetivo, filtros, onFiltrosChange, atualizando }: DashboardProps) {
+  const router = useRouter();
   const [municipioSelecionado, setMunicipioSelecionado] = useState("");
   // pendências reais de validação (relatórios + ações da edição ativa): mesmo número em todo o painel
   const [pendValidacao, setPendValidacao] = useState<number | null>(null);
@@ -266,6 +268,11 @@ function Dashboard({ resumo, acoes, ciclos, cicloEfetivo, filtros, onFiltrosChan
     const ids = new Set(municipios.map((municipio) => String(municipio.id)));
     return (resumo.escolas_participantes_lista ?? []).filter((escola) => ids.has(String(escola.municipio_id)));
   }, [municipios, resumo.escolas_participantes_lista]);
+  // "Documentos" (PDF: relatórios, ficha de frequência, portfólio) não é ação pedagógica: fica de fora do ranking das ações
+  const soAcoesPedagogicas = useMemo(
+    () => (resumo.por_acao ?? []).filter((a) => a.nome.trim().toLowerCase() !== "documentos"),
+    [resumo.por_acao]
+  );
   const indicadores = useMemo(() => ({
     municipios_total: municipios.length,
     municipios_participantes: municipios.filter((municipio) => (municipio.total_documentos ?? 0) > 0).length,
@@ -361,12 +368,14 @@ function Dashboard({ resumo, acoes, ciclos, cicloEfetivo, filtros, onFiltrosChan
 
 <div className="mb-4 rounded-3xl p-3 ring-1 ring-black/5 [&>section]:mb-0" style={{ background: "#FBE9F1" }}>
       <AcoesPedagogicasDoCiclo
-        acoes={resumo.por_acao ?? []}
+        acoes={soAcoesPedagogicas}
         semAcao={resumo.sem_acao ?? 0}
         selecionada={filtros.acao}
-        onSelecionar={(acao) => onFiltrosChange({ ...filtros, acao })}
+        onSelecionar={(acao) => { if (acao) router.push(`/admin/acoes-pedagogicas?acao=${acao}`); }}
       />
       </div>
+
+      <Destaques municipios={municipios} escolas={escolasFiltradas} acoes={soAcoesPedagogicas} />
 
       <GaleriaRecente nomeMunicipio={(id) => String(municipios.find((m) => String(m.id) === String(id))?.nome ?? "")} />
 
@@ -406,7 +415,7 @@ function AcoesPedagogicasDoCiclo({
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#12A04A] text-white shadow-sm"><svg viewBox="0 0 24 24" fill="currentColor" className="h-5 w-5" aria-hidden><path d="m12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z" /></svg></span>
           <div>
             <h2 className="text-lg font-extrabold text-[#0A6B36]">Ações pedagógicas</h2>
-            <p className="text-xs text-brand-dark/65">Imagens e vídeos enviados. Clique em uma ação para filtrar o painel.</p>
+            <p className="text-xs text-brand-dark/65">Imagens e vídeos enviados. Clique em uma ação para ver os envios dela.</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -421,33 +430,43 @@ function AcoesPedagogicasDoCiclo({
       {comEnvio.length === 0 ? (
         <p className="rounded-xl bg-black/[0.03] px-4 py-3 text-sm text-brand-dark/70">Nenhuma ação pedagógica enviada ainda neste filtro.</p>
       ) : (
-        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {comEnvio.map((acao) => {
-            const marcada = selecionada === acao.id;
-            const pct = total ? Math.round((acao.total / total) * 100) : 0;
-            return (
-              <li key={acao.id}>
+        <>
+          {(() => {
+            const cartao = (acao: AcaoResumo, destaque: number) => {
+              const marcada = selecionada === acao.id;
+              const pct = total ? Math.round((acao.total / total) * 100) : 0;
+              const grande = destaque > 0;
+              return (
                 <button
                   type="button"
                   aria-pressed={marcada}
                   onClick={() => onSelecionar(marcada ? "" : acao.id)}
-                  className={`w-full rounded-xl border p-3 text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-light/40 ${
+                  className={`relative h-full w-full rounded-xl border text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-light/40 ${grande ? "p-4" : "p-3"} ${
                     marcada ? "border-[#12A04A] bg-[#E8F7EE] ring-2 ring-[#12A04A]/40 shadow-md" : "border-black/5 bg-white shadow-sm hover:-translate-y-0.5 hover:shadow-md"
                   }`}
                 >
-                  <div className="flex items-center gap-2.5">
+                  {grande && (
+                    <span className="absolute right-3 top-3 flex h-7 w-7 items-center justify-center rounded-full text-sm font-extrabold text-white shadow-sm" style={{ background: destaque === 1 ? "#D99A00" : destaque === 2 ? "#8A94A0" : "#B0703A" }}>{destaque}º</span>
+                  )}
+                  <div className="flex items-center gap-2.5 pr-8">
                     <IconeAcao nome={acao.nome} />
-                    <p className="text-sm font-semibold leading-snug text-brand-dark">{acao.nome}</p>
+                    <p className={`${grande ? "text-base" : "text-sm"} font-semibold leading-snug text-brand-dark`}>{acao.nome}</p>
                   </div>
                   <p className="mt-2 flex items-baseline gap-2">
-                    <span className="text-2xl font-extrabold leading-tight text-brand-dark">{acao.total.toLocaleString("pt-BR")}</span>
+                    <span className={`${grande ? "text-4xl" : "text-2xl"} font-extrabold leading-tight text-brand-dark`}>{acao.total.toLocaleString("pt-BR")}</span>
                     <span className="text-xs font-bold text-brand-dark/60">{pct}% dos envios</span>
                   </p>
+                  {grande && <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-black/[0.07]"><span className="block h-full rounded-full bg-[#12A04A]" style={{ width: `${pct}%` }} /></span>}
                 </button>
-              </li>
+              );
+            };
+            return (
+              <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                {comEnvio.map((acao) => <li key={acao.id}>{cartao(acao, 0)}</li>)}
+              </ul>
             );
-          })}
-        </ul>
+          })()}
+        </>
       )}
       {semEnvio.length > 0 && (
         <p className="mt-3 text-xs text-brand-dark/70">
