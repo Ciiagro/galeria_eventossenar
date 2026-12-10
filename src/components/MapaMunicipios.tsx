@@ -25,6 +25,8 @@ export type MunicipioResumoMapa = {
 type Props = {
   municipios: MunicipioResumoMapa[];
   escolas: EscolaParticipante[];
+  numeros?: Record<string, { professores: number; alunos: number; infantil_3?: number; infantil_4?: number; infantil_5?: number }> | null; // se vier pronto (Apoiador de Relatórios), não consulta a rota do administrador
+  compacto?: boolean; // versão menor para caber ao lado de outro quadro (legenda por cima, mapa mais baixo)
 };
 
 const COR_SEM_PARTICIPACAO = "#D9DDDB";
@@ -44,7 +46,7 @@ type Destaque =
   | { tipo: "municipio"; nome: string; escolas: number; escolasTotal: number; documentos: number }
   | { tipo: "escola"; nome: string; municipio: string; documentos: number; programas: string[] };
 
-export default function MapaMunicipios({ municipios, escolas }: Props) {
+export default function MapaMunicipios({ municipios, escolas, compacto = false, numeros: numerosProp }: Props) {
   const router = useRouter();
   const [mapa, setMapa] = useState<DadosMapa | null>(null);
   const [erro, setErro] = useState(false);
@@ -71,8 +73,9 @@ export default function MapaMunicipios({ municipios, escolas }: Props) {
       .catch(() => null);
   }, []);
   useEffect(() => {
+    if (numerosProp !== undefined) { if (numerosProp) setNumeros(numerosProp); return; }
     apiGet("/api/admin/municipios-numeros").then((r) => setNumeros(r?.por_municipio ?? {})).catch(() => null);
-  }, []);
+  }, [numerosProp]);
 
   useEffect(() => {
     fetch("/mapa-ceara.json")
@@ -160,8 +163,8 @@ export default function MapaMunicipios({ municipios, escolas }: Props) {
       </div>
 
       <div className="flex flex-1 flex-col gap-3">
-        <div className="order-1 relative min-h-[260px] min-w-0 flex-1 md:pl-52">
-        <div className="relative z-10 mb-2 flex w-fit flex-col gap-1.5 md:absolute md:left-2 md:top-[38%] md:mb-0 rounded-xl border border-black/5 bg-white/90 px-3 py-2 text-xs text-brand-dark/90 shadow-sm">
+        <div className={`order-1 relative min-w-0 flex-1 ${compacto ? "min-h-[220px]" : "min-h-[260px] md:pl-52"}`}>
+        <div className={`relative z-10 mb-2 flex w-fit ${compacto ? "flex-row flex-wrap gap-x-4 gap-y-1" : "flex-col gap-1.5 md:absolute md:left-2 md:top-[38%] md:mb-0"} rounded-xl border border-black/5 bg-white/90 px-3 py-2 text-xs text-brand-dark/90 shadow-sm`}>
           <span className="flex items-center gap-1.5">
             <svg viewBox="-10 -30 20 31" className="h-4 w-3" aria-hidden><path d="M0,0 C-5,-8 -10,-12 -10,-19 a10,10 0 1 1 20,0 c0,7 -5,11 -10,19 z" fill={COR_SITUACAO.aprovada} /><circle cx={0} cy={-19} r={4} fill="#fff" /></svg>
             Aderiu ao Programa <b>({contagem.aprovada})</b>
@@ -182,7 +185,7 @@ export default function MapaMunicipios({ municipios, escolas }: Props) {
         {mapa && (
           <svg
             viewBox={`-20 -80 ${mapa.largura + 40} ${mapa.altura + 80}`}
-            className="mx-auto h-full max-h-[460px] w-full"
+            className={`mx-auto h-full w-full ${compacto ? "max-h-[340px]" : "max-h-[460px]"}`}
             role="img"
             aria-label="Mapa do Ceará com as escolas participantes por município"
             onMouseLeave={() => setDestaque(null)}

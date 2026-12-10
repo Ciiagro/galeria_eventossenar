@@ -544,7 +544,13 @@ def apoio_mapa():
         if meus_municipios is not None:
             municipios = [m for m in municipios if int(m["id"]) in meus_municipios]
             escolas = [e for e in escolas if e.get("municipio_id") is not None and int(e["municipio_id"]) in meus_municipios]
-        return jsonify({"municipios": municipios, "escolas_participantes_lista": escolas})
+        numeros = {}
+        try:
+            _p, _a, por_municipio = _totais_professores_alunos(get_client(), ciclo_id)
+            numeros = {k: v for k, v in (por_municipio or {}).items() if meus_municipios is None or int(k) in meus_municipios}
+        except Exception as e_num:  # noqa: BLE001 - o mapa funciona sem os números de professores e alunos
+            print(f"[apoio/mapa] sem números de professores e alunos: {e_num}")
+        return jsonify({"municipios": municipios, "escolas_participantes_lista": escolas, "numeros": numeros})
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 

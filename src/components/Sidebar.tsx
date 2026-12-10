@@ -311,11 +311,11 @@ export function Sidebar() {
           </span>
           Sair
         </button>
-        <Link href="/privacidade" className="mt-1 block px-3 py-1 text-xs text-slate-500 underline-offset-2 hover:text-slate-700 hover:underline">Política de privacidade</Link>
         </div>
 
         {/* pé da lateral: crianças na grama (só aparece em telas altas) e a marca da FAEC */}
         <div className="mt-auto pt-2">
+          <Link href="/privacidade" className="mb-2 block text-center text-xs font-semibold text-slate-500 underline-offset-2 hover:text-slate-700 hover:underline">Política de privacidade</Link>
           <svg viewBox="0 0 300 40" preserveAspectRatio="none" className="-mx-4 -mb-px block h-5 w-[calc(100%+2rem)]" aria-hidden="true">
             <path d="M0 40V22C60 2 110 4 170 16C220 26 260 22 300 6V40Z" fill="#2F8F5B" />
             <path d="M0 40V30C70 14 130 18 190 28C235 34 270 30 300 20V40Z" fill="#1E4632" />

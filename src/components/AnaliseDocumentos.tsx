@@ -56,6 +56,11 @@ function FilaAnalise({ fixo }: { fixo: "acao" | "documento" }) {
   const [erro, setErro] = useState<string | null>(null);
   const [aba, setAba] = useState<Aba>("para_analisar");
   const [filtroMunicipio, setFiltroMunicipio] = useState("");
+  // vindo do Início com ?municipio=ID, já abre filtrado nesse município
+  useEffect(() => {
+    const m = new URLSearchParams(window.location.search).get("municipio");
+    if (m) setFiltroMunicipio(m);
+  }, []);
   const [busca, setBusca] = useState("");
   const [filtroMes, setFiltroMes] = useState("");
   const [filtroAno, setFiltroAno] = useState("");
