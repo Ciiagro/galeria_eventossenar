@@ -89,7 +89,7 @@ export async function apiPostForm(path: string, formData: FormData) {
 
 // Abre numa nova aba um arquivo protegido (precisa do login, então não dá para usar um link comum).
 // Passe `janela` aberta no clique (window.open("", "_blank")) para o navegador não bloquear.
-export async function apiAbrirArquivo(path: string, janela?: Window | null) {
+export async function apiAbrirArquivo(path: string, janela?: Window | null, fecharNoErro = true) {
   const aba = janela ?? window.open("", "_blank");
   try {
     const headers = await authHeader();
@@ -99,7 +99,7 @@ export async function apiAbrirArquivo(path: string, janela?: Window | null) {
     if (aba) aba.location.href = url;
     else window.location.href = url;
   } catch (e) {
-    aba?.close();
+    if (fecharNoErro) aba?.close();
     throw e;
   }
 }
@@ -398,6 +398,7 @@ export type Comunicado = {
   titulo: string;
   mensagem: string;
   link?: string | null;
+  anexo_nome?: string | null; // arquivo anexado (fica no Drive; baixar por /api/comunicados/anexo)
   para_coordenadores: boolean;
   para_apoiadores: boolean;
   para_secretarios: boolean;

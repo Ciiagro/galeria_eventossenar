@@ -16,6 +16,7 @@ import hmac
 import secrets
 import smtplib
 import re
+import urllib.parse
 import time
 import threading
 import json
@@ -841,6 +842,10 @@ def salvar_responsavel():
         adesao_nao_passou = False
         if troca_de_coordenador:
             responsavel_id = None
+
+        # a foto é obrigatória: coordenador novo precisa enviar; um já cadastrado precisa ter (ou enviar agora)
+        if not foto and (not responsavel_id or not _tem_foto_coordenador(responsavel_id)):
+            return jsonify({"error": MSG_FOTO_OBRIGATORIA}), 400
 
         # primeiro as escolas, depois o responsável: só municípios com escolas no programa
         if not responsavel_id and int(municipio_id) not in _municipios_contemplados(db):
@@ -2660,9 +2665,12 @@ def salvar_usuario():
     role = body.get("role")
     municipio_ids = body.get("municipio_ids") or []
     cpf = _so_digitos(body.get("cpf"))
+    foto = body.get("foto") or ""
 
     if cpf and not _cpf_valido(cpf):
         return jsonify({"error": "O CPF informado não é válido. Confira os números."}), 400
+    if foto and not _foto_valida(foto):
+        return jsonify({"error": "Foto inválida. Escolha outra imagem."}), 400
     if role not in PAPEIS_EQUIPE:
         return jsonify({"error": "Escolha o perfil: Apoiador de Visitas, Apoiador de Relatórios ou Administrador."}), 400
     if usuario_id and str(usuario_id) == str(user.id) and role != "admin":
@@ -2709,6 +2717,8 @@ def salvar_usuario():
             contemplados = _municipios_contemplados(db)
             if any(m not in contemplados for m in novos):
                 return jsonify({"error": "Só é possível escolher municípios que já têm escolas no programa. Marque as escolas em Escolas do programa primeiro."}), 400
+        if not foto and (not usuario_id or not _tem_foto_coordenador(usuario_id)):
+            return jsonify({"error": MSG_FOTO_OBRIGATORIA}), 400
         if usuario_id:
             existente = db.table("perfis").select("role").eq("id", usuario_id).limit(1).execute().data or []
             if not existente or existente[0]["role"] not in PAPEIS_EQUIPE:
@@ -2739,6 +2749,12 @@ def salvar_usuario():
         except Exception:  # noqa: BLE001
             if cpf:
                 aviso = "Os dados foram salvos, mas o CPF não: falta criar a coluna cpf na tabela perfis do Supabase (veja o arquivo LEIA-ME_CPF_EQUIPE.md)."
+        if foto:
+            try:
+                _salvar_foto_coordenador(usuario_id, foto)
+            except Exception as e_foto:  # noqa: BLE001
+                print(f"[foto] não consegui guardar a foto de {usuario_id}: {e_foto}")
+                aviso = f"Os dados foram salvos, mas a foto não: {e_foto}"
         registrar_auditoria(user, "Alterou usuário da equipe" if body.get("id") else "Criou usuário da equipe", "usuario", usuario_id, {"nome": nome, "papel": role, "municipios": municipio_ids})
         limpar_caches_perfil()
         return jsonify({"id": usuario_id, "nome": nome, "email": email, "role": role, "municipio_ids": municipio_ids, "cpf": cpf or None, "aviso": aviso})
@@ -3690,6 +3706,26 @@ def _salvar_foto_coordenador(user_id, data_url):
 
 def _foto_valida(valor):
     return isinstance(valor, str) and valor.startswith("data:image/jpeg;base64,") and len(valor) <= 200_000
+
+
+MSG_FOTO_OBRIGATORIA = "A foto é obrigatória. Escolha uma foto com o rosto bem visível."
+
+
+def _tem_foto_coordenador(user_id):
+    """True se a pessoa já tem foto no Drive. Se o Drive não responder, devolve True (não bloqueia o cadastro por falha de rede)."""
+    try:
+        if str(user_id) in (_mapa_fotos_coordenadores() or {}):
+            return True
+        service = get_drive_service()
+        nome_arq = f"{str(user_id).replace(chr(39), '').replace(chr(92), '')}.jpg"
+        r = service.files().list(
+            q=f"'{_pasta_fotos_coordenadores(service)}' in parents and name = '{nome_arq}' and trashed = false",
+            fields="files(id)", supportsAllDrives=True, includeItemsFromAllDrives=True,
+        ).execute()
+        return bool(r.get("files"))
+    except Exception as e:  # noqa: BLE001
+        print(f"[foto] não consegui conferir a foto de {user_id}: {e}")
+        return True
 
 
 @app.get("/api/coordenador-foto")
@@ -5225,7 +5261,16 @@ def listar_adesoes_admin():
                 compromissos = {c["coordenador_id"]: c.get("assinado_em") for c in db.table("compromissos").select("coordenador_id, assinado_em").eq("ciclo_id", ciclo_id).in_("coordenador_id", ids_coord).execute().data or []}
         except Exception as e_comp:  # noqa: BLE001 - tabela ainda não criada: a lista continua funcionando
             print(f"[compromisso] não consegui ler os compromissos: {e_comp}")
+        # total de alunos de cada ficha = soma das matrículas (infantil 3, 4 e 5 anos) das escolas marcadas
+        alunos = {}
+        try:
+            if adesoes:
+                for l in db.table("adesao_escolas").select("adesao_id, matricula_infantil_3, matricula_infantil_4, matricula_infantil_5").in_("adesao_id", [a["id"] for a in adesoes]).limit(10000).execute().data or []:
+                    alunos[l["adesao_id"]] = alunos.get(l["adesao_id"], 0) + sum(int(l.get(c) or 0) for c in ("matricula_infantil_3", "matricula_infantil_4", "matricula_infantil_5"))
+        except Exception as e_alu:  # noqa: BLE001 - a lista continua funcionando sem o total de alunos
+            print(f"[adesoes] não consegui somar os alunos: {e_alu}")
         for a in adesoes:
+            a["total_alunos_informado"] = alunos.get(a["id"], 0)
             a["compromisso_assinado_em"] = compromissos.get(a["coordenador_id"])
             a["assinatura"] = assinaturas.get(a["id"])
             a["municipio_nome"] = nomes_mun.get(a.get("municipio_id"))
@@ -5779,6 +5824,13 @@ def documentos_novos():
         return jsonify({"novos": 0})
     try:
         db = get_client()
+        tipo = (request.args.get("tipo") or "").strip()  # "relatorios" (PDF) ou "acoes" (imagens/vídeos); vazio = todos
+        if tipo in ("relatorios", "acoes"):
+            linhas = db.table("documentos").select("id, acoes_pedagogicas(exige_pdf)").gt("created_at", desde).limit(1000).execute().data or []
+            def _eh_pdf(l):
+                ap = l.get("acoes_pedagogicas")
+                return bool(ap.get("exige_pdf")) if isinstance(ap, dict) else False
+            return jsonify({"novos": sum(1 for l in linhas if _eh_pdf(l) == (tipo == "relatorios"))})
         r = db.table("documentos").select("id", count="exact").gt("created_at", desde).limit(1).execute()
         return jsonify({"novos": int(r.count or 0)})
     except Exception as e:  # noqa: BLE001
@@ -6659,9 +6711,12 @@ def _comunicados_visiveis(db, role, colunas, limite=100, usuario_id=None):
         return consulta.order("fixado", desc=True).order("criado_em", desc=True).limit(limite).execute().data or []
 
     try:
-        itens = _buscar(colunas + ", destinatarios_ids")
-    except Exception:  # coluna ainda não criada no banco (veja sql/migration_comunicados_destinatarios.sql)
-        return _buscar(colunas)
+        itens = _buscar(colunas + ", destinatarios_ids, anexo_nome")
+    except Exception:  # coluna ainda não criada no banco (veja sql/migration_comunicados_anexo.sql)
+        try:
+            itens = _buscar(colunas + ", destinatarios_ids")
+        except Exception:  # coluna ainda não criada no banco (veja sql/migration_comunicados_destinatarios.sql)
+            return _buscar(colunas)
     if eh_admin:
         return itens
     visiveis = []
@@ -6696,6 +6751,58 @@ def _roles_do_comunicado(c):
     if c.get("para_apoiadores"):
         roles.extend(PAPEIS_APOIADOR)
     return roles
+
+
+# ---- Anexo do comunicado: o arquivo fica no Drive (pasta "Anexos dos Comunicados"); no banco só nome, tipo e id ----
+PASTA_ANEXOS_COMUNICADOS = "Anexos dos Comunicados"
+_ANEXO_MAX_BYTES = 3 * 1024 * 1024  # a Vercel aceita ~4,5 MB por envio e o arquivo viaja em base64 (+33%)
+_ANEXO_TIPOS = {
+    "pdf": "application/pdf", "jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png",
+    "doc": "application/msword", "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "xls": "application/vnd.ms-excel", "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "ppt": "application/vnd.ms-powerpoint", "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+}
+
+
+def _ler_anexo_comunicado(body):
+    """Devolve (anexo, None), (None, None) quando não veio anexo, ou (None, mensagem de erro). anexo = (nome, bytes, mime)."""
+    bruto = body.get("anexo")
+    if not bruto:
+        return None, None
+    import base64
+    nome = re.sub(r"[^\w .()\-]", "_", str((bruto or {}).get("nome") or "anexo"))[:120].strip() or "anexo"
+    ext = nome.rsplit(".", 1)[-1].lower() if "." in nome else ""
+    if ext not in _ANEXO_TIPOS:
+        return None, "Anexo não aceito. Use PDF, imagem (JPG/PNG), Word, Excel ou PowerPoint."
+    dados = str((bruto or {}).get("dados") or "")
+    try:
+        conteudo = base64.b64decode(dados.split(",", 1)[1] if dados.startswith("data:") else dados, validate=False)
+    except Exception:  # noqa: BLE001
+        return None, "Não consegui ler o anexo. Escolha o arquivo de novo."
+    if not conteudo:
+        return None, "O anexo está vazio."
+    if len(conteudo) > _ANEXO_MAX_BYTES:
+        return None, "O anexo é grande demais: o limite é 3 MB. Reduza o arquivo ou use o campo Link."
+    return (nome, conteudo, _ANEXO_TIPOS[ext]), None
+
+
+def _guardar_anexo_comunicado(anexo):
+    nome, conteudo, mime = anexo
+    service = get_drive_service()
+    raiz = os.environ.get("DRIVE_ROOT_FOLDER_ID")
+    if not raiz:
+        raise RuntimeError("DRIVE_ROOT_FOLDER_ID não está configurado no .env.")
+    pasta = get_or_create_subfolder(service, raiz, PASTA_ANEXOS_COMUNICADOS)
+    return upload_arquivo_privado(service, pasta, nome, conteudo, mime)
+
+
+def _apagar_anexo_comunicado(drive_id):
+    if not drive_id:
+        return
+    try:
+        apagar_arquivo(get_drive_service(), drive_id)
+    except Exception as e:  # noqa: BLE001
+        print(f"[comunicado] não consegui apagar o anexo {drive_id} do Drive: {e}")
 
 
 def _validar_comunicado(body):
@@ -6893,15 +7000,26 @@ def criar_comunicado():
     user, jwt = auth
     if not require_admin(jwt, user):
         return jsonify({"error": "Apenas administradores podem enviar comunicados."}), 403
-    campos, erro = _validar_comunicado(request.get_json(force=True, silent=True) or {})
+    corpo = request.get_json(force=True, silent=True) or {}
+    campos, erro = _validar_comunicado(corpo)
     if erro:
         return jsonify({"error": erro}), 400
+    anexo, erro_anexo = _ler_anexo_comunicado(corpo)
+    if erro_anexo:
+        return jsonify({"error": erro_anexo}), 400
+    drive_id = None
     try:
         campos["criado_por"] = getattr(user, "id", None)
         campos["criado_por_nome"] = carregar_perfil(user).get("nome") or getattr(user, "email", None)
+        if anexo:
+            drive_id = _guardar_anexo_comunicado(anexo)
+            campos.update({"anexo_nome": anexo[0], "anexo_mime": anexo[2], "anexo_drive_id": drive_id})
         salvo = get_client().table("comunicados").insert(campos).execute().data or []
         return jsonify(salvo[0] if salvo else {}), 201
     except Exception as e:
+        _apagar_anexo_comunicado(drive_id)
+        if anexo and "anexo_" in str(e):
+            return jsonify({"error": "Falta criar as colunas do anexo no banco: rode sql/migration_comunicados_anexo.sql no SQL Editor do Supabase."}), 500
         return jsonify({"error": str(e)}), 500
 
 
@@ -6920,18 +7038,65 @@ def editar_comunicado():
     campos, erro = _validar_comunicado(body)
     if erro:
         return jsonify({"error": erro}), 400
+    anexo, erro_anexo = _ler_anexo_comunicado(body)
+    if erro_anexo:
+        return jsonify({"error": erro_anexo}), 400
+    novo_drive_id, antigo_drive_id = None, None
     try:
         campos["atualizado_em"] = datetime.now(timezone.utc).isoformat()
         db = get_client()
+        if anexo or body.get("remover_anexo") is True:
+            try:
+                antigo_drive_id = ((db.table("comunicados").select("anexo_drive_id").eq("id", cid).limit(1).execute().data or [{}])[0]).get("anexo_drive_id")
+            except Exception:  # noqa: BLE001 - coluna ainda não criada
+                antigo_drive_id = None
+            if anexo:
+                novo_drive_id = _guardar_anexo_comunicado(anexo)
+                campos.update({"anexo_nome": anexo[0], "anexo_mime": anexo[2], "anexo_drive_id": novo_drive_id})
+            else:
+                campos.update({"anexo_nome": None, "anexo_mime": None, "anexo_drive_id": None})
         salvo = db.table("comunicados").update(campos).eq("id", cid).execute().data or []
         if not salvo:
+            _apagar_anexo_comunicado(novo_drive_id)
             return jsonify({"error": "Comunicado não encontrado."}), 404
+        if antigo_drive_id and antigo_drive_id != novo_drive_id:
+            _apagar_anexo_comunicado(antigo_drive_id)
         if "destinatarios_ids" not in campos:  # voltou a "todos do grupo": apaga a lista antiga (se a coluna existir)
             try:
                 db.table("comunicados").update({"destinatarios_ids": None}).eq("id", cid).execute()
             except Exception:
                 pass
         return jsonify(salvo[0])
+    except Exception as e:
+        _apagar_anexo_comunicado(novo_drive_id)
+        if (anexo or body.get("remover_anexo")) and "anexo_" in str(e):
+            return jsonify({"error": "Falta criar as colunas do anexo no banco: rode sql/migration_comunicados_anexo.sql no SQL Editor do Supabase."}), 500
+        return jsonify({"error": str(e)}), 500
+
+
+@app.get("/api/comunicados/anexo")
+def baixar_anexo_comunicado():
+    """Baixa o anexo: o administrador, ou quem enxerga o comunicado dentro do sistema."""
+    auth = require_user()
+    if not auth:
+        return jsonify({"error": "Não autenticado"}), 401
+    user, jwt = auth
+    cid = request.args.get("id") or ""
+    if not _UUID_RE.match(cid):
+        return jsonify({"error": "Comunicado inválido."}), 400
+    try:
+        db = get_client()
+        role = carregar_perfil(user).get("role")
+        if cid not in {r["id"] for r in _comunicados_visiveis(db, role, "id", limite=500, usuario_id=getattr(user, "id", None))}:
+            return jsonify({"error": "Sem permissão."}), 403
+        achado = db.table("comunicados").select("anexo_nome, anexo_mime, anexo_drive_id").eq("id", cid).limit(1).execute().data or []
+        if not achado or not achado[0].get("anexo_drive_id"):
+            return jsonify({"error": "Este comunicado não tem anexo."}), 404
+        a = achado[0]
+        conteudo = baixar_arquivo(get_drive_service(), a["anexo_drive_id"])
+        nome = a.get("anexo_nome") or "anexo"
+        return Response(conteudo, mimetype=a.get("anexo_mime") or "application/octet-stream",
+                        headers={"Content-Disposition": f"attachment; filename*=UTF-8''{urllib.parse.quote(nome)}", "Cache-Control": "private, max-age=300"})
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
@@ -6948,7 +7113,13 @@ def excluir_comunicado():
     if not _UUID_RE.match(cid):
         return jsonify({"error": "Comunicado inválido."}), 400
     try:
-        get_client().table("comunicados").delete().eq("id", cid).execute()
+        db = get_client()
+        try:
+            drive_id = ((db.table("comunicados").select("anexo_drive_id").eq("id", cid).limit(1).execute().data or [{}])[0]).get("anexo_drive_id")
+        except Exception:  # noqa: BLE001 - coluna ainda não criada
+            drive_id = None
+        db.table("comunicados").delete().eq("id", cid).execute()
+        _apagar_anexo_comunicado(drive_id)
         registrar_auditoria(user, "Excluiu comunicado", "comunicado", cid)
         return jsonify({"ok": True})
     except Exception as e:
@@ -7117,13 +7288,18 @@ def enviar_comunicado_email():
         tamanho = _LOTE_EMAILS
     try:
         db = get_client()
-        achado = (
-            db.table("comunicados").select("id, titulo, mensagem, link, para_coordenadores, para_apoiadores, para_secretarios, destinatarios_ids")
-            .eq("id", cid).limit(1).execute().data or []
-        )
+        colunas_com = "id, titulo, mensagem, link, para_coordenadores, para_apoiadores, para_secretarios, destinatarios_ids"
+        try:
+            achado = db.table("comunicados").select(colunas_com + ", anexo_nome, anexo_mime, anexo_drive_id").eq("id", cid).limit(1).execute().data or []
+        except Exception:  # noqa: BLE001 - colunas do anexo ainda não criadas
+            achado = db.table("comunicados").select(colunas_com).eq("id", cid).limit(1).execute().data or []
         if not achado:
             return jsonify({"error": "Comunicado não encontrado."}), 404
         com = achado[0]
+        anexos_email = None
+        if com.get("anexo_drive_id"):
+            anexos_email = [(com.get("anexo_nome") or "anexo", baixar_arquivo(get_drive_service(), com["anexo_drive_id"]),
+                             com.get("anexo_mime") or "application/octet-stream")]
 
         # 1) garante uma linha "pendente" para cada pessoa (só acrescenta quem ainda não está na lista)
         destinatarios, _resumo = _destinatarios_email(
@@ -7153,7 +7329,7 @@ def enviar_comunicado_email():
                 # coordenadores e equipe de apoio também veem no sistema; secretários só por e-mail
                 link_sistema = no_sistema if item["tipo"] in ("coordenador", "apoiador") else None
                 assunto, texto, html = montar_comunicado(item["nome"], com["titulo"], com["mensagem"], com.get("link"), quem, link_sistema)
-                enviar_email(item["email"], assunto, texto, html)
+                enviar_email(item["email"], assunto, texto, html, anexos_email)
                 db.table("comunicados_envios").update({"status": "enviado", "erro": None, "enviado_em": datetime.now(timezone.utc).isoformat()}).eq("id", item["id"]).execute()
             except smtplib.SMTPAuthenticationError:
                 # login recusado: não adianta insistir nos outros; este e os demais continuam pendentes

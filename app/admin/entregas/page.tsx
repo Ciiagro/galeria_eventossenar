@@ -32,7 +32,7 @@ function Entregas() {
   const [dados, setDados] = useState<{ colunas: Coluna[]; municipios: Linha[] } | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [busca, setBusca] = useState("");
-  const [soPendentes, setSoPendentes] = useState(false);
+  const [mostrar, setMostrar] = useState<"todos" | "pendentes" | "no_prazo" | "fora_prazo">("todos");
   const [detalhe, setDetalhe] = useState<{ m: Linha; c: Coluna } | null>(null);
   const [pagina, setPagina] = useState(1);
   const [aba, setAba] = useState<"grade" | "ranking">("grade");
@@ -64,12 +64,17 @@ function Entregas() {
     const q = busca.trim().toLowerCase();
     return (dados?.municipios ?? []).filter((m) => {
       if (q && !`${m.nome ?? ""} ${m.coordenador ?? ""}`.toLowerCase().includes(q)) return false;
-      if (soPendentes) return colunas.some((c) => c.aberto && !cobertura(m, c).completo);
+      const abertas = colunas.filter((c) => c.aberto);
+      if (mostrar === "pendentes") return abertas.some((c) => !cobertura(m, c).completo);
+      // "no prazo": tudo que já abriu foi entregue completo e nada foi enviado depois do prazo
+      if (mostrar === "no_prazo") return abertas.length > 0 && abertas.every((c) => cobertura(m, c).completo && !m.entregas[c.nome]?.fora_prazo);
+      // "fora do prazo": algum documento foi entregue completo depois do prazo
+      if (mostrar === "fora_prazo") return colunas.some((c) => cobertura(m, c).completo && m.entregas[c.nome]?.fora_prazo);
       return true;
     });
-  }, [dados, busca, soPendentes, colunas]);
+  }, [dados, busca, mostrar, colunas]);
 
-  useEffect(() => { setPagina(1); }, [busca, soPendentes, aba, formacaoRanking]);
+  useEffect(() => { setPagina(1); }, [busca, mostrar, aba, formacaoRanking]);
   const visiveis = linhas.slice((pagina - 1) * porPagina, pagina * porPagina);
 
   // ---------- Ranking dos coordenadores ----------
@@ -168,8 +173,14 @@ function Entregas() {
             />
           </div>
           <label className="flex items-center gap-2 text-sm text-brand-dark">
-            <input type="checkbox" checked={soPendentes} onChange={(e) => setSoPendentes(e.target.checked)} />
-            Só quem tem pendência
+            Mostrar
+            <select value={mostrar} onChange={(e) => setMostrar(e.target.value as typeof mostrar)}
+              className="rounded-lg border border-black/10 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-light/30">
+              <option value="todos">Todos os municípios</option>
+              <option value="no_prazo">Só quem entregou no prazo</option>
+              <option value="fora_prazo">Só quem entregou fora do prazo</option>
+              <option value="pendentes">Só quem tem pendência</option>
+            </select>
           </label>
           <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-brand-dark/80">
             <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-[#2F9E62]" />Entregue no prazo</span>

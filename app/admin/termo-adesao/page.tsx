@@ -7,7 +7,23 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiAbrirArquivo, apiGet, apiPost } from "@/lib/api";
 import { AdminGuard } from "@/components/AdminGuard";
 import { mascaraCpf } from "@/lib/mascaras";
-import { BellIcon, PdfIcon } from "@/components/icons";
+import { BellIcon, CalendarIcon, CheckIcon, MapPinIcon, PdfIcon, UserIcon } from "@/components/icons";
+
+// ícones pequenos só desta tela (capelo = escolas, duas pessoas = professores)
+function CapeloIcon({ className = "h-4 w-4" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
+      <path d="M2 9.5 12 5l10 4.5L12 14 2 9.5z" /><path d="M6 11.5V16c0 1.4 2.7 3 6 3s6-1.6 6-3v-4.5" /><path d="M22 9.5V15" />
+    </svg>
+  );
+}
+function PessoasIcon({ className = "h-4 w-4" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
+      <circle cx="9" cy="8" r="3.2" /><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5" /><circle cx="17.5" cy="9" r="2.5" /><path d="M17 14.5c2.4.2 4 1.9 4 4.5" />
+    </svg>
+  );
+}
 import { Abas, BarraFiltros, CampoBusca, CLASSE_SELECT, SeletorOrdem } from "@/components/Filtros";
 import { Paginacao } from "@/components/Paginacao";
 
@@ -24,7 +40,7 @@ type Filtro = Status | "todas" | "assinando" | "pendente";
 type Linha = {
   id: string; status: Status; municipio_nome?: string | null; coordenador_nome?: string | null;
   coordenador_id?: string | null; coordenador_telefone?: string | null; coordenador_email?: string | null;
-  termo_assinado_nome?: string | null; compromisso_assinado_em?: string | null; assinatura?: ResumoAssinatura | null; observacao_admin?: string | null; total_escolas_informado?: number | null; total_professores_informado?: number | null; enviada_em?: string | null;
+  termo_assinado_nome?: string | null; compromisso_assinado_em?: string | null; assinatura?: ResumoAssinatura | null; observacao_admin?: string | null; total_escolas_informado?: number | null; total_alunos_informado?: number | null; total_professores_informado?: number | null; enviada_em?: string | null;
 };
 type EscolaDetalhe = {
   escola_id: string; nome: string; tipo?: string | null; quantidade_professores: number;
@@ -35,7 +51,7 @@ type Detalhe = Record<string, any> & { escolas: EscolaDetalhe[]; coordenador?: R
 const ROTULO: Record<Status, { texto: string; cor: string; fundo: string }> = {
   rascunho: { texto: "Rascunho", cor: "#6B4000", fundo: "#FFE3A0" },
   enviada: { texto: "Em análise", cor: "#0F4C85", fundo: "#E2EFFB" },
-  aprovada: { texto: "Válido", cor: "#0E5A2D", fundo: "#CDEBD4" },
+  aprovada: { texto: "Adesão completa", cor: "#0E5A2D", fundo: "#CDEBD4" },
 };
 // Motivos mais comuns: um clique coloca o texto no recado (o admin pode completar)
 const MOTIVOS = [
@@ -49,10 +65,13 @@ const MOTIVOS = [
 const SELO = "inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-xs font-bold";
 const BOTAO_TERMO =
   "inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#1E4632] text-white shadow-md transition hover:-translate-y-0.5 hover:bg-[#245A3E]";
+// versão com o nome ao lado do ícone (município completo: dois PDFs na linha, então cada um diz qual é)
+const BOTAO_TERMO_TXT =
+  "inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-[#1E4632] px-2.5 text-xs font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-[#245A3E]";
 const FILTROS: { valor: Filtro; nome: string }[] = [
   { valor: "assinando", nome: "Em assinatura" },
   { valor: "enviada", nome: "Em análise" },
-  { valor: "aprovada", nome: "Válidos" },
+  { valor: "aprovada", nome: "Completas" },
   { valor: "rascunho", nome: "Rascunhos" },
   { valor: "todas", nome: "Todas" },
 ];
@@ -74,7 +93,7 @@ function faltamPorEmail(a: Linha) {
   return PAPEIS_DO_TERMO.filter((p) => !(a.assinatura?.signatarios ?? []).some((s) => s.papel === p));
 }
 
-// O município só vale (fica "Válido") quando o termo de adesão tem ao menos uma assinatura (as demais podem vir depois) E o coordenador assinou o termo de compromisso.
+// O município só vale (fica "Adesão completa") quando o termo de adesão tem ao menos uma assinatura (as demais podem vir depois) E o coordenador assinou o termo de compromisso.
 // Enquanto faltar algo, aparece como "Pendente", mesmo que a adesão já tenha sido aprovada.
 function faltaParaValer(a: Linha): string[] {
   if (a.status !== "aprovada") return [];
@@ -141,6 +160,19 @@ function TermoAdesao() {
     if (abertoId === id) { setAbertoId(null); setDetalhe(null); return; }
     setAbertoId(id); setDetalhe(null); setRecado(""); setErro(null); setMensagem(null);
     apiGet(`/api/adesao?id=${id}`).then((r) => setDetalhe(r.adesao)).catch((e) => setErro(e.message));
+  }
+
+  // Abre o PDF do termo assinado; se não abrir (arquivo sumiu do Drive, sessão vencida...), mostra o motivo no alto da página
+  // e abre no lugar o termo gerado pelo sistema, na mesma aba que já foi aberta no clique (para o navegador não bloquear).
+  function abrirTermoAssinado(id: string) {
+    setErro(null);
+    const aba = window.open("", "_blank");
+    apiAbrirArquivo(`/api/adesao/termo-assinado?id=${id}`, aba, false).catch((e) => {
+      setErro(`Não consegui abrir o PDF assinado (${e instanceof Error ? e.message : "erro"}). Abri o termo gerado pelo sistema no lugar.`);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      if (aba && !aba.closed) aba.location.href = `/admin/termo-adesao/${id}`;
+      else window.open(`/admin/termo-adesao/${id}`, "_blank");
+    });
   }
 
   async function agir(tipo: "aprovar" | "devolver", id: string) {
@@ -252,12 +284,15 @@ function TermoAdesao() {
           {daPagina.map((a) => {
             const r = ROTULO[a.status];
             const aberto = abertoId === a.id;
+            // município completo: o selo "Adesão completa" já resume tudo, então os selos de Compromisso e Adesão ficam escondidos (menos poluição)
+            const completo = a.status === "aprovada" && faltaParaValer(a).length === 0;
             return (
               <article key={a.id}
                 style={{ borderLeftColor: a.status === "rascunho" ? (a.observacao_admin ? "#E8590C" : "#9AA39D") : faltaParaValer(a).length > 0 ? "#E0A100" : "#1E7A3E" }}
                 className={`rounded-2xl border border-l-[6px] bg-white shadow-md shadow-black/5 transition ${aberto ? "border-brand-light/40 ring-2 ring-brand-light/25" : "border-black/10 hover:shadow-lg"}`}>
                 <div className="flex flex-col gap-2 px-3 py-2 xl:flex-row xl:items-center xl:justify-between">
-                <button type="button" onClick={() => abrir(a.id)} className="min-w-0 flex-1 text-left [overflow-wrap:anywhere]" aria-expanded={aberto}>
+                <button type="button" onClick={() => abrir(a.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left [overflow-wrap:anywhere]" aria-expanded={aberto}>
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#D3EFDD] text-[#1E6B45]" aria-hidden><MapPinIcon className="h-5 w-5" /></span>
                   <div className="min-w-0">
                     <p className="flex items-center gap-1.5 text-[0.9375rem] font-extrabold text-[#0F2A1C] leading-tight">
                       {a.municipio_nome ?? "Município não escolhido"}
@@ -265,9 +300,6 @@ function TermoAdesao() {
                     </p>
                     <p className="text-[0.8125rem] font-medium text-brand-dark">
                       {a.coordenador_nome ?? "—"}
-                    </p>
-                    <p className="text-xs text-brand-dark/80">
-                      {a.total_escolas_informado ?? 0} escolas · {a.total_professores_informado ?? 0} professores{a.enviada_em ? ` · enviada em ${dataBr(a.enviada_em)}` : ""}
                     </p>
                     {aberto && a.status === "rascunho" && a.observacao_admin && (
                       <p className="mt-1.5 rounded-lg bg-[#FFE8D9] px-2.5 py-1.5 text-xs text-[#8A2A00]" title={a.observacao_admin}>
@@ -277,15 +309,32 @@ function TermoAdesao() {
                   </div>
                 </button>
                 <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  <div className="mr-1 flex items-center gap-5 border-black/10 pr-4 text-center xl:border-r">
+                    <div title="Escolas informadas na ficha"><p className="flex items-center justify-center gap-1.5 text-base font-extrabold leading-none text-[#0F2A1C]"><CapeloIcon className="h-4 w-4 text-[#1E6B45]" />{a.total_escolas_informado ?? 0}</p><p className="mt-0.5 text-[0.6875rem] text-brand-dark/75">Escolas</p></div>
+                    <div title="Professores informados na ficha"><p className="flex items-center justify-center gap-1.5 text-base font-extrabold leading-none text-[#0F2A1C]"><PessoasIcon className="h-4 w-4 text-[#1E6B45]" />{a.total_professores_informado ?? 0}</p><p className="mt-0.5 text-[0.6875rem] text-brand-dark/75">Professores</p></div>
+                    <div title="Alunos matriculados nas escolas (infantil 3, 4 e 5 anos)"><p className="flex items-center justify-center gap-1.5 text-base font-extrabold leading-none text-[#0F2A1C]"><UserIcon className="h-4 w-4 text-[#1E6B45]" />{a.total_alunos_informado ?? 0}</p><p className="mt-0.5 text-[0.6875rem] text-brand-dark/75">Alunos</p></div>
+                  </div>
+                  <div className="flex flex-col items-start gap-0.5">
                   {!(a.status === "rascunho" && a.assinatura?.status === "pendente") && (
-                  <span className={`${SELO} !h-auto min-h-8 w-32 !whitespace-normal py-1 text-center leading-tight`}
-                    title={faltaParaValer(a).length > 0 ? `Falta: ${faltaParaValer(a).join("; ")}` : undefined}
+                  <span className={`${SELO} min-w-[8.5rem]`}
+                    title={faltaParaValer(a).length > 0 ? `Falta: ${faltaParaValer(a).join("; ")}` : completo ? "Adesão completa: adesão aprovada, termo de adesão assinado e termo de compromisso assinado" : undefined}
                     style={a.status === "rascunho" && a.observacao_admin ? { background: "#FFE8D9", color: "#8A2A00" } : faltaParaValer(a).length > 0 ? { background: "#FFE3A0", color: "#6B4000" } : { background: r.fundo, color: r.cor }}>
+                    {completo && <CheckIcon className="h-3.5 w-3.5" />}
                     {a.status === "rascunho" && a.observacao_admin ? "Devolvida para correção" : faltaParaValer(a).length > 0 ? "Pendente" : r.texto}
                   </span>
                   )}
-                  {a.status !== "rascunho" && (
-                    a.compromisso_assinado_em && a.coordenador_id ? (
+                  {a.enviada_em && <span className="flex items-center gap-1 pl-1 text-[0.6875rem] text-brand-dark/70"><CalendarIcon className="h-3.5 w-3.5" />Enviada em {dataBr(a.enviada_em)}</span>}
+                  </div>
+                  {(a.status !== "rascunho" || a.compromisso_assinado_em || a.observacao_admin) && (
+                    a.compromisso_assinado_em && a.coordenador_id && completo ? (
+                      <button type="button"
+                        onClick={() => apiAbrirArquivo(`/api/compromisso/arquivo?user_id=${a.coordenador_id}`).catch((e) => setErro(e.message))}
+                        className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-[#1E4632] bg-white px-2.5 text-xs font-bold text-[#1E4632] transition hover:-translate-y-0.5 hover:bg-[#EAF4EC]"
+                        title={`Ver termo de compromisso assinado em ${new Date(a.compromisso_assinado_em).toLocaleDateString("pt-BR")} (PDF)`}
+                        aria-label="Ver termo de compromisso assinado (PDF)">
+                        <PdfIcon className="h-4 w-4" />Compromisso
+                      </button>
+                    ) : a.compromisso_assinado_em && a.coordenador_id ? (
                       <button type="button"
                         onClick={() => apiAbrirArquivo(`/api/compromisso/arquivo?user_id=${a.coordenador_id}`).catch((e) => setErro(e.message))}
                         className={`${SELO} min-w-[6rem] cursor-pointer underline-offset-2 hover:underline`}
@@ -306,7 +355,7 @@ function TermoAdesao() {
                       Assinando {a.assinatura.assinados}/{a.assinatura.total}
                     </span>
                   )}
-                  {a.status !== "rascunho" && !(a.assinatura?.status === "pendente" && !a.termo_assinado_nome) && (
+                  {a.status !== "rascunho" && !completo && !(a.assinatura?.status === "pendente" && !a.termo_assinado_nome) && (
                     <span className="group relative">
                       <span className={`${SELO} min-w-[6rem] cursor-help`}
                         style={a.termo_assinado_nome ? { background: "#CDEBD4", color: "#0E5A2D" } : { background: "#EFEDE4", color: "#4A453A" }}>
@@ -332,12 +381,12 @@ function TermoAdesao() {
                   {a.termo_assinado_nome ? (
                     <button
                       type="button"
-                      onClick={() => apiAbrirArquivo(`/api/adesao/termo-assinado?id=${a.id}`).catch((e) => setErro(e.message))}
-                      className={BOTAO_TERMO}
+                      onClick={() => abrirTermoAssinado(a.id)}
+                      className={completo ? BOTAO_TERMO_TXT : BOTAO_TERMO}
                       title="Ver termo de adesão assinado (PDF)"
                       aria-label="Ver termo de adesão assinado (PDF)"
                     >
-                      <PdfIcon className="h-4 w-4" />
+                      <PdfIcon className="h-4 w-4" />{completo && "Adesão"}
                     </button>
                   ) : (
                     (a.status !== "rascunho" || a.assinatura) && (

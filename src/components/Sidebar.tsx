@@ -69,23 +69,38 @@ export function Sidebar() {
   // Comunicados novos (para quem recebe: coordenador e equipe de apoio): contador ao lado do item do menu
   const [comunicadosNovos, setComunicadosNovos] = useState(0);
 
-  // Administrador: relatórios/ações que chegaram depois da última vez que abriu "Relatórios/Ações"
-  const [docsNovos, setDocsNovos] = useState(0);
+  // Administrador: relatórios (PDF) e ações pedagógicas (imagens/vídeos) que chegaram depois da última vez que abriu cada página
+  const [docsNovos, setDocsNovos] = useState({ relatorios: 0, acoes: 0 });
   useEffect(() => {
-    if (!ehAdmin) { setDocsNovos(0); return; }
-    const CHAVE = "docs_visto_em";
+    if (!ehAdmin) { setDocsNovos({ relatorios: 0, acoes: 0 }); return; }
+    const PAGINAS = [
+      { tipo: "relatorios" as const, caminho: "/admin/pendencias", chave: "docs_visto_em_relatorios" },
+      { tipo: "acoes" as const, caminho: "/admin/acoes-pedagogicas", chave: "docs_visto_em_acoes" },
+    ];
     const agora = () => new Date().toISOString();
-    try {
-      if (pathname?.startsWith("/admin/pendencias") || !localStorage.getItem(CHAVE)) { localStorage.setItem(CHAVE, agora()); setDocsNovos(0); }
-    } catch { /* sem armazenamento */ }
-    if (pathname?.startsWith("/admin/pendencias")) return;
+    const abertas = new Set<string>();
+    for (const pg of PAGINAS) {
+      try {
+        // primeira vez (ou página aberta agora): marca como visto; a chave antiga do menu único serve de ponto de partida
+        if (pathname?.startsWith(pg.caminho) || !localStorage.getItem(pg.chave)) {
+          localStorage.setItem(pg.chave, pathname?.startsWith(pg.caminho) ? agora() : localStorage.getItem("docs_visto_em") ?? agora());
+          if (pathname?.startsWith(pg.caminho)) abertas.add(pg.tipo);
+        }
+      } catch { /* sem armazenamento */ }
+    }
+    setDocsNovos((a) => ({ relatorios: abertas.has("relatorios") ? 0 : a.relatorios, acoes: abertas.has("acoes") ? 0 : a.acoes }));
     let montado = true;
     function atualizar() {
       if (document.hidden) return;
-      let desde = "";
-      try { desde = localStorage.getItem(CHAVE) ?? ""; } catch { /* sem armazenamento */ }
-      if (!desde) return;
-      apiGet(`/api/admin/documentos/novos?desde=${encodeURIComponent(desde)}`).then((r) => { if (montado) setDocsNovos(r.novos ?? 0); }).catch(() => null);
+      for (const pg of PAGINAS) {
+        if (abertas.has(pg.tipo)) continue;
+        let desde = "";
+        try { desde = localStorage.getItem(pg.chave) ?? ""; } catch { /* sem armazenamento */ }
+        if (!desde) continue;
+        apiGet(`/api/admin/documentos/novos?tipo=${pg.tipo}&desde=${encodeURIComponent(desde)}`)
+          .then((r) => { if (montado) setDocsNovos((a) => ({ ...a, [pg.tipo]: r.novos ?? 0 })); })
+          .catch(() => null);
+      }
     }
     atualizar();
     const intervalo = window.setInterval(atualizar, 60000);
@@ -204,7 +219,7 @@ export function Sidebar() {
             const cor = CORES_ICONES[i % CORES_ICONES.length];
             const primeiroDoGrupo = Boolean(grupo) && links[i - 1]?.grupo !== grupo;
             const aberto = grupo ? grupoAberto(grupo) : true;
-            const avisoGrupo = grupo === "Adesão" ? termosParaAnalisar : grupo === "Acompanhamento" ? docsNovos : 0;
+            const avisoGrupo = grupo === "Adesão" ? termosParaAnalisar : grupo === "Acompanhamento" ? docsNovos.relatorios + docsNovos.acoes : 0;
             return (
               <div key={href}>
                 {primeiroDoGrupo && grupo && (() => {
@@ -248,8 +263,11 @@ export function Sidebar() {
                     <BellIcon className="h-3.5 w-3.5 animate-pulse" />{termosParaAnalisar}
                   </span>
                 )}
-                {href === "/admin/pendencias" && docsNovos > 0 && (
-                  <span className="ml-auto flex h-5 min-w-[1.25rem] shrink-0 items-center justify-center rounded-full bg-[#E8590C] px-1.5 text-xs font-bold leading-none text-white" title={`${docsNovos} relatório(s)/ação(ões) novo(s)`}>{docsNovos}</span>
+                {href === "/admin/pendencias" && docsNovos.relatorios > 0 && (
+                  <span className="ml-auto flex h-5 min-w-[1.25rem] shrink-0 items-center justify-center rounded-full bg-[#E8590C] px-1.5 text-xs font-bold leading-none text-white" title={`${docsNovos.relatorios} relatório(s) novo(s)`}>{docsNovos.relatorios}</span>
+                )}
+                {href === "/admin/acoes-pedagogicas" && docsNovos.acoes > 0 && (
+                  <span className="ml-auto flex h-5 min-w-[1.25rem] shrink-0 items-center justify-center rounded-full bg-[#E8590C] px-1.5 text-xs font-bold leading-none text-white" title={`${docsNovos.acoes} ação(ões) pedagógica(s) nova(s)`}>{docsNovos.acoes}</span>
                 )}
                 {href === "/comunicados" && comunicadosNovos > 0 && (
                   <span className="ml-auto rounded-full bg-status-pendente px-2 py-0.5 text-xs font-bold text-white" title={`${comunicadosNovos} comunicado(s) novo(s)`}>

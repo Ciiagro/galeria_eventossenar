@@ -324,6 +324,11 @@ function ResponsaveisPage() {
       setErro("Selecione um município.");
       return;
     }
+    const semResponsavel = !municipioSelecionado?.responsavel_id || trocaAtiva;
+    if (!fotoNova && semResponsavel) {
+      setErro("A foto é obrigatória. Escolha uma foto com o rosto bem visível.");
+      return;
+    }
 
     setSalvando(true);
     try {
@@ -619,10 +624,10 @@ ${tabelaEscolas}
                     )}
                     <div>
                       <label htmlFor="foto" className="inline-flex cursor-pointer items-center gap-2 rounded-full border-2 border-[#0B8F6A] bg-white px-4 py-2 text-sm font-bold text-[#0B6F55] hover:bg-[#E8F7F0]">
-                        {fotoNova ? "Trocar foto" : "Escolher foto"}
+                        {fotoNova ? "Trocar foto" : "Escolher foto *"}
                       </label>
                       <input id="foto" type="file" accept="image/*" className="sr-only" onChange={(ev) => { escolherFoto(ev.target.files?.[0] ?? null); ev.target.value = ""; }} />
-                      <p className="mt-0.5 text-xs text-brand-dark/70">Opcional. A foto fica guardada no Google Drive.</p>
+                      <p className="mt-0.5 text-xs text-brand-dark/70">Obrigatória. A foto fica guardada no Google Drive.</p>
                     </div>
                   </div>
                 </>

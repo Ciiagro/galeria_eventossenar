@@ -7,7 +7,7 @@ import { BLOCOS } from "@/lib/avaliacaoPerguntas";
 export default function AvaliacoesAdminPage() {
   return (
     <AdminGuard>
-      <PainelAvaliacoes blocos={BLOCOS} endpoint="/api/admin/avaliacoes" titulo="Avaliações" descricao="Respostas dos coordenadores, uma por escola, depois das 4 formações." chaveNota="q11" arquivoCsv="avaliacoes-projeto-valores.csv" />
+      <PainelAvaliacoes blocos={BLOCOS} endpoint="/api/admin/avaliacoes" titulo="Pesquisa de Satisfação Coordenador" descricao="Respostas dos coordenadores, uma por escola, depois das 4 formações." chaveNota="q11" arquivoCsv="avaliacoes-projeto-valores.csv" />
     </AdminGuard>
   );
 }

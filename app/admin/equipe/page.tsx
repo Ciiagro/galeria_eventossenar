@@ -232,9 +232,10 @@ function EquipePage() {
 
   async function salvar(e: React.FormEvent) {
     e.preventDefault();
-    setSalvando(true);
     setErro(null);
     setMensagem(null);
+    if (!editandoId && !fotoNova) { setErro("A foto é obrigatória. Escolha uma foto com o rosto bem visível."); return; }
+    setSalvando(true);
     try {
       const salvo = await apiPost("/api/usuarios", {
         id: editandoId,
@@ -244,16 +245,10 @@ function EquipePage() {
         cpf: soDigitos(cpf),
         role: papel,
         municipio_ids: papel === "admin" ? [] : Array.from(escolhidos),
+        ...(fotoNova ? { foto: fotoNova } : {}),
       });
-      let aviso: string | null = salvo?.aviso ?? null;
-      if (fotoNova && salvo?.id) {
-        try {
-          await apiPost("/api/coordenador-foto", { user_id: salvo.id, foto: fotoNova });
-          atualizarFotos();
-        } catch (errFoto) {
-          aviso = `Os dados foram salvos, mas a foto não: ${errFoto instanceof Error ? errFoto.message : "tente de novo."}`;
-        }
-      }
+      const aviso: string | null = salvo?.aviso ?? null;
+      if (fotoNova) atualizarFotos();
       setMensagem(aviso ?? (editandoId ? null : "Usuário criado. Passe o e-mail e a senha para a pessoa entrar."));
       setFormAberto(false);
       await carregar();
@@ -347,7 +342,7 @@ function EquipePage() {
                   <FotoCoordenador userId={editandoId} nome={nome} tamanho={56} />
                 )}
                 <label className="cursor-pointer rounded-lg border border-black/10 bg-white px-3 py-2 text-sm font-semibold hover:bg-black/[0.03]">
-                  {fotoNova ? "Trocar foto" : "Inserir foto"}
+                  {fotoNova ? "Trocar foto" : "Inserir foto *"}
                   <input
                     type="file"
                     accept="image/*"

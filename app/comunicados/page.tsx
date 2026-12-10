@@ -3,7 +3,7 @@
 import { usePerfil } from "@/lib/usePerfil";
 import { useCallback, useEffect, useState } from "react";
 import { TituloPagina, Indicador } from "@/components/TituloPagina";
-import { apiDelete, apiGet, apiPost, apiPut, Comunicado, EnvioEmail, LeituraComunicado, PessoaComunicado, ResumoEnvio, ROTULO_PAPEL } from "@/lib/api";
+import { apiBaixarArquivo, apiDelete, apiGet, apiPost, apiPut, Comunicado, EnvioEmail, LeituraComunicado, PessoaComunicado, ResumoEnvio, ROTULO_PAPEL } from "@/lib/api";
 import { BotaoEditar, BotaoExcluir } from "@/components/BotoesIcone";
 import { LinkIcon, XIcon } from "@/components/icons";
 
@@ -60,6 +60,9 @@ export default function ComunicadosPage() {
   const [destinos, setDestinos] = useState<Record<Destino, boolean>>({ para_coordenadores: true, para_apoiadores: false, para_secretarios: false });
   const [link, setLink] = useState("");
   const [fixado, setFixado] = useState(false);
+  const [anexoNovo, setAnexoNovo] = useState<{ nome: string; dados: string } | null>(null); // arquivo escolhido, ainda não enviado
+  const [anexoAtual, setAnexoAtual] = useState<string | null>(null); // nome do anexo já salvo (ao editar)
+  const [removerAnexo, setRemoverAnexo] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [contagem, setContagem] = useState<Contagem | null>(null);
   const [pessoas, setPessoas] = useState<PessoaComunicado[] | null>(null); // coordenadores e equipe de apoio, para escolher
@@ -111,6 +114,9 @@ export default function ComunicadosPage() {
     setDestinos({ para_coordenadores: true, para_apoiadores: false, para_secretarios: false });
     setLink("");
     setFixado(false);
+    setAnexoNovo(null);
+    setAnexoAtual(null);
+    setRemoverAnexo(false);
     setEscolhidos(new Set());
     setEscolhendo(false);
     setBuscaPessoa("");
@@ -131,6 +137,9 @@ export default function ComunicadosPage() {
     setDestinos({ para_coordenadores: c.para_coordenadores, para_apoiadores: c.para_apoiadores, para_secretarios: c.para_secretarios });
     setLink(c.link ?? "");
     setFixado(c.fixado);
+    setAnexoNovo(null);
+    setAnexoAtual(c.anexo_nome ?? null);
+    setRemoverAnexo(false);
     setEscolhidos(new Set(c.destinatarios_ids ?? []));
     setEscolhendo(Boolean(c.destinatarios_ids?.length));
     setBuscaPessoa("");
@@ -194,6 +203,21 @@ export default function ComunicadosPage() {
     }
   }
 
+  function escolherAnexo(arquivo: File | null) {
+    if (!arquivo) return;
+    if (arquivo.size > 3 * 1024 * 1024) { setErro("O anexo é grande demais: o limite é 3 MB. Reduza o arquivo ou use o campo Link."); return; }
+    const leitor = new FileReader();
+    leitor.onload = () => { setAnexoNovo({ nome: arquivo.name, dados: String(leitor.result) }); setRemoverAnexo(false); setErro(""); };
+    leitor.onerror = () => setErro("Não consegui ler o arquivo. Tente de novo.");
+    leitor.readAsDataURL(arquivo);
+  }
+
+  async function baixarAnexo(c: Comunicado) {
+    setErro("");
+    try { await apiBaixarArquivo(`/api/comunicados/anexo?id=${encodeURIComponent(c.id)}`, c.anexo_nome || "anexo"); }
+    catch (err) { setErro(err instanceof Error ? err.message : "Não foi possível baixar o anexo."); }
+  }
+
   async function salvar(e: React.FormEvent) {
     e.preventDefault();
     if (!algumDestino) {
@@ -208,7 +232,7 @@ export default function ComunicadosPage() {
     setErro("");
     setAviso("");
     try {
-      const corpo = { titulo: titulo.trim(), mensagem: mensagem.trim(), link: link.trim(), fixado, ...destinos, destinatarios_ids: escolhendo ? escolhidosValidos : [] };
+      const corpo = { titulo: titulo.trim(), mensagem: mensagem.trim(), link: link.trim(), fixado, ...destinos, destinatarios_ids: escolhendo ? escolhidosValidos : [], ...(anexoNovo ? { anexo: anexoNovo } : {}), ...(removerAnexo && !anexoNovo ? { remover_anexo: true } : {}) };
       const eraEdicao = Boolean(editandoId);
       let criado: Comunicado | null = null;
       if (editandoId) await apiPut("/api/comunicados", { id: editandoId, ...corpo });
@@ -453,6 +477,25 @@ export default function ComunicadosPage() {
                 <input type="url" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://..." className={`${CAMPO} mt-1`} />
               </label>
 
+              <div className="block">
+                <span className="text-sm font-semibold text-brand-dark">Anexo <span className="font-normal text-brand-dark/60">(opcional — PDF, imagem, Word, Excel ou PowerPoint; vai junto no e-mail)</span></span>
+                <div className="mt-1 flex flex-wrap items-center gap-3">
+                  <label className="cursor-pointer rounded-lg border border-black/10 bg-white px-3 py-2 text-sm font-semibold hover:bg-black/[0.03]">
+                    {anexoNovo || (anexoAtual && !removerAnexo) ? "Trocar anexo" : "Escolher arquivo"}
+                    <input type="file" className="sr-only" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx,.ppt,.pptx"
+                      onChange={(ev) => { escolherAnexo(ev.target.files?.[0] ?? null); ev.target.value = ""; }} />
+                  </label>
+                  {(anexoNovo || (anexoAtual && !removerAnexo)) && (
+                    <span className="inline-flex items-center gap-2 text-sm text-brand-dark">
+                      📎 <span className="max-w-[18rem] truncate">{anexoNovo?.nome ?? anexoAtual}</span>
+                      <button type="button" className="font-semibold text-status-pendente hover:underline"
+                        onClick={() => { if (anexoNovo) setAnexoNovo(null); else setRemoverAnexo(true); }}>Remover</button>
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1 text-xs text-brand-dark/70">Observação: o arquivo pode ter no máximo <strong>3 MB</strong>. Acima disso, coloque o arquivo no Drive e use o campo Link.</p>
+              </div>
+
               <label className="flex items-center gap-2 text-sm font-semibold text-brand-dark">
                 <input type="checkbox" checked={fixado} onChange={(e) => setFixado(e.target.checked)} className="h-4 w-4 rounded" />
                 Fixar no topo da lista (dentro do sistema)
@@ -597,6 +640,16 @@ export default function ComunicadosPage() {
                   <div className="px-4 pb-3 pl-9 sm:px-5 sm:pl-10">
                     <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-brand-dark">{c.mensagem}</p>
 
+                    {c.anexo_nome && (
+                      <button
+                        type="button"
+                        onClick={() => baixarAnexo(c)}
+                        className="mr-2 mt-2 inline-flex max-w-full items-center gap-1.5 rounded-lg bg-white/80 px-3 py-1.5 text-sm font-semibold text-brand-light ring-1 ring-black/10 hover:bg-white"
+                      >
+                        <span aria-hidden>📎</span>
+                        <span className="truncate">{c.anexo_nome}</span>
+                      </button>
+                    )}
                     {c.link && (
                       <a
                         href={c.link}
