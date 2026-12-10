@@ -1,5 +1,6 @@
 "use client";
 
+import { InicioApoioRelatorios } from "@/components/InicioApoioRelatorios";
 import { TituloPagina } from "@/components/TituloPagina";
 
 import { useEffect, useMemo, useState } from "react";
@@ -89,11 +90,8 @@ export default function HomePage() {
   // Coordenador já liberado: a página dele é Relatórios/Ações (sem passar pelo Início)
   const ehCoordLiberado = !carregandoPerfil && perfil?.role === "municipio" && Boolean(perfil.municipio_id);
 
-  // Apoiador de Relatórios só analisa os documentos (não envia): a página dele é a Análise
+  // Apoiador de Relatórios só analisa os documentos (não envia): o Início dele é a visão macro dos municípios
   const ehApoioRelatorios = !carregandoPerfil && perfil?.role === "apoiador_relatorios";
-  useEffect(() => {
-    if (ehApoioRelatorios) router.replace("/analise");
-  }, [ehApoioRelatorios, router]);
 
   // Apoiador de Visitas: a página dele é Relatórios/Ações do município que atende (sem passar pelo Início)
   const municipioApoioVisitas = !carregandoPerfil && perfil?.role === "apoiador_visitas" ? perfil.municipio_ids?.[0] : undefined;
@@ -106,7 +104,8 @@ export default function HomePage() {
     if (municipioId) router.push(`/municipios/${municipioId}/novo-documento`);
   }
 
-  if (carregandoPerfil || aguardandoAdesao || ehApoioRelatorios || municipioApoioVisitas) return null;
+  if (carregandoPerfil || aguardandoAdesao || municipioApoioVisitas) return null;
+  if (ehApoioRelatorios) return <InicioApoioRelatorios />;
   if (ehCoordLiberado && perfil?.municipio_id) return <PainelCoordenador nome={perfil.nome} municipioId={perfil.municipio_id} />;
 
   if (perfil?.role === "admin") {

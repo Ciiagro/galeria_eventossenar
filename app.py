@@ -521,6 +521,34 @@ def resumo_dashboard():
         return jsonify({"error": str(e)}), 500
 
 
+@app.get("/api/apoio/mapa")
+def apoio_mapa():
+    """Dados do mapa do Início do Apoiador de Relatórios: só os municípios aos quais ele está vinculado (edição ativa).
+    O administrador também pode chamar (recebe todos)."""
+    auth = require_user()
+    if not auth:
+        return jsonify({"error": "Não autenticado"}), 401
+    user, jwt = auth
+    permitido, meus_municipios = _alcance_certificados(user, jwt)
+    if not permitido:
+        return jsonify({"error": "Apenas administradores ou apoiadores de relatórios."}), 403
+    try:
+        ciclo_id = _ciclo_ativo_id(get_client())
+        dados = get_client().rpc("painel_resumo", {
+            "p_acao_id": None, "p_sem_acao": False, "p_ano": None, "p_mes": None, "p_ciclo_id": ciclo_id,
+        }).execute().data
+        resultado = _montar_resumo(dados)
+        _contar_escolas_multiplas(resultado, None, None, ciclo_id, None)
+        municipios = resultado.get("municipios", [])
+        escolas = resultado.get("escolas_participantes_lista") or []
+        if meus_municipios is not None:
+            municipios = [m for m in municipios if int(m["id"]) in meus_municipios]
+            escolas = [e for e in escolas if e.get("municipio_id") is not None and int(e["municipio_id"]) in meus_municipios]
+        return jsonify({"municipios": municipios, "escolas_participantes_lista": escolas})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
 def _contar_escolas_multiplas(resultado, ano, mes, ciclo_id, acao_id):
     """Um envio pode valer para várias escolas (escolas_ids). O resumo do banco só vê a primeira;
     aqui contamos também as outras, para o painel mostrar quantas escolas realmente enviaram."""
