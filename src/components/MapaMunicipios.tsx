@@ -172,7 +172,7 @@ export default function MapaMunicipios({ municipios, escolas }: Props) {
           </span>
           <span className="flex items-center gap-1.5">
             <svg viewBox="-10 -30 20 31" className="h-4 w-3" aria-hidden><path d="M0,0 C-5,-8 -10,-12 -10,-19 a10,10 0 1 1 20,0 c0,7 -5,11 -10,19 z" fill={COR_SITUACAO.rascunho} /><circle cx={0} cy={-19} r={4} fill="#fff" /></svg>
-            Rascunho <b>({contagem.rascunho})</b>
+            Em andamento <b>({contagem.rascunho})</b>
           </span>
         </div>
 
