@@ -11,7 +11,7 @@ import { useFiltroCiclo } from "@/lib/ciclos";
 import { FundoFestivo, LogoValores } from "@/components/Sol";
 import CabecalhoPublico from "@/components/CabecalhoPublico";
 import { VALORES } from "@/lib/valoresProjeto";
-import { corDaAcao, SimboloAcao } from "@/components/IconesAcoes";
+import { corDaAcao, IconeAcao, SimboloAcao } from "@/components/IconesAcoes";
 import { ImageIcon } from "@/components/icons";
 
 type Ordem = "recentes" | "antigas";
@@ -394,7 +394,7 @@ export default function GaleriaPublica() {
                 {municipioId && nomeMunicipio(Number(municipioId)) ? (
                   <h1 className="mb-2 text-xl font-bold sm:text-2xl">Galeria de {nomeMunicipio(Number(municipioId))}</h1>
                 ) : (
-                  <h1 className="mb-2 text-2xl font-extrabold leading-tight text-[#0B6B3A] sm:text-3xl lg:text-4xl">
+                  <h1 className="mb-2 text-lg font-extrabold leading-tight text-[#0B6B3A] sm:text-xl lg:text-2xl">
                     Sejam bem-vindos(as) às Ações do Programa Valores!
                   </h1>
                 )}
@@ -741,13 +741,31 @@ export default function GaleriaPublica() {
           <section className="grid gap-4 lg:grid-cols-2">
             <div className="rounded-2xl border border-black/5 bg-white p-5 shadow-sm sm:p-6">
               <h2 className="text-lg font-bold">O que mais se pratica</h2>
-              <div className="mt-4 space-y-4">
-                {rankingAcoes.map(([nome, n]) => (
-                  <button key={nome} type="button" onClick={() => { setAcaoPed(nome); irParaLista(); }} className="block w-full text-left">
-                    <span className="flex items-center justify-between text-sm font-bold"><span>{nome}</span><span>{n} {n === 1 ? "registro" : "registros"}</span></span>
-                    <span className="mt-1.5 block h-3.5 overflow-hidden rounded-full bg-black/10"><span className="block h-full rounded-full" style={{ width: `${(n / rankingAcoes[0][1]) * 100}%`, background: corDaAcao(nome).fundo }} /></span>
-                  </button>
-                ))}
+              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {rankingAcoes.map(([nome, n]) => {
+                  const totalRanking = rankingAcoes.reduce((soma, [, q]) => soma + q, 0);
+                  const pct = totalRanking ? Math.round((n / totalRanking) * 100) : 0;
+                  return (
+                    <button
+                      key={nome}
+                      type="button"
+                      onClick={() => { setAcaoPed(nome); irParaLista(); }}
+                      style={{ borderLeftColor: corDaAcao(nome).fundo }}
+                      className="w-full rounded-xl border border-l-[5px] border-y-black/5 border-r-black/5 bg-white p-3 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+                    >
+                      <span className="flex items-center gap-3">
+                        <IconeAcao nome={nome} />
+                        <span className="h-6 w-px shrink-0 bg-black/10" aria-hidden="true" />
+                        <span className="text-sm font-semibold leading-snug text-brand-dark">{nome}</span>
+                      </span>
+                      <span className="mt-2 flex items-center gap-3">
+                        <span className="min-w-[1.5rem] text-3xl font-extrabold leading-none text-brand-dark">{n.toLocaleString("pt-BR")}</span>
+                        <span className="h-5 w-px shrink-0 bg-black/10" aria-hidden="true" />
+                        <span className="text-xs font-bold text-brand-dark/60">{pct}% dos envios</span>
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
             <div className="rounded-2xl border border-black/5 bg-white p-5 shadow-sm sm:p-6">
