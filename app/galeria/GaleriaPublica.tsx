@@ -298,36 +298,25 @@ export default function GaleriaPublica() {
       ["Alunos", v(pm?.alunos), <svg key="a" viewBox="0 0 24 24" className={ico} {...tr} aria-hidden="true"><circle cx="9" cy="8" r="3" /><circle cx="17" cy="9" r="2.4" /><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M15 14.5c3 0 6 1.7 6 5" /></svg>],
     ];
     return (
-      <div className="rounded-2xl border border-[#BFE3CB] bg-white/95 p-3 text-sm shadow-lg">
-        <p className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-brand-dark/60">
-          <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 text-[#12A04A]" {...tr} aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z" /><circle cx="12" cy="10" r="2.5" /></svg>
-          Município selecionado
-        </p>
-        <div className="mt-1 flex flex-wrap items-center gap-2">
-          <p className="text-lg font-extrabold leading-tight text-[#0A6B36]">{nome}</p>
-          <span className="rounded-full bg-[#DDF3E4] px-2 py-0.5 text-[11px] font-bold text-[#0A6B36]">Participante ✓</span>
+      <div className="rounded-xl border border-[#BFE3CB] bg-white p-3 shadow-xl">
+        <div className="flex items-center gap-2">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#DDF3E4]">
+            <svg viewBox="0 0 24 24" className="h-4 w-4 text-[#0A7A3E]" {...tr} aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z" /><circle cx="12" cy="10" r="2.5" /></svg>
+          </span>
+          <p className="min-w-0 flex-1 truncate text-base font-extrabold leading-tight text-[#0A6B36]">{nome}</p>
         </div>
-        <div className="mt-2 grid grid-cols-3 gap-1.5">
+        <div className="mt-2 grid grid-cols-3 gap-1.5 text-center">
           {caixas.map(([rot, val, icone]) => (
-            <div key={rot} className="rounded-xl bg-[#F1FAF4] px-2 py-1.5 text-center">
-              <span className="flex justify-center">{icone}</span>
-              <p className="mt-0.5 text-lg font-extrabold leading-none text-[#0A6B36]">{val}</p>
-              <p className="mt-0.5 text-[11px] text-brand-dark/70">{rot}</p>
+            <div key={rot} className="rounded-lg bg-[#F1FAF4] px-1 py-1.5">
+              <span className="flex justify-center [&>svg]:h-4 [&>svg]:w-4">{icone}</span>
+              <p className="mt-0.5 text-base font-extrabold leading-none text-[#0A6B36]">{val}</p>
+              <p className="mt-0.5 text-[10px] text-brand-dark/70">{rot}</p>
             </div>
           ))}
         </div>
-        <div className="mt-2 rounded-xl border border-[#E1EFE5] px-3 py-2">
-          <p className="mb-1 flex items-center gap-1.5 text-[11px] font-extrabold text-brand-dark">
-            <svg viewBox="0 0 24 24" className="h-5 w-5 text-[#12A04A]" {...tr} aria-hidden="true"><path d="M2 10l10-5 10 5-10 5z" /><path d="M6 12v5c0 1.5 3 3 6 3s6-1.5 6-3v-5" /></svg>
-            Distribuição dos alunos
-          </p>
-          {([["Infantil 3", pm?.infantil_3], ["Infantil 4", pm?.infantil_4], ["Infantil 5", pm?.infantil_5]] as const).map(([rot, q]) => (
-            <div key={rot} className="flex items-center justify-between border-t border-[#E9F2EC] py-0.5 first:border-t-0">
-              <span className="text-[11px] text-brand-dark/80">{rot}</span>
-              <span className="text-xs font-extrabold text-brand-dark">{v(q)}</span>
-            </div>
-          ))}
-        </div>
+        <p className="mt-2 text-center text-[11px] font-semibold text-brand-dark/70">
+          Infantil 3: <b className="text-brand-dark">{v(pm?.infantil_3)}</b> · 4: <b className="text-brand-dark">{v(pm?.infantil_4)}</b> · 5: <b className="text-brand-dark">{v(pm?.infantil_5)}</b>
+        </p>
       </div>
     );
   };
@@ -495,7 +484,18 @@ export default function GaleriaPublica() {
           <section className="grid xl:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)] gap-5">
             <div className={`${CARTAO} grid md:grid-cols-[minmax(19rem,1.25fr)_minmax(0,1.9fr)] gap-4 items-stretch`}>
               <div className="flex flex-col">
-                <h2 className="text-lg font-bold">🗺️ Municípios participantes</h2>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-lg font-bold">🗺️ Municípios participantes</h2>
+                  {destaqueId != null && (
+                    <button
+                      type="button"
+                      onClick={voltarAoCeara}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF1CC] px-3 py-1.5 text-xs font-bold text-[#7A5200] shadow-sm hover:brightness-95"
+                    >
+                      ✕ Limpar filtro{nomeMunicipio(destaqueId) ? `: ${nomeMunicipio(destaqueId)}` : ""}
+                    </button>
+                  )}
+                </div>
                 <div className="mt-4 flex flex-1 flex-col">
                 <div className="grid grid-cols-3 divide-x divide-black/10 rounded-2xl border border-black/5 bg-white py-4 shadow-sm">
                   {([["Coordenadores", totaisMapa.coordenadores, "#FBEFD9", "#B7791F"], ["Professores", totaisMapa.professores, "#E4F3E8", "#1B8A4A"], ["Alunos", totaisMapa.alunos, "#E1F0FB", "#1D6FB8"]] as const).map(([rot, val, fundo, cor]) => (

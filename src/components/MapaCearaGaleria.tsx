@@ -389,7 +389,15 @@ export default function MapaCearaGaleria({
                   </>
       )}
       {dica && cartaoMunicipio && (
-        <div className="pointer-events-none absolute left-2 top-2 z-10 w-[300px] max-w-[calc(100%-4rem)]">
+        <div
+          className="pointer-events-none absolute z-10 w-[240px] max-w-[calc(100%-1rem)]"
+          style={{
+            left: dica.x + 16,
+            top: dica.y + 16,
+            // perto da borda direita/inferior, o balão abre para o outro lado
+            transform: `translate(${dica.x > (svgRef.current?.clientWidth ?? 600) - 270 ? "calc(-100% - 32px)" : "0"}, ${dica.y > (svgRef.current?.clientHeight ?? 400) - 190 ? "calc(-100% - 32px)" : "0"})`,
+          }}
+        >
           {cartaoMunicipio(dica.id, dica.texto)}
         </div>
       )}
