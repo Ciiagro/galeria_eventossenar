@@ -12,7 +12,7 @@ import { FundoFestivo, LogoValores } from "@/components/Sol";
 import CabecalhoPublico from "@/components/CabecalhoPublico";
 import { VALORES } from "@/lib/valoresProjeto";
 import { corDaAcao, IconeAcao, SimboloAcao } from "@/components/IconesAcoes";
-import { ImageIcon } from "@/components/icons";
+import { BookOpenIcon, BuildingIcon, ImageIcon, UserIcon } from "@/components/icons";
 
 type Ordem = "recentes" | "antigas";
 type MunicipioGaleria = { id: number; nome: string; publicacoes: number };
@@ -77,6 +77,7 @@ export default function GaleriaPublica() {
   const [aberto, setAberto] = useState<DocumentoGaleria | null>(null);
   const [verDetalhes, setVerDetalhes] = useState(false);
   const [buscaDetalhes, setBuscaDetalhes] = useState(""); // lista dos municípios participantes
+  const [paginaDetalhes, setPaginaDetalhes] = useState(0); // 10 municípios por página
   const [escolaAberta, setEscolaAberta] = useState<string | null>(null);
   const [buscaEscola, setBuscaEscola] = useState("");
   const [copiado, setCopiado] = useState<string | null>(null);
@@ -851,10 +852,14 @@ export default function GaleriaPublica() {
           return { m, publicou: comPublicacao.has(chave), escolas: t?.escolas ?? escolasMapa.filter((e) => e.municipio_id === m.id).length, professores: t?.professores ?? 0, alunos: t?.alunos ?? 0 };
         });
         const totalEscolas = linhas.reduce((a, l) => a + l.escolas, 0);
+        const POR_PAGINA = 10;
+        const totalPaginas = Math.max(1, Math.ceil(linhas.length / POR_PAGINA));
+        const pagina = Math.min(paginaDetalhes, totalPaginas - 1);
+        const linhasPagina = linhas.slice(pagina * POR_PAGINA, (pagina + 1) * POR_PAGINA);
         const fmt = (n: number) => n.toLocaleString("pt-BR");
         return (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setVerDetalhes(false)}>
-            <div className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex max-h-[88vh] w-full max-w-xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
               <div className="flex items-center gap-3 bg-gradient-to-r from-[#0A6B36] to-[#0F7F42] px-5 py-4 text-white sm:px-6">
                 <svg viewBox="0 0 24 24" fill="currentColor" className="h-8 w-8 shrink-0" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z" /></svg>
                 <h3 className="flex-1 text-xl font-extrabold sm:text-2xl">Municípios participantes</h3>
@@ -865,7 +870,7 @@ export default function GaleriaPublica() {
                   <input
                     type="search"
                     value={buscaDetalhes}
-                    onChange={(e) => setBuscaDetalhes(e.target.value)}
+                    onChange={(e) => { setBuscaDetalhes(e.target.value); setPaginaDetalhes(0); }}
                     placeholder={`Buscar entre os ${base.size} municípios...`}
                     aria-label="Buscar município"
                     className="w-full rounded-xl border border-black/10 bg-[#F8FBF9] px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#12A04A]/30"
@@ -874,22 +879,29 @@ export default function GaleriaPublica() {
               )}
               <ul className="min-h-0 flex-1 divide-y divide-black/5 overflow-y-auto px-3 sm:px-4">
                 {linhas.length === 0 && <li className="py-8 text-center text-sm text-brand-dark/70">Nenhum município encontrado.</li>}
-                {linhas.map(({ m, publicou, escolas, professores, alunos }) => (
+                {linhasPagina.map(({ m, publicou, escolas, professores, alunos }) => (
                   <li key={m.id}>
                     <button type="button" onClick={() => { if (publicou) { setDestaqueId(m.id); setZoomMapaId(m.id); } setVerDetalhes(false); }}
-                      className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 rounded-xl px-1 py-3 text-left transition hover:bg-[#F1F8F3] sm:flex-nowrap sm:px-2">
-                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#DDF3E4] text-[#0A7A3E]">
-                        <svg viewBox="0 0 24 24" fill="currentColor" className="h-6 w-6" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z" /></svg>
+                      className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 rounded-xl px-1 py-2 text-left transition hover:bg-[#F1F8F3] sm:flex-nowrap sm:px-2">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#DDF3E4] text-[#0A7A3E]">
+                        <svg viewBox="0 0 24 24" fill="currentColor" className="h-5 w-5" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z" /></svg>
                       </span>
-                      <span className="min-w-0 flex-1 basis-32 text-lg font-bold text-[#0F2A1C]"><span className="block truncate">{m.nome}</span>{!publicou && <span className="block text-xs font-medium text-brand-dark/55">ainda sem ações na galeria</span>}</span>
-                      <span className="ml-14 flex flex-wrap gap-1.5 sm:ml-0 sm:flex-nowrap">
-                        <span className="whitespace-nowrap rounded-full bg-[#E6F0FB] px-3 py-1.5 text-sm font-semibold text-[#17497D]">{fmt(escolas)} {escolas === 1 ? "escola" : "escolas"}</span>
-                        <span className="whitespace-nowrap rounded-full bg-[#DDF3E4] px-3 py-1.5 text-sm font-semibold text-[#14612E]">{fmt(professores)} prof. • {fmt(alunos)} alunos</span>
+                      <span className="min-w-0 flex-1 basis-32 text-base font-bold text-[#0F2A1C]"><span className="block truncate">{m.nome}</span></span>
+                      <span className="ml-14 flex flex-wrap items-center gap-x-4 gap-y-1 sm:ml-0 sm:flex-nowrap">
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap text-sm font-semibold text-[#17497D]"><BuildingIcon className="h-4 w-4" />{fmt(escolas)} {escolas === 1 ? "escola" : "escolas"}</span>
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap text-sm font-semibold text-[#14612E]"><BookOpenIcon className="h-4 w-4" />{fmt(professores)} prof. <span className="opacity-50">•</span> <UserIcon className="h-4 w-4" />{fmt(alunos)} alunos</span>
                       </span>
                     </button>
                   </li>
                 ))}
               </ul>
+              {totalPaginas > 1 && (
+                <div className="flex items-center justify-center gap-3 border-t border-black/5 bg-white px-4 py-2 text-sm font-semibold text-brand-dark/80">
+                  <button type="button" disabled={pagina === 0} onClick={() => setPaginaDetalhes(pagina - 1)} className="rounded-full border border-black/10 px-3 py-1 hover:bg-[#F1F8F3] disabled:opacity-40">← Anterior</button>
+                  <span>Página {pagina + 1} de {totalPaginas}</span>
+                  <button type="button" disabled={pagina >= totalPaginas - 1} onClick={() => setPaginaDetalhes(pagina + 1)} className="rounded-full border border-black/10 px-3 py-1 hover:bg-[#F1F8F3] disabled:opacity-40">Próxima →</button>
+                </div>
+              )}
               <div className="flex items-center gap-3 bg-[#F1F8F3] px-5 py-3 sm:px-6">
                 <svg viewBox="0 0 24 24" fill="none" stroke="#0A7A3E" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-7 w-7 shrink-0" aria-hidden="true"><circle cx="9" cy="8" r="3" /><circle cx="17" cy="9" r="2.4" /><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5" /><path d="M15.5 14.8c.5-.2 1-.3 1.5-.3 2.5 0 4.5 1.7 4.5 4.5" /></svg>
                 <p className="flex-1 text-base font-extrabold text-[#0A6B36]">Total: {linhas.length}{termoD ? ` de ${base.size}` : ""} {linhas.length === 1 ? "município" : "municípios"} <span className="font-semibold text-brand-dark/70">· {fmt(totalEscolas)} escolas</span></p>
