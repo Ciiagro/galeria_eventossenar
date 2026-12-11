@@ -16,7 +16,7 @@ import { ImageIcon } from "@/components/icons";
 
 type Ordem = "recentes" | "antigas";
 type MunicipioGaleria = { id: number; nome: string; publicacoes: number };
-type Resumo = { escolas_com_acoes?: number; infantil_3?: number; infantil_4?: number; infantil_5?: number; total_escolas_ceara?: number | null; municipios: number; escolas: number; professores?: number; alunos?: number; coordenadores?: number; por_municipio?: Record<string, { professores: number; alunos: number; coordenadores?: number }>; publicacoes: number; visualizacoes: number };
+type Resumo = { escolas_com_acoes?: number; infantil_3?: number; infantil_4?: number; infantil_5?: number; total_escolas_ceara?: number | null; municipios: number; escolas: number; professores?: number; alunos?: number; coordenadores?: number; por_municipio?: Record<string, { professores: number; alunos: number; coordenadores?: number; escolas?: number }>; publicacoes: number; visualizacoes: number };
 
 // Ordem em que as ações aparecem na vitrine (a da apresentação do projeto); as demais vêm depois
 const ORDEM_ACOES = ["acolh", "meditac", "civico", "circulo", "conto", "pratica", "cultura", "familia", "refeic", "aniversari"];
@@ -456,7 +456,7 @@ export default function GaleriaPublica() {
                     <div key={rot} className="flex flex-col items-center px-1 text-center">
                       <span className="flex h-11 w-11 items-center justify-center rounded-full" style={{ background: fundo, color: cor }}><svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden="true"><circle cx="12" cy="8" r="3.2" /><circle cx="5.2" cy="9.6" r="2.4" /><circle cx="18.8" cy="9.6" r="2.4" /><path d="M12 12.6c-3.2 0-6 1.6-6 4.2V19h12v-2.2c0-2.6-2.8-4.2-6-4.2z" /><path d="M5.2 12.6C3 12.8 1 14 1 16v2h3.6v-1.6c0-1.4.6-2.6 1.6-3.5-.3-.2-.7-.3-1-.3zM18.8 12.6c-.4 0-.7.1-1 .3 1 .9 1.6 2.1 1.6 3.5V18H23v-2c0-2-2-3.2-4.2-3.4z" /></svg></span>
                       <p className="mt-2 text-xl font-bold leading-none tabular-nums sm:text-2xl">{(val ?? 0).toLocaleString("pt-BR")}</p>
-                      <p className="mt-1.5 w-full truncate text-xs font-medium text-brand-dark/65 sm:text-sm" title={rot}>{rot}</p>
+                      <p className="mt-1.5 w-full whitespace-nowrap font-medium text-brand-dark/65" style={{ fontSize: "clamp(0.6875rem, 0.95vw, 0.875rem)" }}>{rot}</p>
                     </div>
                   ))}
                 </div>
@@ -815,29 +815,47 @@ export default function GaleriaPublica() {
       </main>
 
       {/* ================= Ação aberta ================= */}
-      {verDetalhes && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setVerDetalhes(false)}>
-          <div className="max-h-[85vh] w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-xl" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between border-b border-black/5 px-5 py-3">
-              <h3 className="text-lg font-bold">Municípios participantes</h3>
-              <button type="button" onClick={() => setVerDetalhes(false)} className="rounded-full px-3 py-1 text-xl text-brand-dark/60 hover:bg-black/5" aria-label="Fechar">×</button>
-            </div>
-            <ul className="max-h-[70vh] divide-y divide-black/5 overflow-y-auto">
-              {[...municipios].sort((x, y) => x.nome.localeCompare(y.nome, "pt-BR")).map((m) => {
-                const t = resumo?.por_municipio?.[String(m.id)];
-                return (
+      {verDetalhes && (() => {
+        const linhas = [...municipios].sort((x, y) => x.nome.localeCompare(y.nome, "pt-BR")).map((m) => {
+          const t = resumo?.por_municipio?.[String(m.id)];
+          return { m, escolas: t?.escolas ?? escolasMapa.filter((e) => e.municipio_id === m.id).length, professores: t?.professores ?? 0, alunos: t?.alunos ?? 0 };
+        });
+        const totalEscolas = linhas.reduce((a, l) => a + l.escolas, 0);
+        const fmt = (n: number) => n.toLocaleString("pt-BR");
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setVerDetalhes(false)}>
+            <div className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
+              <div className="flex items-center gap-3 bg-gradient-to-r from-[#0A6B36] to-[#0F7F42] px-5 py-4 text-white sm:px-6">
+                <svg viewBox="0 0 24 24" fill="currentColor" className="h-8 w-8 shrink-0" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z" /></svg>
+                <h3 className="flex-1 text-xl font-extrabold sm:text-2xl">Municípios participantes</h3>
+                <button type="button" onClick={() => setVerDetalhes(false)} className="rounded-full px-3 py-1 text-3xl leading-none text-white/90 hover:bg-white/15" aria-label="Fechar">×</button>
+              </div>
+              <ul className="min-h-0 flex-1 divide-y divide-black/5 overflow-y-auto px-3 sm:px-4">
+                {linhas.map(({ m, escolas, professores, alunos }) => (
                   <li key={m.id}>
-                    <button type="button" onClick={() => { setDestaqueId(m.id); setZoomMapaId(m.id); setVerDetalhes(false); }} className="flex w-full items-center justify-between gap-3 px-5 py-2.5 text-left hover:bg-black/[0.03]">
-                      <span className="font-semibold">{m.nome}</span>
-                      <span className="text-xs text-brand-dark/65">{t ? `${(t.professores ?? 0).toLocaleString("pt-BR")} prof. · ${(t.alunos ?? 0).toLocaleString("pt-BR")} alunos` : ""}</span>
+                    <button type="button" onClick={() => { setDestaqueId(m.id); setZoomMapaId(m.id); setVerDetalhes(false); }}
+                      className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 rounded-xl px-1 py-3 text-left transition hover:bg-[#F1F8F3] sm:flex-nowrap sm:px-2">
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#DDF3E4] text-[#0A7A3E]">
+                        <svg viewBox="0 0 24 24" fill="currentColor" className="h-6 w-6" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z" /></svg>
+                      </span>
+                      <span className="min-w-0 flex-1 basis-32 truncate text-lg font-bold text-[#0F2A1C]">{m.nome}</span>
+                      <span className="ml-14 flex flex-wrap gap-1.5 sm:ml-0 sm:flex-nowrap">
+                        <span className="whitespace-nowrap rounded-full bg-[#E6F0FB] px-3 py-1.5 text-sm font-semibold text-[#17497D]">{fmt(escolas)} {escolas === 1 ? "escola" : "escolas"}</span>
+                        <span className="whitespace-nowrap rounded-full bg-[#DDF3E4] px-3 py-1.5 text-sm font-semibold text-[#14612E]">{fmt(professores)} prof. • {fmt(alunos)} alunos</span>
+                      </span>
                     </button>
                   </li>
-                );
-              })}
-            </ul>
+                ))}
+              </ul>
+              <div className="flex items-center gap-3 bg-[#F1F8F3] px-5 py-3 sm:px-6">
+                <svg viewBox="0 0 24 24" fill="none" stroke="#0A7A3E" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-7 w-7 shrink-0" aria-hidden="true"><circle cx="9" cy="8" r="3" /><circle cx="17" cy="9" r="2.4" /><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5" /><path d="M15.5 14.8c.5-.2 1-.3 1.5-.3 2.5 0 4.5 1.7 4.5 4.5" /></svg>
+                <p className="flex-1 text-base font-extrabold text-[#0A6B36]">Total: {linhas.length} {linhas.length === 1 ? "município" : "municípios"} <span className="font-semibold text-brand-dark/70">· {fmt(totalEscolas)} escolas</span></p>
+                <button type="button" onClick={() => setVerDetalhes(false)} className="rounded-full border-2 border-[#0A6B36] bg-white px-5 py-1.5 text-sm font-bold text-[#0A6B36] hover:bg-[#E3F4EA]">Fechar</button>
+              </div>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
       {aberto && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-3 sm:p-6" onClick={() => setAberto(null)}>
           <div className="w-full max-w-4xl max-h-[95vh] overflow-y-auto bg-white rounded-2xl shadow-2xl" onClick={(e) => e.stopPropagation()}>
