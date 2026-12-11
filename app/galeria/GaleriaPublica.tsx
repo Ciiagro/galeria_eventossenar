@@ -488,10 +488,16 @@ export default function GaleriaPublica() {
                 <button
                   type="button"
                   onClick={() => setVerDetalhes(true)}
-                  className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-[#e3f3e8] px-4 py-3 text-sm font-bold text-[#1B6B3F] shadow-sm transition hover:bg-[#d6ecdc]"
+                  className="group mt-3 flex w-full items-center gap-3 rounded-2xl bg-gradient-to-r from-[#0A6B36] to-[#12A04A] px-4 py-3 text-left text-white shadow-md transition hover:-translate-y-0.5 hover:shadow-lg"
                 >
-                  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden="true"><rect x="3" y="12" width="4.5" height="9" rx="1" /><rect x="9.75" y="4" width="4.5" height="17" rx="1" /><rect x="16.5" y="9" width="4.5" height="12" rx="1" /></svg>
-                  Ver detalhes <span aria-hidden>→</span>
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/20">
+                    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden="true"><rect x="3" y="12" width="4.5" height="9" rx="1" /><rect x="9.75" y="4" width="4.5" height="17" rx="1" /><rect x="16.5" y="9" width="4.5" height="12" rx="1" /></svg>
+                  </span>
+                  <span className="min-w-0 flex-1 leading-tight">
+                    <span className="block text-base font-extrabold">Ver detalhes</span>
+                    <span className="block text-xs font-medium text-white/85">Escolas, professores e alunos de cada município</span>
+                  </span>
+                  <span aria-hidden className="text-xl font-bold transition group-hover:translate-x-1">→</span>
                 </button>
                 <div className="relative mt-3 h-28 w-full overflow-hidden rounded-2xl border border-black/5 bg-gradient-to-r from-white via-[#eaf6ea] to-[#cfe8cf] shadow-sm">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
