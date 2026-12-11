@@ -738,10 +738,10 @@ export default function GaleriaPublica() {
 
         {/* ================= O que mais se pratica + linha do tempo ================= */}
         {documentos && lista.length > 0 && (
-          <section className="grid gap-4 lg:grid-cols-2">
+          <section className="grid gap-4 lg:grid-cols-2 xl:grid-cols-[3fr_2fr]">
             <div className="rounded-2xl border border-black/5 bg-white p-5 shadow-sm sm:p-6">
               <h2 className="text-lg font-bold">O que mais se pratica</h2>
-              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {rankingAcoes.map(([nome, n]) => {
                   const totalRanking = rankingAcoes.reduce((soma, [, q]) => soma + q, 0);
                   const pct = totalRanking ? Math.round((n / totalRanking) * 100) : 0;
