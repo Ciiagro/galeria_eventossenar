@@ -77,7 +77,6 @@ export default function GaleriaPublica() {
   const [aberto, setAberto] = useState<DocumentoGaleria | null>(null);
   const [verDetalhes, setVerDetalhes] = useState(false);
   const [buscaDetalhes, setBuscaDetalhes] = useState(""); // lista dos municípios participantes
-  const [paginaDetalhes, setPaginaDetalhes] = useState(0); // 10 municípios por página
   const [escolaAberta, setEscolaAberta] = useState<string | null>(null);
   const [buscaEscola, setBuscaEscola] = useState("");
   const [copiado, setCopiado] = useState<string | null>(null);
@@ -521,27 +520,60 @@ export default function GaleriaPublica() {
                 onClicarMunicipio={(id) => { setDestaqueId(id); setZoomMapaId(id); }}
                 className="min-h-[420px]"
               />
-              {idPainel && infoPainel && (
-                <div className="rounded-xl bg-[#f4f8f3] p-4 flex flex-col">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-lg font-bold">📍 {infoPainel.nome}</p>
-                  </div>
-                  {idPainel ? (
-                    <p className="mt-1 text-sm text-brand-dark/75">
-                      <strong className="text-brand-dark">{infoPainel.escolas}</strong> {infoPainel.escolas === 1 ? "escola" : "escolas"} · <strong className="text-brand-dark">{infoPainel.publicacoes}</strong> {infoPainel.publicacoes === 1 ? "publicação" : "publicações"}
+              {idPainel && infoPainel && (() => {
+                const pm = resumo?.por_municipio?.[String(idPainel)] as any;
+                const v = (x?: number) => (x != null ? x.toLocaleString("pt-BR") : "—");
+                const ico = "h-6 w-6 text-[#12A04A]";
+                const tr = { fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" } as const;
+                const caixas: [string, string, React.ReactNode][] = [
+                  ["Escolas", String(pm?.escolas ?? infoPainel.escolas).padStart(2, "0"), <svg key="e" viewBox="0 0 24 24" className={ico} {...tr} aria-hidden="true"><path d="M3 21h18M5 21V10l7-5 7 5v11M9 21v-5h6v5" /></svg>],
+                  ["Professores", v(pm?.professores), <svg key="p" viewBox="0 0 24 24" className={ico} {...tr} aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="1.5" /><path d="M8 20h8M12 16v4" /></svg>],
+                  ["Alunos", v(pm?.alunos), <svg key="a" viewBox="0 0 24 24" className={ico} {...tr} aria-hidden="true"><circle cx="9" cy="8" r="3" /><circle cx="17" cy="9" r="2.4" /><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M15 14.5c3 0 6 1.7 6 5" /></svg>],
+                ];
+                return (
+                  <div className="flex flex-col rounded-2xl border border-[#BFE3CB] bg-white p-4 text-sm shadow-md">
+                    <p className="flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-brand-dark/60">
+                      <svg viewBox="0 0 24 24" className="h-4 w-4 text-[#12A04A]" {...tr} aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z" /><circle cx="12" cy="10" r="2.5" /></svg>
+                      Município selecionado
+                    </p>
+                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                      <p className="text-xl font-extrabold leading-tight text-[#0A6B36]">{infoPainel.nome}</p>
+                      <span className="rounded-full bg-[#DDF3E4] px-2 py-0.5 text-xs font-bold text-[#0A6B36]">Participante ✓</span>
+                    </div>
+                    <div className="mt-3 grid grid-cols-3 gap-2">
+                      {caixas.map(([rot, val, icone]) => (
+                        <div key={rot} className="rounded-xl bg-[#F1FAF4] px-2 py-2 text-center">
+                          <span className="flex justify-center">{icone}</span>
+                          <p className="mt-1 text-xl font-extrabold leading-none text-[#0A6B36]">{val}</p>
+                          <p className="mt-1 text-xs text-brand-dark/70">{rot}</p>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="mt-3 rounded-xl border border-[#E1EFE5] px-3 py-2">
+                      <p className="mb-1 flex items-center gap-1.5 text-xs font-extrabold text-brand-dark">
+                        <svg viewBox="0 0 24 24" className="h-5 w-5 text-[#12A04A]" {...tr} aria-hidden="true"><path d="M2 10l10-5 10 5-10 5z" /><path d="M6 12v5c0 1.5 3 3 6 3s6-1.5 6-3v-5" /></svg>
+                        Distribuição dos alunos
+                      </p>
+                      {([["Infantil 3", pm?.infantil_3], ["Infantil 4", pm?.infantil_4], ["Infantil 5", pm?.infantil_5]] as const).map(([nome, q]) => (
+                        <div key={nome} className="flex items-center justify-between border-t border-[#E9F2EC] py-1 first:border-t-0">
+                          <span className="text-xs text-brand-dark/80">{nome}</span>
+                          <span className="text-sm font-extrabold text-brand-dark">{v(q)}</span>
+                        </div>
+                      ))}
+                    </div>
+                    <p className="mt-3 text-sm text-brand-dark/75">
+                      <strong className="text-brand-dark">{infoPainel.publicacoes}</strong> {infoPainel.publicacoes === 1 ? "publicação" : "publicações"}
                       {infoPainel.ultima ? <> · última em <strong className="text-brand-dark">{formatarData(infoPainel.ultima)}</strong></> : null}
                     </p>
-                  ) : (
-                    <p className="mt-2 text-sm leading-relaxed text-brand-dark/80">Toque num pin do mapa para ver os dados de cada município: escolas, publicações e a última ação.</p>
-                  )}
-                  <button
-                    onClick={() => { if (idPainel) mudarMunicipio(String(idPainel)); irParaLista(); }}
-                    className="mt-3 w-full rounded-full border border-brand-light/40 bg-white px-3 py-2 text-sm font-semibold text-brand-light hover:bg-brand-light/5"
-                  >
-                    Ver ações →
-                  </button>
-                </div>
-              )}
+                    <button
+                      onClick={() => { mudarMunicipio(String(idPainel)); irParaLista(); }}
+                      className="mt-auto w-full rounded-full bg-[#0A7A3E] px-3 py-2 text-sm font-bold text-white hover:brightness-110"
+                    >
+                      Ver ações →
+                    </button>
+                  </div>
+                );
+              })()}
             </div>
 
             <div className="space-y-3">
@@ -852,10 +884,6 @@ export default function GaleriaPublica() {
           return { m, publicou: comPublicacao.has(chave), escolas: t?.escolas ?? escolasMapa.filter((e) => e.municipio_id === m.id).length, professores: t?.professores ?? 0, alunos: t?.alunos ?? 0 };
         });
         const totalEscolas = linhas.reduce((a, l) => a + l.escolas, 0);
-        const POR_PAGINA = 10;
-        const totalPaginas = Math.max(1, Math.ceil(linhas.length / POR_PAGINA));
-        const pagina = Math.min(paginaDetalhes, totalPaginas - 1);
-        const linhasPagina = linhas.slice(pagina * POR_PAGINA, (pagina + 1) * POR_PAGINA);
         const fmt = (n: number) => n.toLocaleString("pt-BR");
         return (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setVerDetalhes(false)}>
@@ -870,16 +898,16 @@ export default function GaleriaPublica() {
                   <input
                     type="search"
                     value={buscaDetalhes}
-                    onChange={(e) => { setBuscaDetalhes(e.target.value); setPaginaDetalhes(0); }}
+                    onChange={(e) => setBuscaDetalhes(e.target.value)}
                     placeholder={`Buscar entre os ${base.size} municípios...`}
                     aria-label="Buscar município"
                     className="w-full rounded-xl border border-black/10 bg-[#F8FBF9] px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#12A04A]/30"
                   />
                 </div>
               )}
-              <ul className="min-h-0 flex-1 divide-y divide-black/5 overflow-y-auto px-3 sm:px-4">
+              <ul className="min-h-0 max-h-[41rem] flex-1 divide-y divide-black/5 overflow-y-auto px-3 sm:px-4">
                 {linhas.length === 0 && <li className="py-8 text-center text-sm text-brand-dark/70">Nenhum município encontrado.</li>}
-                {linhasPagina.map(({ m, publicou, escolas, professores, alunos }) => (
+                {linhas.map(({ m, publicou, escolas, professores, alunos }) => (
                   <li key={m.id}>
                     <button type="button" onClick={() => { if (publicou) { setDestaqueId(m.id); setZoomMapaId(m.id); } setVerDetalhes(false); }}
                       className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 rounded-xl px-1 py-2 text-left transition hover:bg-[#F1F8F3] sm:flex-nowrap sm:px-2">
@@ -895,13 +923,6 @@ export default function GaleriaPublica() {
                   </li>
                 ))}
               </ul>
-              {totalPaginas > 1 && (
-                <div className="flex items-center justify-center gap-3 border-t border-black/5 bg-white px-4 py-2 text-sm font-semibold text-brand-dark/80">
-                  <button type="button" disabled={pagina === 0} onClick={() => setPaginaDetalhes(pagina - 1)} className="rounded-full border border-black/10 px-3 py-1 hover:bg-[#F1F8F3] disabled:opacity-40">← Anterior</button>
-                  <span>Página {pagina + 1} de {totalPaginas}</span>
-                  <button type="button" disabled={pagina >= totalPaginas - 1} onClick={() => setPaginaDetalhes(pagina + 1)} className="rounded-full border border-black/10 px-3 py-1 hover:bg-[#F1F8F3] disabled:opacity-40">Próxima →</button>
-                </div>
-              )}
               <div className="flex items-center gap-3 bg-[#F1F8F3] px-5 py-3 sm:px-6">
                 <svg viewBox="0 0 24 24" fill="none" stroke="#0A7A3E" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-7 w-7 shrink-0" aria-hidden="true"><circle cx="9" cy="8" r="3" /><circle cx="17" cy="9" r="2.4" /><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5" /><path d="M15.5 14.8c.5-.2 1-.3 1.5-.3 2.5 0 4.5 1.7 4.5 4.5" /></svg>
                 <p className="flex-1 text-base font-extrabold text-[#0A6B36]">Total: {linhas.length}{termoD ? ` de ${base.size}` : ""} {linhas.length === 1 ? "município" : "municípios"} <span className="font-semibold text-brand-dark/70">· {fmt(totalEscolas)} escolas</span></p>
