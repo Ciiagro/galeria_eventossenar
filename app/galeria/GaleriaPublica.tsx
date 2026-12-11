@@ -766,7 +766,12 @@ export default function GaleriaPublica() {
         {documentos && lista.length > 0 && (
           <section className="grid gap-4 lg:grid-cols-2 xl:grid-cols-[3fr_2fr]">
             <div className="rounded-2xl border border-black/5 bg-white p-5 shadow-sm sm:p-6">
-              <h2 className="text-lg font-bold">O que mais se pratica</h2>
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#12A04A] text-white shadow-sm" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3" /></svg>
+                </span>
+                <h2 className="text-xl font-extrabold text-[#0A6B36] sm:text-2xl">O que mais se pratica</h2>
+              </div>
               <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {rankingAcoes.map(([nome, n]) => {
                   const totalRanking = rankingAcoes.reduce((soma, [, q]) => soma + q, 0);
