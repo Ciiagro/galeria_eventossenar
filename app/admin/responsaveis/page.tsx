@@ -108,7 +108,7 @@ function ResponsaveisPage() {
     apiGet("/api/admin/coordenadores-cadastros")
       .then((lista: CadastroRecebido[]) => {
         setCadastros(lista);
-        setAba((atual) => atual ?? (lista.length > 0 ? "aguardando" : "liberados"));
+        setAba((atual) => atual ?? "liberados"); // abre sempre em Liberados; quem aguarda liberação fica na aba ao lado, com o número em destaque
       })
       .catch(() => { setCadastros([]); setAba((atual) => atual ?? "liberados"); });
     apiGet("/api/admin/coordenadores-situacao").then(setSituacao).catch(() => setSituacao({}));

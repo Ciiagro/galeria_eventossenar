@@ -398,6 +398,9 @@ export default function GaleriaPublica() {
                 <p className="max-w-2xl text-sm leading-relaxed text-brand-dark/90 sm:text-base">
                   Colabore com a formação do caráter na <strong>educação infantil</strong>, proporcionando à sociedade um ser integral dotado dos valores humanos universais.
                 </p>
+                <p className="mt-2 max-w-2xl rounded-xl border border-[#BFE3CB] bg-white/85 px-3 py-2 text-sm leading-relaxed text-brand-dark/90">
+                  <strong>Como usar:</strong> aqui você vê, em fotos e vídeos, o que as escolas estão fazendo no projeto. Só aparece o que a equipe já conferiu e aprovou. Para achar a sua cidade ou escola, use o <strong>mapa</strong> ou a <strong>busca</strong> no topo. Não precisa de cadastro.
+                </p>
                 <ul className="mt-2 flex flex-wrap gap-2" aria-label="Valores humanos do projeto">
                   {VALORES.map((v) => (
                     <li key={v.nome} className="inline-flex items-center gap-2 rounded-full border border-black/10 bg-white/90 px-3 py-1 text-sm font-semibold text-brand-dark">
