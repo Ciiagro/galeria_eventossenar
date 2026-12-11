@@ -130,20 +130,27 @@ export default function SobreProjetoPage() {
             </ul>
 
             {/* Cenário no fundo do cartão: ocupa o espaço que sobra ao lado do cartão "Quem participa" */}
-            <div className="relative -mx-5 -mb-5 mt-auto hidden pt-6 sm:-mx-6 sm:-mb-6 md:block" aria-hidden="true">
-              <Nuvem className="absolute right-10 top-2 w-20 opacity-90" />
-              <Nuvem className="absolute left-1/2 top-8 w-14 opacity-70" />
+            <div className="relative -mx-5 -mb-5 mt-auto hidden min-h-[15rem] pt-10 sm:-mx-6 sm:-mb-6 md:block" aria-hidden="true">
+              <Nuvem className="absolute right-16 top-3 w-28 opacity-95" />
+              <Nuvem className="absolute left-[42%] top-12 w-20 opacity-80" />
+              <Nuvem className="absolute left-6 top-6 w-16 opacity-70" />
+              {/* colina suave atrás de tudo */}
+              <div className="absolute inset-x-0 bottom-0 h-24 rounded-t-[100%] bg-gradient-to-b from-[#D8EEB8] to-[#A6CE3A]/60" />
               <div className="relative flex items-end justify-between px-6 sm:px-8">
-                <div className="flex items-end gap-2">
-                  <Arvore className="w-12" />
-                  <CriancasPulando tamanho="w-12 lg:w-14" />
-                  <Flor className="w-5" petala="#F49AC1" />
-                  <Flor className="w-5" petala="#A98BC9" />
+                <div className="flex items-end gap-3">
+                  <Arvore className="w-16 lg:w-20" />
+                  <CriancasPulando tamanho="w-16 lg:w-20" />
+                  <Flor className="w-6" petala="#F49AC1" />
+                  <Flor className="w-6" petala="#A98BC9" />
+                  <Flor className="w-6" petala="#F5B301" />
                 </div>
-                <Escolinha className="w-32 lg:w-40" />
+                <div className="flex items-end gap-2">
+                  <Escolinha className="w-44 lg:w-56" />
+                  <Arvore className="-ml-3 w-14 lg:w-16" />
+                </div>
               </div>
               <div className="-mt-2">
-                <Grama className="!h-5 sm:!h-6" />
+                <Grama className="!h-6 sm:!h-8" />
               </div>
             </div>
           </Painel>
