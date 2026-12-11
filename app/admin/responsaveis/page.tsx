@@ -710,7 +710,7 @@ ${tabelaEscolas}
                         <Th col="municipio" ordem={ordem} onOrdem={setOrdem}>Município</Th>
                         <Th col="adesao" ordem={ordem} onOrdem={setOrdem}>Adesão</Th>
                         <Th>Acesso</Th>
-                        <Th col="cadastro" ordem={ordem} onOrdem={setOrdem}>Cadastro</Th>
+                        <Th col="cadastro" ordem={ordem} onOrdem={setOrdem} className="hidden xl:table-cell">Cadastro</Th>
                         <Th className="text-right">Ações</Th>
                       </tr>
                     </thead>
@@ -723,7 +723,7 @@ ${tabelaEscolas}
                             const liberado = municipios.find((m) => m.responsavel_id === c.user_id);
                             if (liberado) setDetalheId(liberado.id); else setDetalheCad(c);
                           }} className="cursor-pointer transition-colors hover:bg-[#F1F8F3]" title="Clique para ver todos os dados">
-                            <td className="px-4 py-3.5">
+                            <td className="px-3 py-3">
                               <div className="flex items-center gap-3">
                                 <FotoCoordenador userId={c.user_id} nome={c.nome} />
                                 <div className="min-w-0">
@@ -732,19 +732,19 @@ ${tabelaEscolas}
                                 </div>
                               </div>
                             </td>
-                            <td className="px-4 py-3.5">
-                              <span className="flex items-center gap-1.5 whitespace-nowrap text-brand-dark"><MailIcon className="h-4 w-4 shrink-0 text-brand-light" />{c.email}</span>
-                              <span className="flex items-center gap-1.5 whitespace-nowrap text-xs text-brand-dark/65"><TelefoneMiniIcon className="h-3.5 w-3.5 shrink-0 text-brand-light" />{c.telefone1 ? mascaraTelefone(c.telefone1) : "—"}</span>
+                            <td className="px-3 py-3">
+                              <span className="flex items-start gap-1.5 [overflow-wrap:anywhere] text-brand-dark"><MailIcon className="h-4 w-4 shrink-0 text-brand-light" />{c.email}</span>
+                              <span className="flex items-start gap-1.5 [overflow-wrap:anywhere] text-xs text-brand-dark/65"><TelefoneMiniIcon className="h-3.5 w-3.5 shrink-0 text-brand-light" />{c.telefone1 ? mascaraTelefone(c.telefone1) : "—"}</span>
                             </td>
-                            <td className="whitespace-nowrap px-4 py-3.5 font-medium"><span className="inline-flex items-center gap-1.5"><MapPinIcon className="h-4 w-4 shrink-0 text-brand-light" />{c.municipio_nome ?? "—"}</span></td>
-                            <td className="px-4 py-3.5"><span className="inline-block whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold" style={{ background: st.fundo, color: st.cor }} title={`Adesão: ${st.texto}`}>{st.texto}</span></td>
-                            <td className="px-4 py-3.5">
+                            <td className="px-3 py-3 font-medium"><span className="inline-flex items-center gap-1.5"><MapPinIcon className="h-4 w-4 shrink-0 text-brand-light" />{c.municipio_nome ?? "—"}</span></td>
+                            <td className="px-3 py-3"><span className="inline-block whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold" style={{ background: st.fundo, color: st.cor }} title={`Adesão: ${st.texto}`}>{st.texto}</span></td>
+                            <td className="px-3 py-3">
                               {sit(c.user_id)?.ativo === false
                                 ? <Pilula texto="Desativado" fundo="#F8E1DF" cor="#9B2C25" />
                                 : <Pilula texto="Ativo" fundo="#E3F4EA" cor="#17613B" />}
                             </td>
-                            <td className="whitespace-nowrap px-4 py-3.5 font-medium">{dataCurta(c.cadastrado_em)}{diasParado(c.cadastrado_em, c.adesao_status) && <span className="block text-xs font-semibold text-[#9B5A00]">{diasParado(c.cadastrado_em, c.adesao_status)}</span>}</td>
-                            <td className="px-4 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
+                            <td className="hidden xl:table-cell whitespace-nowrap px-3 py-3 font-medium">{dataCurta(c.cadastrado_em)}{diasParado(c.cadastrado_em, c.adesao_status) && <span className="block text-xs font-semibold text-[#9B5A00]">{diasParado(c.cadastrado_em, c.adesao_status)}</span>}</td>
+                            <td className="px-3 py-3 text-right" onClick={(e) => e.stopPropagation()}>
                               <MenuAcoes rotulo={c.nome ?? "coordenador"} itens={[
                                 { rotulo: "Abrir termo de adesão", oculto: !(c.adesao_id && c.adesao_status !== "rascunho"), onClick: () => window.open(`/admin/termo-adesao/${c.adesao_id}`, "_blank") },
                                 { rotulo: "Desativar cadastro", onClick: () => desativarCadastro(c.user_id, c.nome ?? "este coordenador") },
@@ -776,15 +776,15 @@ ${tabelaEscolas}
                         <Th>E-mail e telefone</Th>
                         <Th>Município</Th>
                         <Th>Situação</Th>
-                        <Th>Desativado em</Th>
-                        <Th>Cadastro</Th>
+                        <Th className="hidden xl:table-cell">Desativado em</Th>
+                        <Th className="hidden xl:table-cell">Cadastro</Th>
                         <Th className="text-right">Ações</Th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-black/[0.07]">
                       {desativados.map((d) => (
                         <tr key={d.user_id} onClick={() => d.municipio_id && setDetalheId(d.municipio_id)} className="cursor-pointer transition-colors hover:bg-[#F1F8F3]" title="Clique para ver todos os dados">
-                          <td className="px-4 py-3.5">
+                          <td className="px-3 py-3">
                             <div className="flex items-center gap-3">
                               <FotoCoordenador userId={d.user_id} nome={d.nome} />
                               <div className="min-w-0">
@@ -793,15 +793,15 @@ ${tabelaEscolas}
                               </div>
                             </div>
                           </td>
-                          <td className="px-4 py-3.5">
-                            <span className="flex items-center gap-1.5 whitespace-nowrap text-brand-dark"><MailIcon className="h-4 w-4 shrink-0 text-brand-light" />{d.email}</span>
-                            <span className="flex items-center gap-1.5 whitespace-nowrap text-xs text-brand-dark/65"><TelefoneMiniIcon className="h-3.5 w-3.5 shrink-0 text-brand-light" />{d.telefone1 ? mascaraTelefone(d.telefone1) : "—"}</span>
+                          <td className="px-3 py-3">
+                            <span className="flex items-start gap-1.5 [overflow-wrap:anywhere] text-brand-dark"><MailIcon className="h-4 w-4 shrink-0 text-brand-light" />{d.email}</span>
+                            <span className="flex items-start gap-1.5 [overflow-wrap:anywhere] text-xs text-brand-dark/65"><TelefoneMiniIcon className="h-3.5 w-3.5 shrink-0 text-brand-light" />{d.telefone1 ? mascaraTelefone(d.telefone1) : "—"}</span>
                           </td>
-                          <td className="whitespace-nowrap px-4 py-3.5 font-medium"><span className="inline-flex items-center gap-1.5"><MapPinIcon className="h-4 w-4 shrink-0 text-brand-light" />{d.municipio_nome ?? "—"}</span></td>
-                          <td className="px-4 py-3.5"><Pilula texto={d.substituido ? "Substituído" : "Desativado"} fundo="#F8E1DF" cor="#9B2C25" /></td>
-                          <td className="whitespace-nowrap px-4 py-3.5 font-medium">{d.desativado_em ? dataCurta(d.desativado_em) : "—"}</td>
-                          <td className="whitespace-nowrap px-4 py-3.5 font-medium">{d.created_at ? dataCurta(d.created_at) : "—"}</td>
-                          <td className="px-4 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
+                          <td className="px-3 py-3 font-medium"><span className="inline-flex items-center gap-1.5"><MapPinIcon className="h-4 w-4 shrink-0 text-brand-light" />{d.municipio_nome ?? "—"}</span></td>
+                          <td className="px-3 py-3"><Pilula texto={d.substituido ? "Substituído" : "Desativado"} fundo="#F8E1DF" cor="#9B2C25" /></td>
+                          <td className="hidden xl:table-cell whitespace-nowrap px-3 py-3 font-medium">{d.desativado_em ? dataCurta(d.desativado_em) : "—"}</td>
+                          <td className="hidden xl:table-cell whitespace-nowrap px-3 py-3 font-medium">{d.created_at ? dataCurta(d.created_at) : "—"}</td>
+                          <td className="px-3 py-3 text-right" onClick={(e) => e.stopPropagation()}>
                             <MenuAcoes rotulo={d.nome ?? "coordenador"} itens={[
                               { rotulo: "Ver todos os dados", oculto: !d.municipio_id, onClick: () => d.municipio_id && setDetalheId(d.municipio_id) },
                               { rotulo: "Ver termo de compromisso", onClick: () => verCompromisso(d.user_id) },
@@ -840,7 +840,7 @@ ${tabelaEscolas}
                       <Th col="municipio" ordem={ordem} onOrdem={setOrdem}>Município</Th>
                       <Th col="situacao" ordem={ordem} onOrdem={setOrdem}>Acesso</Th>
                       <Th col="compromisso" ordem={ordem} onOrdem={setOrdem}>Compromisso</Th>
-                      <Th col="cadastro" ordem={ordem} onOrdem={setOrdem}>Cadastro</Th>
+                      <Th col="cadastro" ordem={ordem} onOrdem={setOrdem} className="hidden xl:table-cell">Cadastro</Th>
                       <Th className="text-right">Ações</Th>
                     </tr>
                   </thead>
@@ -852,7 +852,7 @@ ${tabelaEscolas}
                       return (
                         <tr key={municipio.id} onClick={() => setDetalheId(municipio.id)}
                           className={`cursor-pointer transition-colors hover:bg-[#F1F8F3] ${ativo ? "" : "opacity-70"}`} title="Clique para ver todos os dados">
-                          <td className="px-4 py-3.5">
+                          <td className="px-3 py-3">
                             <div className="flex items-center gap-3">
                               <FotoCoordenador userId={idResp} nome={municipio.responsavel_nome} tamanho={44} />
                               <div className="min-w-0">
@@ -861,12 +861,12 @@ ${tabelaEscolas}
                               </div>
                             </div>
                           </td>
-                          <td className="px-4 py-3.5">
-                            <span className="flex items-center gap-1.5 whitespace-nowrap text-brand-dark"><MailIcon className="h-4 w-4 shrink-0 text-brand-light" />{municipio.responsavel_email}</span>
-                            <span className="flex items-center gap-1.5 whitespace-nowrap text-xs text-brand-dark/65"><TelefoneMiniIcon className="h-3.5 w-3.5 shrink-0 text-brand-light" />{x?.telefone1 ? mascaraTelefone(x.telefone1) : "—"}</span>
+                          <td className="px-3 py-3">
+                            <span className="flex items-start gap-1.5 [overflow-wrap:anywhere] text-brand-dark"><MailIcon className="h-4 w-4 shrink-0 text-brand-light" />{municipio.responsavel_email}</span>
+                            <span className="flex items-start gap-1.5 [overflow-wrap:anywhere] text-xs text-brand-dark/65"><TelefoneMiniIcon className="h-3.5 w-3.5 shrink-0 text-brand-light" />{x?.telefone1 ? mascaraTelefone(x.telefone1) : "—"}</span>
                           </td>
-                          <td className="whitespace-nowrap px-4 py-3.5 font-medium"><span className="inline-flex items-center gap-1.5"><MapPinIcon className="h-4 w-4 shrink-0 text-brand-light" />{municipio.nome}</span></td>
-                          <td className="px-4 py-3.5">
+                          <td className="px-3 py-3 font-medium"><span className="inline-flex items-center gap-1.5"><MapPinIcon className="h-4 w-4 shrink-0 text-brand-light" />{municipio.nome}</span></td>
+                          <td className="px-3 py-3">
                             {!ativo ? <Pilula texto="Desativado" fundo="#F8E1DF" cor="#9B2C25" />
                               : x?.compromisso_em && x?.adesao_assinada ? <Pilula texto="Ativo" fundo="#E3F4EA" cor="#17613B" />
                               : (
@@ -875,13 +875,13 @@ ${tabelaEscolas}
                                 </span>
                               )}
                           </td>
-                          <td className="px-4 py-3.5">
+                          <td className="px-3 py-3">
                             {x?.compromisso_em
                               ? <Pilula texto="Assinado" fundo="#E3F4EA" cor="#17613B" />
                               : <Pilula texto="Pendente" fundo="#FFF3CC" cor="#6E4B00" />}
                           </td>
-                          <td className="whitespace-nowrap px-4 py-3.5 font-medium">{x?.cadastrado_em ? dataCurta(x.cadastrado_em) : "—"}</td>
-                          <td className="px-4 py-3.5 text-right" onClick={(e) => e.stopPropagation()}><MenuAcoes rotulo={municipio.responsavel_nome ?? municipio.nome} itens={acoesDe(municipio)} /></td>
+                          <td className="hidden xl:table-cell whitespace-nowrap px-3 py-3 font-medium">{x?.cadastrado_em ? dataCurta(x.cadastrado_em) : "—"}</td>
+                          <td className="px-3 py-3 text-right" onClick={(e) => e.stopPropagation()}><MenuAcoes rotulo={municipio.responsavel_nome ?? municipio.nome} itens={acoesDe(municipio)} /></td>
                         </tr>
                       );
                     })}
