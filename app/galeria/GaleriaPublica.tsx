@@ -16,7 +16,7 @@ import { ImageIcon } from "@/components/icons";
 
 type Ordem = "recentes" | "antigas";
 type MunicipioGaleria = { id: number; nome: string; publicacoes: number };
-type Resumo = { escolas_com_acoes?: number; infantil_3?: number; infantil_4?: number; infantil_5?: number; total_escolas_ceara?: number | null; municipios: number; escolas: number; professores?: number; alunos?: number; coordenadores?: number; por_municipio?: Record<string, { professores: number; alunos: number; coordenadores?: number; escolas?: number }>; publicacoes: number; visualizacoes: number };
+type Resumo = { escolas_com_acoes?: number; infantil_3?: number; infantil_4?: number; infantil_5?: number; total_escolas_ceara?: number | null; municipios: number; escolas: number; professores?: number; alunos?: number; coordenadores?: number; por_municipio?: Record<string, { professores: number; alunos: number; coordenadores?: number; escolas?: number; nome?: string }>; publicacoes: number; visualizacoes: number };
 
 // Ordem em que as ações aparecem na vitrine (a da apresentação do projeto); as demais vêm depois
 const ORDEM_ACOES = ["acolh", "meditac", "civico", "circulo", "conto", "pratica", "cultura", "familia", "refeic", "aniversari"];
@@ -75,7 +75,8 @@ export default function GaleriaPublica() {
   const [destaqueId, setDestaqueId] = useState<number | null>(null);
   const [zoomMapaId, setZoomMapaId] = useState<number | null>(null); // município escolhido (fica em foco no mapa)
   const [aberto, setAberto] = useState<DocumentoGaleria | null>(null);
-  const [verDetalhes, setVerDetalhes] = useState(false); // lista dos municípios participantes
+  const [verDetalhes, setVerDetalhes] = useState(false);
+  const [buscaDetalhes, setBuscaDetalhes] = useState(""); // lista dos municípios participantes
   const [escolaAberta, setEscolaAberta] = useState<string | null>(null);
   const [buscaEscola, setBuscaEscola] = useState("");
   const [copiado, setCopiado] = useState<string | null>(null);
@@ -397,9 +398,6 @@ export default function GaleriaPublica() {
                 )}
                 <p className="max-w-2xl text-sm leading-relaxed text-brand-dark/90 sm:text-base">
                   Colabore com a formação do caráter na <strong>educação infantil</strong>, proporcionando à sociedade um ser integral dotado dos valores humanos universais.
-                </p>
-                <p className="mt-2 max-w-2xl rounded-xl border border-[#BFE3CB] bg-white/85 px-3 py-2 text-sm leading-relaxed text-brand-dark/90">
-                  <strong>Como usar:</strong> aqui você vê, em fotos e vídeos, o que as escolas estão fazendo no projeto. Só aparece o que a equipe já conferiu e aprovou. Para achar a sua cidade ou escola, use o <strong>mapa</strong> ou a <strong>busca</strong> no topo. Não precisa de cadastro.
                 </p>
                 <ul className="mt-2 flex flex-wrap gap-2" aria-label="Valores humanos do projeto">
                   {VALORES.map((v) => (
@@ -822,9 +820,15 @@ export default function GaleriaPublica() {
 
       {/* ================= Ação aberta ================= */}
       {verDetalhes && (() => {
-        const linhas = [...municipios].sort((x, y) => x.nome.localeCompare(y.nome, "pt-BR")).map((m) => {
-          const t = resumo?.por_municipio?.[String(m.id)];
-          return { m, escolas: t?.escolas ?? escolasMapa.filter((e) => e.municipio_id === m.id).length, professores: t?.professores ?? 0, alunos: t?.alunos ?? 0 };
+        const termoD = normalizar(buscaDetalhes.trim());
+        // lista todos os municípios com adesão (os mesmos dos totais do topo), não só os que já publicaram na galeria
+        const comPublicacao = new Set(municipios.map((m) => String(m.id)));
+        const base = new Map<string, { id: number; nome: string }>();
+        municipios.forEach((m) => base.set(String(m.id), { id: m.id, nome: m.nome }));
+        Object.entries(resumo?.por_municipio ?? {}).forEach(([id, v]) => { if (!base.has(id) && v.nome) base.set(id, { id: Number(id), nome: v.nome }); });
+        const linhas = [...base.entries()].filter(([, m]) => !termoD || normalizar(m.nome).includes(termoD)).sort((x, y) => x[1].nome.localeCompare(y[1].nome, "pt-BR")).map(([chave, m]) => {
+          const t = resumo?.por_municipio?.[chave];
+          return { m, publicou: comPublicacao.has(chave), escolas: t?.escolas ?? escolasMapa.filter((e) => e.municipio_id === m.id).length, professores: t?.professores ?? 0, alunos: t?.alunos ?? 0 };
         });
         const totalEscolas = linhas.reduce((a, l) => a + l.escolas, 0);
         const fmt = (n: number) => n.toLocaleString("pt-BR");
@@ -836,15 +840,28 @@ export default function GaleriaPublica() {
                 <h3 className="flex-1 text-xl font-extrabold sm:text-2xl">Municípios participantes</h3>
                 <button type="button" onClick={() => setVerDetalhes(false)} className="rounded-full px-3 py-1 text-3xl leading-none text-white/90 hover:bg-white/15" aria-label="Fechar">×</button>
               </div>
+              {base.size > 8 && (
+                <div className="border-b border-black/5 bg-white px-4 py-3 sm:px-5">
+                  <input
+                    type="search"
+                    value={buscaDetalhes}
+                    onChange={(e) => setBuscaDetalhes(e.target.value)}
+                    placeholder={`Buscar entre os ${base.size} municípios...`}
+                    aria-label="Buscar município"
+                    className="w-full rounded-xl border border-black/10 bg-[#F8FBF9] px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#12A04A]/30"
+                  />
+                </div>
+              )}
               <ul className="min-h-0 flex-1 divide-y divide-black/5 overflow-y-auto px-3 sm:px-4">
-                {linhas.map(({ m, escolas, professores, alunos }) => (
+                {linhas.length === 0 && <li className="py-8 text-center text-sm text-brand-dark/70">Nenhum município encontrado.</li>}
+                {linhas.map(({ m, publicou, escolas, professores, alunos }) => (
                   <li key={m.id}>
-                    <button type="button" onClick={() => { setDestaqueId(m.id); setZoomMapaId(m.id); setVerDetalhes(false); }}
+                    <button type="button" onClick={() => { if (publicou) { setDestaqueId(m.id); setZoomMapaId(m.id); } setVerDetalhes(false); }}
                       className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 rounded-xl px-1 py-3 text-left transition hover:bg-[#F1F8F3] sm:flex-nowrap sm:px-2">
                       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#DDF3E4] text-[#0A7A3E]">
                         <svg viewBox="0 0 24 24" fill="currentColor" className="h-6 w-6" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z" /></svg>
                       </span>
-                      <span className="min-w-0 flex-1 basis-32 truncate text-lg font-bold text-[#0F2A1C]">{m.nome}</span>
+                      <span className="min-w-0 flex-1 basis-32 text-lg font-bold text-[#0F2A1C]"><span className="block truncate">{m.nome}</span>{!publicou && <span className="block text-xs font-medium text-brand-dark/55">ainda sem ações na galeria</span>}</span>
                       <span className="ml-14 flex flex-wrap gap-1.5 sm:ml-0 sm:flex-nowrap">
                         <span className="whitespace-nowrap rounded-full bg-[#E6F0FB] px-3 py-1.5 text-sm font-semibold text-[#17497D]">{fmt(escolas)} {escolas === 1 ? "escola" : "escolas"}</span>
                         <span className="whitespace-nowrap rounded-full bg-[#DDF3E4] px-3 py-1.5 text-sm font-semibold text-[#14612E]">{fmt(professores)} prof. • {fmt(alunos)} alunos</span>
@@ -855,7 +872,7 @@ export default function GaleriaPublica() {
               </ul>
               <div className="flex items-center gap-3 bg-[#F1F8F3] px-5 py-3 sm:px-6">
                 <svg viewBox="0 0 24 24" fill="none" stroke="#0A7A3E" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-7 w-7 shrink-0" aria-hidden="true"><circle cx="9" cy="8" r="3" /><circle cx="17" cy="9" r="2.4" /><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5" /><path d="M15.5 14.8c.5-.2 1-.3 1.5-.3 2.5 0 4.5 1.7 4.5 4.5" /></svg>
-                <p className="flex-1 text-base font-extrabold text-[#0A6B36]">Total: {linhas.length} {linhas.length === 1 ? "município" : "municípios"} <span className="font-semibold text-brand-dark/70">· {fmt(totalEscolas)} escolas</span></p>
+                <p className="flex-1 text-base font-extrabold text-[#0A6B36]">Total: {linhas.length}{termoD ? ` de ${base.size}` : ""} {linhas.length === 1 ? "município" : "municípios"} <span className="font-semibold text-brand-dark/70">· {fmt(totalEscolas)} escolas</span></p>
                 <button type="button" onClick={() => setVerDetalhes(false)} className="rounded-full border-2 border-[#0A6B36] bg-white px-5 py-1.5 text-sm font-bold text-[#0A6B36] hover:bg-[#E3F4EA]">Fechar</button>
               </div>
             </div>

@@ -3437,6 +3437,12 @@ def galeria_documentos():
                             total_coordenadores += 1
                 except Exception as e_coord:  # noqa: BLE001
                     print(f"[galeria] não consegui contar os coordenadores: {e_coord}")
+                try:  # nomes dos municípios com adesão (a janela "Municípios participantes" lista todos, não só os que já publicaram)
+                    nomes_mun = {str(m["id"]): m["nome"] for m in fetch_all(lambda: db.table("municipios").select("id, nome").order("id"))}
+                    for chave, dados_mun in por_municipio.items():
+                        dados_mun["nome"] = nomes_mun.get(chave, "")
+                except Exception as e_nomes:  # noqa: BLE001
+                    print(f"[galeria] não consegui os nomes dos municípios: {e_nomes}")
                 infantil = {f"infantil_{i}": sum(v.get(f"infantil_{i}", 0) for v in por_municipio.values()) for i in (3, 4, 5)}
                 escolas_na_adesao = sum(v.get("escolas", 0) for v in por_municipio.values())
                 return {
