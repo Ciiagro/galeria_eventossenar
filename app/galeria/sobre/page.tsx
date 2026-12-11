@@ -76,16 +76,16 @@ export default function SobreProjetoPage() {
       <main className="mx-auto w-full max-w-[120rem] space-y-4 px-4 py-4 sm:px-8 2xl:px-12">
         {/* ================= Abertura: logo e sol lado a lado, texto ao lado (ocupa pouca altura) ================= */}
         <FundoFestivo className="rounded-2xl border border-black/5" mostrarSol={false}>
-          <section className="px-5 py-4 sm:px-8 sm:py-5">
+          <section className="p-3 sm:px-6 sm:py-4">
             {/* no computador: logo rente à esquerda | texto no meio | sol rente à direita (como na galeria) */}
             <div className="flex flex-wrap items-center gap-x-6 gap-y-3 lg:flex-nowrap">
-              <LogoValores className="order-1 w-36 shrink-0 sm:w-44" />
+              <LogoValores className="order-1 w-36 shrink-0 sm:w-52 lg:w-64" />
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/sol-valores.png" alt="" width={900} height={545} className="order-2 ml-auto h-auto w-24 shrink-0 sm:w-32 lg:order-3 lg:w-44" />
+              <img src="/sol-valores.png" alt="" width={900} height={545} className="order-2 ml-auto h-auto w-28 shrink-0 sm:w-44 lg:order-3 lg:w-60" />
 
-              <div className="order-3 w-full lg:order-2 lg:w-auto lg:min-w-0 lg:flex-1 lg:pl-4 lg:pr-12">
-                <h1 className="text-2xl font-extrabold leading-tight sm:text-3xl">
-                  O que é o <span className="bg-[linear-gradient(transparent_65%,#81B61E66_65%)] px-0.5">Projeto Valores</span>
+              <div className="order-3 w-full lg:order-2 lg:w-auto lg:min-w-0 lg:flex-1 lg:border-l lg:border-black/15 lg:pl-6 lg:pr-6">
+                <h1 className="text-xl font-extrabold leading-tight text-[#0B4D2E] sm:text-2xl lg:text-3xl">
+                  O que é o Projeto Valores
                 </h1>
                 <p className="mt-2 max-w-5xl text-sm leading-relaxed text-brand-dark/90 sm:text-base 2xl:text-lg">
                   Uma iniciativa do <strong>SENAR Ceará</strong> em parceria com a Federação da Agricultura e Pecuária do Estado do Ceará (<strong>FAEC</strong>) e
@@ -93,10 +93,10 @@ export default function SobreProjetoPage() {
                   e promover a convivência harmoniosa na comunidade escolar, impactando positivamente a vida das crianças e de suas famílias.
                 </p>
                 <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <a href="#videos" className="inline-flex items-center gap-2 rounded-lg bg-brand px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-brand-light">
+                  <a href="#videos" className="inline-flex items-center gap-2 rounded-full bg-[#145a41] px-5 py-2.5 text-sm font-bold text-white shadow-md shadow-[#145a41]/30 transition hover:-translate-y-0.5 hover:bg-[#0f4a35]">
                     <span aria-hidden="true">▶</span> Assistir aos vídeos
                   </a>
-                  <a href="/galeria" className="inline-flex items-center gap-1.5 rounded-lg border border-brand/60 bg-white/80 px-5 py-2.5 text-sm font-bold text-brand transition hover:bg-white">
+                  <a href="/galeria" className="inline-flex items-center gap-1.5 rounded-full border border-[#145a41]/60 bg-white/80 px-5 py-2.5 text-sm font-bold text-[#145a41] transition hover:bg-white">
                     Ver a galeria <span aria-hidden="true">›</span>
                   </a>
                   <span className="mx-1 hidden h-5 w-px bg-black/15 sm:inline-block" aria-hidden="true" />
