@@ -260,7 +260,8 @@ export default function MapaCearaGaleria({
         <svg
           ref={svgRef}
           viewBox={`-40 -60 ${mapa.largura + 80} ${mapa.altura + 60}`}
-          className={`absolute inset-0 h-full w-full select-none overflow-visible ${k > 1 ? "cursor-grab active:cursor-grabbing" : ""}`}
+          preserveAspectRatio="xMidYMin meet"
+          className={`absolute inset-x-0 bottom-0 top-16 h-[calc(100%-4rem)] w-full select-none overflow-visible ${k > 1 ? "cursor-grab active:cursor-grabbing" : ""}`}
           style={{ touchAction: k > 1 ? "none" : "pan-y" }}
           onPointerDown={aoPressionar}
           onPointerMove={aoMover}
@@ -376,6 +377,17 @@ export default function MapaCearaGaleria({
         </svg>
       )}
 
+      {mapa && (
+        <div className="pointer-events-none absolute left-3 top-3 z-[5] flex items-center gap-3 rounded-2xl bg-[#FAFBFA]/90 py-1 pr-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#12A04A] text-white shadow-sm" aria-hidden="true">
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z" /><path d="M9 4v14M15 6v14" /></svg>
+          </span>
+          <div className="leading-tight">
+            <p className="text-lg font-extrabold text-[#0A6B36] sm:text-xl">Mapa do Ceará</p>
+            <p className="text-xs text-brand-dark/65">Passe o mouse num pin para ver os números do município</p>
+          </div>
+        </div>
+      )}
       {mapa && (
         <>
           <div className="absolute right-2 top-2 flex flex-col gap-1.5">

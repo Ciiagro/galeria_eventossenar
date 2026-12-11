@@ -609,22 +609,22 @@ export default function GaleriaPublica() {
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#12A04A] text-white shadow-sm" aria-hidden="true">
                     <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3" /></svg>
                   </span>
-                  <h2 className="text-xl font-extrabold text-[#0A6B36] sm:text-2xl">Escolas em destaque</h2>
+                  <h2 className="text-lg font-extrabold text-[#0A6B36] sm:text-xl">Escolas em destaque</h2>
                 </div>
-                <p className="mb-3 mt-1 text-sm text-brand-dark/65">As escolas com mais ações publicadas na galeria.</p>
-                <ol className="space-y-2">
+                <p className="mb-2 mt-1 text-xs text-brand-dark/65">As escolas com mais ações publicadas na galeria.</p>
+                <ol className="space-y-1.5">
                   {escolasDestaque.map((e, i) => (
                     <li key={e.nome}>
                       <button type="button" onClick={() => abrir(e.recente)} className="group w-full text-left">
                         <div className="flex items-center gap-3">
-                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-extrabold" style={{ background: i === 0 ? "#F5B301" : "#E6F2DD", color: i === 0 ? "#fff" : "#1B6B3F" }}>{i + 1}</span>
+                          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-extrabold" style={{ background: i === 0 ? "#F5B301" : "#E6F2DD", color: i === 0 ? "#fff" : "#1B6B3F" }}>{i + 1}</span>
                           <div className="min-w-0 flex-1">
-                            <p className="font-semibold leading-snug line-clamp-1 group-hover:text-brand-light">{e.nome}</p>
-                            <p className="text-xs text-brand-dark/60 line-clamp-1">{e.municipio}{e.tipos.size > 1 ? ` · ${e.tipos.size} tipos de ação` : ""}</p>
+                            <p className="text-sm font-semibold leading-snug line-clamp-1 group-hover:text-brand-light">{e.nome}</p>
+                            <p className="text-[11px] text-brand-dark/60 line-clamp-1">{e.municipio}{e.tipos.size > 1 ? ` · ${e.tipos.size} tipos de ação` : ""}</p>
                           </div>
-                          <span className="shrink-0 text-right"><strong className="text-lg">{e.total}</strong> <span className="text-xs text-brand-dark/60">{e.total === 1 ? "ação" : "ações"}</span></span>
+                          <span className="shrink-0 text-right"><strong className="text-base">{e.total}</strong> <span className="text-[11px] text-brand-dark/60">{e.total === 1 ? "ação" : "ações"}</span></span>
                         </div>
-                        <div className="ml-10 mt-1 h-1.5 overflow-hidden rounded-full bg-black/5">
+                        <div className="ml-9 mt-0.5 h-1 overflow-hidden rounded-full bg-black/5">
                           <div className="h-full rounded-full" style={{ width: `${(e.total / escolasDestaque[0].total) * 100}%`, background: "#2F9E62" }} />
                         </div>
                       </button>
