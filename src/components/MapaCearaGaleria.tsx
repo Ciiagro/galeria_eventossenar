@@ -24,6 +24,8 @@ type Props = {
   /** número de ações de cada município (aparece dentro do marcador) */
   contagem?: Record<number, number>;
   onClicarMunicipio: (id: number) => void;
+  /** cartão mostrado sobre o mapa ao passar o mouse num município participante */
+  cartaoMunicipio?: (id: number, nome: string) => React.ReactNode;
   /** o visitante pediu para ver o Ceará inteiro (botão ⟲): a página limpa o município escolhido */
   onVerCearaInteiro?: () => void;
   /** não é mais usado (o mapa não mostra pins), mantido para não quebrar quem chama */
@@ -50,11 +52,12 @@ export default function MapaCearaGaleria({
   escolas,
   contagem,
   onClicarMunicipio,
+  cartaoMunicipio,
   onVerCearaInteiro,
   className = "h-[300px]",
 }: Props) {
   const [mapa, setMapa] = useState<DadosMapa | null>(null);
-  const [dica, setDica] = useState<{ texto: string; x: number; y: number } | null>(null);
+  const [dica, setDica] = useState<{ texto: string; id: number; x: number; y: number } | null>(null);
   const [vista, setVista] = useState<Vista>(VISTA_INICIAL);
   const [animando, setAnimando] = useState(false);
   const [ampliado, setAmpliado] = useState(false);
@@ -309,7 +312,7 @@ export default function MapaCearaGaleria({
                   strokeLinejoin="round"
                   className={participou ? "cursor-pointer transition-colors duration-150 hover:fill-[#C9D2CF]" : ""}
                   style={selecionado ? { fill: "#F7D98A" } : undefined}
-                  onMouseMove={(e) => participou && !arrasto.current.moveu && setDica({ texto: m.nome, ...posicao(e) })}
+                  onMouseMove={(e) => participou && !arrasto.current.moveu && setDica({ texto: m.nome, id: m.id, ...posicao(e) })}
                   onMouseLeave={() => setDica(null)}
                   onClick={clique(() => {
                     if (!participou) return;
@@ -328,7 +331,7 @@ export default function MapaCearaGaleria({
                   key={`pin-${m.id}`}
                   transform={`translate(${m.cx} ${m.cy}) scale(${1 / k})`}
                   className="cursor-pointer"
-                  onMouseMove={(e) => !arrasto.current.moveu && setDica({ texto: m.nome, ...posicao(e) })}
+                  onMouseMove={(e) => !arrasto.current.moveu && setDica({ texto: m.nome, id: m.id, ...posicao(e) })}
                   onMouseLeave={() => setDica(null)}
                   onClick={clique(() => { onClicarMunicipio(m.id); irParaMunicipio(m.id); })}
                 >
@@ -385,12 +388,9 @@ export default function MapaCearaGaleria({
           </div>
                   </>
       )}
-      {dica && (
-        <div
-          className="pointer-events-none absolute z-10 max-w-[220px] rounded-md bg-brand-dark px-2.5 py-1.5 text-xs font-semibold text-white shadow-lg"
-          style={{ left: dica.x + 12, top: dica.y + 12 }}
-        >
-          {dica.texto}
+      {dica && cartaoMunicipio && (
+        <div className="pointer-events-none absolute left-2 top-2 z-10 w-[300px] max-w-[calc(100%-4rem)]">
+          {cartaoMunicipio(dica.id, dica.texto)}
         </div>
       )}
     </div>
