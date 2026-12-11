@@ -49,7 +49,7 @@ type EscolaDetalhe = {
 type Detalhe = Record<string, any> & { escolas: EscolaDetalhe[]; coordenador?: Record<string, string> | null };
 
 const ROTULO: Record<Status, { texto: string; cor: string; fundo: string }> = {
-  rascunho: { texto: "Rascunho", cor: "#6B4000", fundo: "#FFE3A0" },
+  rascunho: { texto: "Em andamento", cor: "#6B4000", fundo: "#FFE3A0" },
   enviada: { texto: "Em análise", cor: "#0F4C85", fundo: "#E2EFFB" },
   aprovada: { texto: "Adesão completa", cor: "#0E5A2D", fundo: "#CDEBD4" },
 };
@@ -72,7 +72,7 @@ const FILTROS: { valor: Filtro; nome: string }[] = [
   { valor: "assinando", nome: "Em assinatura" },
   { valor: "enviada", nome: "Em análise" },
   { valor: "aprovada", nome: "Completas" },
-  { valor: "rascunho", nome: "Rascunhos" },
+  { valor: "rascunho", nome: "Em andamento" },
   { valor: "todas", nome: "Todas" },
 ];
 

@@ -381,7 +381,7 @@ function ResponsaveisPage() {
       const lista = (await apiGet("/api/admin/adesoes")) as { id: string; coordenador_id?: string | null; status?: string | null; observacao_admin?: string | null }[];
       const dele = (Array.isArray(lista) ? lista : []).find((a) => a.coordenador_id && a.coordenador_id === m.responsavel_id);
       if (dele) {
-        statusAdesao = dele.status === "aprovada" ? "Aprovada" : dele.status === "enviada" ? "Enviada — em análise" : dele.status === "rascunho" ? (dele.observacao_admin ? "Devolvida para correção" : "Rascunho (ainda não enviada)") : (dele.status ?? "—");
+        statusAdesao = dele.status === "aprovada" ? "Aprovada" : dele.status === "enviada" ? "Enviada — em análise" : dele.status === "rascunho" ? (dele.observacao_admin ? "Devolvida para correção" : "Em andamento (ainda não enviada)") : (dele.status ?? "—");
         const det = await apiGet(`/api/adesao?id=${dele.id}`);
         escolas = det?.adesao?.escolas ?? [];
       }
