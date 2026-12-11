@@ -3,7 +3,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import CabecalhoPublico from "@/components/CabecalhoPublico";
 import { FundoFestivo, LogoValores } from "@/components/Sol";
-import { Arvore, CriancasPulando, Escolinha, Flor, Grama, Nuvem } from "@/components/Desenhos";
 import PreviewLink from "@/components/PreviewLink";
 import { BookOpenIcon, BuildingIcon, HeartIcon, LightbulbIcon, UserIcon } from "@/components/icons";
 import { apiGetCache, DocumentoGaleria } from "@/lib/api";
@@ -129,29 +128,22 @@ export default function SobreProjetoPage() {
               ))}
             </ul>
 
-            {/* Cenário no fundo do cartão: ocupa o espaço que sobra ao lado do cartão "Quem participa" */}
-            <div className="relative -mx-5 -mb-5 mt-auto hidden min-h-[15rem] pt-10 sm:-mx-6 sm:-mb-6 md:block" aria-hidden="true">
-              <Nuvem className="absolute right-16 top-3 w-28 opacity-95" />
-              <Nuvem className="absolute left-[42%] top-12 w-20 opacity-80" />
-              <Nuvem className="absolute left-6 top-6 w-16 opacity-70" />
-              {/* colina suave atrás de tudo */}
-              <div className="absolute inset-x-0 bottom-0 h-24 rounded-t-[100%] bg-gradient-to-b from-[#D8EEB8] to-[#A6CE3A]/60" />
-              <div className="relative flex items-end justify-between px-6 sm:px-8">
-                <div className="flex items-end gap-3">
-                  <Arvore className="w-16 lg:w-20" />
-                  <CriancasPulando tamanho="w-16 lg:w-20" />
-                  <Flor className="w-6" petala="#F49AC1" />
-                  <Flor className="w-6" petala="#A98BC9" />
-                  <Flor className="w-6" petala="#F5B301" />
-                </div>
-                <div className="flex items-end gap-2">
-                  <Escolinha className="w-44 lg:w-56" />
-                  <Arvore className="-ml-3 w-14 lg:w-16" />
-                </div>
-              </div>
-              <div className="-mt-2">
-                <Grama className="!h-6 sm:!h-8" />
-              </div>
+            {/* Cenário no fundo do cartão: a ilustração das crianças ocupa o espaço que sobra ao lado do cartão "Quem participa" */}
+            <div className="relative -mx-5 -mb-5 mt-auto hidden pt-2 sm:-mx-6 sm:-mb-6 md:block" aria-hidden="true">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/cenario-criancas.png"
+                alt=""
+                width={800}
+                height={226}
+                className="mx-auto block h-auto w-[72%]"
+                style={{
+                  maskImage: "linear-gradient(to bottom, transparent, #000 16%), linear-gradient(to right, transparent, #000 10%, #000 90%, transparent)",
+                  maskComposite: "intersect",
+                  WebkitMaskImage: "linear-gradient(to bottom, transparent, #000 16%), linear-gradient(to right, transparent, #000 10%, #000 90%, transparent)",
+                  WebkitMaskComposite: "source-in",
+                }}
+              />
             </div>
           </Painel>
 
