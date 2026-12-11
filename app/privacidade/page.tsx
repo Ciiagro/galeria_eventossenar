@@ -74,24 +74,12 @@ const SECOES: { titulo: string; itens: string[] }[] = [
   },
 ];
 
-const ESTILOS: { cor: string; fundo: string; icone: React.ReactNode }[] = [
-  { cor: "#12A04A", fundo: "#E8F5EC", icone: <path d="M3 21h18M5 21V8l7-4 7 4v13M9 21v-6h6v6" /> },
-  { cor: "#7C3AED", fundo: "#F1E9FD", icone: <><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7" /></> },
-  { cor: "#1F6FB5", fundo: "#E6F0FB", icone: <><path d="M12 20v-8M12 12 7 7M12 12l5-5" /><circle cx="12" cy="4" r="1.5" /></> },
-  { cor: "#E11D74", fundo: "#FCE7F1", icone: <><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="9" cy="11" r="2" /><path d="m21 16-5-5-8 8" /></> },
-  { cor: "#B07A00", fundo: "#FFF3D6", icone: <><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="6" r="2.5" /><circle cx="18" cy="18" r="2.5" /><path d="m8.2 10.8 7.6-3.6M8.2 13.2l7.6 3.6" /></> },
-  { cor: "#0B6B3A", fundo: "#E1F3E8", icone: <><path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6z" /><path d="m9 12 2 2 4-4" /></> },
-  { cor: "#C2410C", fundo: "#FFEFE0", icone: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></> },
-  { cor: "#1F6FB5", fundo: "#E6F0FB", icone: <><path d="M12 3v18M5 7h14" /><path d="M5 7 2.5 14a3 3 0 0 0 5 0zM19 7l-2.5 7a3 3 0 0 0 5 0z" /></> },
-  { cor: "#475569", fundo: "#EEF1F5", icone: <><path d="M21 12a9 9 0 1 1-3-6.7M21 4v5h-5" /></> },
-];
-
 export default function PrivacidadePage() {
   return (
-    <div className="min-h-screen bg-gradient-to-b from-[#f4faf6] via-[#f7fbf8] to-[#fff6e8]">
+    <div className="min-h-screen bg-[#f3f7f2] text-brand-dark">
       <header className="bg-white shadow-sm">
         <div className="h-1 w-full" style={{ background: "linear-gradient(90deg, #0f4a35 0%, #2f9e62 55%, #a3e635 100%)" }} aria-hidden />
-        <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-4 py-3">
+        <div className="mx-auto flex w-full max-w-[120rem] items-center justify-between gap-4 px-4 py-3 sm:px-8 2xl:px-12">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/logo-sistema-header.png" alt="Sistema FAEC SENAR Ceará — Sindicato Rural" width={800} height={294} className="h-10 w-auto sm:h-12" />
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -99,64 +87,31 @@ export default function PrivacidadePage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-4xl px-3 pb-10 pt-6 sm:px-4 sm:pt-8">
-        {/* faixa de abertura */}
-        <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0f4a35] via-[#0B6B3A] to-[#2f9e62] p-6 text-white shadow-md sm:p-9">
-          <div className="pointer-events-none absolute -right-10 -top-10 h-48 w-48 rounded-full bg-white/10" aria-hidden />
-          <div className="pointer-events-none absolute -bottom-16 right-24 h-40 w-40 rounded-full bg-[#a3e635]/20" aria-hidden />
-          <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
-            <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/30">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-9 w-9" aria-hidden="true">
-                <path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6z" />
-                <path d="m9 12 2 2 4-4" />
-              </svg>
-            </span>
-            <div>
-              <h1 className="text-2xl font-extrabold leading-tight sm:text-4xl">Política de privacidade e segurança</h1>
-              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/90 sm:text-base">
-                Projeto Valores · Sistema FAEC/SENAR Ceará. Explicamos de forma simples quais dados usamos e como cuidamos deles.
-              </p>
-            </div>
-          </div>
+      <main className="mx-auto w-full max-w-[120rem] space-y-4 px-4 py-4 sm:px-8 2xl:px-12">
+        {/* abertura, no mesmo padrão das páginas da galeria */}
+        <section className="rounded-2xl border border-black/5 bg-white px-5 py-5 shadow-sm sm:px-8">
+          <h1 className="text-2xl font-extrabold leading-tight sm:text-3xl">
+            Política de <span className="bg-[linear-gradient(transparent_65%,#81B61E66_65%)] px-0.5">privacidade e segurança</span>
+          </h1>
+          <p className="mt-2 max-w-3xl text-sm leading-relaxed text-brand-dark/90 sm:text-base">
+            Projeto Valores · Sistema FAEC/SENAR Ceará. Explicamos de forma simples quais dados usamos e como cuidamos deles.
+          </p>
         </section>
 
-        {/* atalhos para as seções */}
-        <nav aria-label="Seções" className="mt-5 flex flex-wrap gap-2">
-          {SECOES.map((s, i) => (
-            <a key={s.titulo} href={`#secao-${i + 1}`} className="rounded-full border border-black/10 bg-white px-3 py-1.5 text-xs font-semibold text-brand-dark/80 shadow-sm transition hover:border-[#12A04A] hover:text-[#0B6B3A]">
-              {s.titulo.replace(/^\d+\.\s*/, "")}
-            </a>
+        <div className="grid gap-4 lg:grid-cols-2">
+          {SECOES.map((s) => (
+            <section key={s.titulo} className="rounded-2xl border border-black/5 bg-white p-5 shadow-sm sm:p-7">
+              <h2 className="text-xl font-extrabold leading-tight sm:text-2xl">{s.titulo}</h2>
+              <span className="mb-3 mt-1 block h-1 w-10 rounded-full bg-[#2F9E62]" aria-hidden="true" />
+              <ul className="list-disc space-y-2 pl-5 text-sm leading-relaxed text-brand-dark/85 marker:text-[#2F9E62] sm:text-base">
+                {s.itens.map((t) => <li key={t}>{t}</li>)}
+              </ul>
+            </section>
           ))}
-        </nav>
-
-        <div className="mt-5 space-y-4">
-          {SECOES.map((s, i) => {
-            const e = ESTILOS[i % ESTILOS.length];
-            return (
-              <section key={s.titulo} id={`secao-${i + 1}`} style={{ borderLeftColor: e.cor }} className="scroll-mt-4 rounded-2xl border border-l-[6px] border-y-black/5 border-r-black/5 bg-white p-5 shadow-sm sm:p-6">
-                <div className="flex items-center gap-3">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl" style={{ background: e.fundo, color: e.cor }} aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6">{e.icone}</svg>
-                  </span>
-                  <h2 className="text-lg font-extrabold leading-snug text-brand-dark sm:text-xl">{s.titulo}</h2>
-                </div>
-                <ul className="mt-4 space-y-2.5 text-[0.9375rem] leading-relaxed text-brand-dark/85 sm:text-base">
-                  {s.itens.map((t) => (
-                    <li key={t} className="flex gap-3">
-                      <span className="mt-[0.45rem] h-2 w-2 shrink-0 rounded-full" style={{ background: e.cor }} aria-hidden="true" />
-                      <span>{t}</span>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            );
-          })}
         </div>
 
-        <p className="mt-8 text-center">
-          <Link href="/login" className="inline-flex items-center gap-2 rounded-full bg-[#0B6B3A] px-6 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#0f4a35]">
-            ← Voltar ao sistema
-          </Link>
+        <p className="pt-2 text-center text-sm">
+          <Link href="/login" className="font-semibold text-brand-light underline">Voltar ao sistema</Link>
         </p>
       </main>
     </div>
