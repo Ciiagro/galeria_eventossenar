@@ -417,32 +417,27 @@ export default function GaleriaPublica() {
       <main className="w-full max-w-[120rem] mx-auto px-4 sm:px-8 2xl:px-12 py-3 space-y-3">
         {/* ================= Topo compacto: logo, texto, valores, botão e o sol (sem cortar nada) ================= */}
         <FundoFestivo className="rounded-2xl border border-black/5" mostrarSol={false}>
-          <section className="p-3 sm:px-6 sm:py-3">
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-              <LogoValores className="order-1 w-32 shrink-0 sm:w-40" />
+          <section className="relative p-3 sm:px-6 sm:py-4">
+            <div className="relative flex flex-wrap items-center gap-x-6 gap-y-3">
+              <LogoValores className="order-1 w-36 shrink-0 sm:w-52 lg:w-64" />
 
-              {/* o sol fica no fluxo da página (e não solto no fundo), então nunca é cortado */}
+              {/* o girassol (sol) continua como era: no fluxo da página, então nunca é cortado */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/sol-valores.png" alt="" width={900} height={545} className="order-2 ml-auto h-auto w-24 shrink-0 sm:order-3 sm:w-32 lg:w-40" />
+              <img src="/sol-valores.png" alt="" width={900} height={545} className="order-2 ml-auto h-auto w-28 shrink-0 sm:order-3 sm:w-44 lg:w-60" />
 
-              <div className="order-3 w-full sm:order-2 sm:w-auto sm:min-w-[280px] sm:flex-1">
+              <div className="order-3 w-full sm:order-2 sm:w-auto sm:min-w-[280px] sm:flex-1 sm:border-l sm:border-black/15 sm:pl-6">
                 {municipioId && nomeMunicipio(Number(municipioId)) ? (
                   <h1 className="mb-2 text-xl font-bold sm:text-2xl">Galeria de {nomeMunicipio(Number(municipioId))}</h1>
                 ) : (
-                  <h1 className="mb-2 text-lg font-extrabold leading-tight text-[#0B6B3A] sm:text-xl lg:text-2xl">
-                    Sejam bem-vindos(as) às Ações do Programa Valores!
+                  <h1 className="mb-2 text-xl font-extrabold leading-tight text-[#0B4D2E] sm:text-2xl lg:text-3xl">
+                    Sejam bem-vindos(as) ao Programa Valores!
                   </h1>
                 )}
                 <p className="max-w-2xl text-sm leading-relaxed text-brand-dark/90 sm:text-base">
                   Colabore com a formação do caráter na <strong>educação infantil</strong>, proporcionando à sociedade um ser integral dotado dos valores humanos universais.
                 </p>
-                <ul className="mt-2 flex flex-wrap gap-2" aria-label="Valores humanos do projeto">
-                  {VALORES.map((v) => (
-                    <li key={v.nome} className="inline-flex items-center gap-2 rounded-full border border-black/10 bg-white/90 px-3 py-1 text-sm font-semibold text-brand-dark">
-                      <span className="h-2.5 w-2.5 rounded-full" style={{ background: v.cor }} aria-hidden="true" />
-                      {v.nome}
-                    </li>
-                  ))}
+                <ul className="mt-3 flex flex-wrap gap-2" aria-label="Valores humanos do projeto">
+                  {VALORES.map((v) => <PilulaValor key={v.nome} nome={v.nome} />)}
                 </ul>
                 <BotaoConheca />
               </div>
@@ -815,7 +810,12 @@ export default function GaleriaPublica() {
               </div>
             </div>
             <div className="rounded-2xl border border-black/5 bg-white p-5 shadow-sm sm:p-6">
-              <h2 className="text-lg font-bold">Linha do tempo</h2>
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#12A04A] text-white shadow-sm" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>
+                </span>
+                <h2 className="text-xl font-extrabold text-[#0A6B36] sm:text-2xl">Linha do tempo</h2>
+              </div>
               <ol className="mt-4">
                 {linhaTempo.map(({ chave, docs }) => {
                   const nomes = Array.from(new Set(docs.map((d) => d.acoes_pedagogicas?.nome).filter(Boolean) as string[]));
@@ -838,9 +838,12 @@ export default function GaleriaPublica() {
         {documentos && (
           <section ref={listaRef} className="scroll-mt-20">
             <div className="flex items-center justify-between gap-3 mb-3">
-              <h2 className="text-lg font-bold flex items-center gap-2">
-                <span className="text-brand-light">▦</span> {escola ? `Ações da escola ${escola}` : "Todas as ações"}
-              </h2>
+<div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#12A04A] text-white shadow-sm" aria-hidden="true">
+                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg>
+              </span>
+              <h2 className="text-xl font-extrabold text-[#0A6B36] sm:text-2xl">{escola ? `Ações da escola ${escola}` : "Todas as ações"}</h2>
+              </div>
               <select value={ordem} onChange={(e) => setOrdem(e.target.value as Ordem)} className="bg-transparent text-sm font-semibold focus:outline-none">
                 <option value="recentes">Mais recentes</option>
                 <option value="antigas">Mais antigas</option>
@@ -1046,29 +1049,42 @@ function Filtro({ icone, valor, onChange, children, desativado, dica }: { icone:
 // Botão "Conheça o projeto": verde escuro, lâmpada num círculo à esquerda, seta à direita e faíscas em volta
 function BotaoConheca() {
   return (
-    <span className="relative mt-2 inline-block px-3 py-1">
+    <span className="relative mt-3 inline-block px-3 py-1">
       <span aria-hidden="true" className="pointer-events-none absolute inset-0">
-        <span className="absolute -right-1 top-0 h-3 w-0.5 rotate-[35deg] rounded bg-brand-dark/45" />
-        <span className="absolute right-3 -top-1 h-3 w-0.5 rotate-[-20deg] rounded bg-brand-dark/45" />
-        <span className="absolute -left-1 bottom-0 h-3 w-0.5 rotate-[-35deg] rounded bg-brand-dark/45" />
-        <span className="absolute left-3 -bottom-1 h-3 w-0.5 rotate-[20deg] rounded bg-brand-dark/45" />
+        <span className="absolute -right-1 top-0 h-3 w-0.5 rotate-[35deg] rounded bg-[#145a41]/60" />
+        <span className="absolute right-3 -top-1 h-3 w-0.5 rotate-[-20deg] rounded bg-[#145a41]/60" />
+        <span className="absolute -left-1 bottom-0 h-3 w-0.5 rotate-[-35deg] rounded bg-[#145a41]/60" />
+        <span className="absolute left-3 -bottom-1 h-3 w-0.5 rotate-[20deg] rounded bg-[#145a41]/60" />
       </span>
       <a
         href="/galeria/sobre"
-        className="relative inline-flex items-center gap-3 rounded-full bg-brand py-1.5 pl-2 pr-5 text-base font-bold text-white shadow-md shadow-brand/25 transition hover:-translate-y-0.5 hover:bg-brand-light"
+        className="relative inline-flex items-center gap-3 rounded-full bg-[#145a41] py-2.5 pl-5 pr-5 text-base font-bold text-white shadow-md shadow-[#145a41]/30 transition hover:-translate-y-0.5 hover:bg-[#0f4a35]"
       >
-        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/15" aria-hidden="true">
-          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
-            <path d="M9 18h6M10 21h4" />
-            <path d="M12 3a6 6 0 00-3.6 10.8c.6.5 1 1.2 1 2v.7h5.2v-.7c0-.8.4-1.5 1-2A6 6 0 0012 3z" />
-          </svg>
-        </span>
+        <BookOpenIcon className="h-6 w-6" />
         Conheça o projeto
         <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M9 6l6 6-6 6" />
         </svg>
       </a>
     </span>
+  );
+}
+
+// Etiqueta de cada valor humano, com ícone e a cor do valor
+function PilulaValor({ nome }: { nome: string }) {
+  const estilos: Record<string, { fundo: string; borda: string; cor: string; desenho: React.ReactNode }> = {
+    "Paz": { fundo: "#EFE7FA", borda: "#D9C8F2", cor: "#6D4AA0", desenho: <><circle cx="12" cy="12" r="9" /><path d="M12 3v18M12 12l-6.4 6.4M12 12l6.4 6.4" /></> },
+    "Amor": { fundo: "#FDE9EA", borda: "#F7C6CA", cor: "#C21F2B", desenho: <path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2 4 4 0 0 1 7 2c0 5.5-7 10-7 10z" /> },
+    "Verdade": { fundo: "#E4F4DF", borda: "#C3E3B9", cor: "#1F7A3A", desenho: <><circle cx="12" cy="12" r="9" /><path d="m8 12.5 2.8 2.8L16.5 9.5" /></> },
+    "Ação correta": { fundo: "#FFF4C7", borda: "#F4E08A", cor: "#8A6A00", desenho: <><circle cx="12" cy="12" r="9" /><path d="m12 7.5 1.4 3 3.2.4-2.4 2.2.7 3.2-2.9-1.7-2.9 1.7.7-3.2-2.4-2.2 3.2-.4z" /></> },
+    "Não violência": { fundo: "#E3EEFB", borda: "#BFD7F4", cor: "#1B4F9C", desenho: <><path d="M12 3 4.5 6v6c0 4.6 3.2 7.6 7.5 9 4.3-1.4 7.5-4.4 7.5-9V6z" /><path d="m9 12 2.2 2.2L15.5 10" /></> },
+  };
+  const e = estilos[nome] ?? estilos["Paz"];
+  return (
+    <li className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-bold" style={{ background: e.fundo, borderColor: e.borda, color: e.cor }}>
+      <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{e.desenho}</svg>
+      {nome}
+    </li>
   );
 }
 
