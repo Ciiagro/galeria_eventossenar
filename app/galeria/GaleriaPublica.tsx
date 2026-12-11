@@ -485,7 +485,12 @@ export default function GaleriaPublica() {
             <div className={`${CARTAO} grid md:grid-cols-[minmax(19rem,1.25fr)_minmax(0,1.9fr)] gap-4 items-stretch`}>
               <div className="flex flex-col">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-lg font-bold">🗺️ Municípios participantes</h2>
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#12A04A] text-white shadow-sm" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z" /><circle cx="12" cy="10" r="2.5" /></svg>
+                    </span>
+                    <h2 className="text-xl font-extrabold text-[#0A6B36] sm:text-2xl">Municípios participantes</h2>
+                  </div>
                   {destaqueId != null && (
                     <button
                       type="button"
