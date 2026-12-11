@@ -394,7 +394,9 @@ export default function GaleriaPublica() {
                 {municipioId && nomeMunicipio(Number(municipioId)) ? (
                   <h1 className="mb-2 text-xl font-bold sm:text-2xl">Galeria de {nomeMunicipio(Number(municipioId))}</h1>
                 ) : (
-                  <h1 className="sr-only">Projeto Valores: galeria de publicações</h1>
+                  <h1 className="mb-2 text-2xl font-extrabold leading-tight text-[#0B6B3A] sm:text-3xl lg:text-4xl">
+                    Sejam bem-vindos(as) às Ações do Programa Valores!
+                  </h1>
                 )}
                 <p className="max-w-2xl text-sm leading-relaxed text-brand-dark/90 sm:text-base">
                   Colabore com a formação do caráter na <strong>educação infantil</strong>, proporcionando à sociedade um ser integral dotado dos valores humanos universais.
