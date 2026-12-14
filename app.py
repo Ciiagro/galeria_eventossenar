@@ -3785,9 +3785,67 @@ def _tem_foto_coordenador(user_id):
         return True
 
 
+@app.get("/api/apoio/coordenadores")
+def coordenadores_do_apoiador():
+    """Só consulta: coordenadores dos municípios do Apoiador de Relatórios (o administrador vê todos)."""
+    auth = require_user()
+    if not auth:
+        return jsonify({"error": "Não autenticado"}), 401
+    user, jwt = auth
+    permitido, meus_municipios = _alcance_certificados(user, jwt)
+    if not permitido:
+        return jsonify({"error": "Apenas administradores ou apoiadores de relatórios."}), 403
+    try:
+        db = get_client()
+        meu = lambda m: m is not None and (meus_municipios is None or int(m) in meus_municipios)
+        try:
+            inativos = {p["id"] for p in (_com_tentativas(lambda: db.table("perfis").select("id").eq("ativo", False).execute()).data or [])}
+        except Exception:  # noqa: BLE001 - coluna ativo ainda não criada
+            inativos = set()
+        por_id = {}
+        for c in fetch_all(lambda: db.table("coordenadores_cadastro").select("user_id, nome, email, telefone1, telefone2, municipio_id").order("user_id")):
+            if meu(c.get("municipio_id")) and c["user_id"] not in inativos:
+                por_id[c["user_id"]] = c
+        # coordenador ligado ao município sem ficha de cadastro (inserido pelo administrador)
+        for r in fetch_all(lambda: db.table("municipios_extra").select("municipio_id, responsavel_id, responsavel_nome, responsavel_email").order("municipio_id")):
+            uid = r.get("responsavel_id")
+            if uid and meu(r.get("municipio_id")) and uid not in inativos:
+                c = por_id.setdefault(uid, {"user_id": uid, "nome": r.get("responsavel_nome"), "email": r.get("responsavel_email")})
+                c["municipio_id"] = r["municipio_id"]
+        nomes_mun = {m["id"]: m["nome"] for m in fetch_all(lambda: db.table("municipios").select("id, nome").order("id"))}
+        ciclo_id = _ciclo_ativo_id(db)
+        adesoes, compromissos = {}, {}
+        if ciclo_id and por_id:
+            adesoes = {a["coordenador_id"]: a.get("status") for a in fetch_all(lambda: db.table("adesoes").select("id, coordenador_id, status").eq("ciclo_id", ciclo_id).order("id"))}
+            compromissos = {c["coordenador_id"]: c.get("assinado_em") for c in fetch_all(lambda: db.table("compromissos").select("coordenador_id, assinado_em").eq("ciclo_id", ciclo_id).order("coordenador_id"))}
+        saida = [{
+            "user_id": uid, "nome": c.get("nome") or "", "email": c.get("email") or "",
+            "telefone1": c.get("telefone1"), "telefone2": c.get("telefone2"),
+            "municipio": nomes_mun.get(c.get("municipio_id"), ""),
+            "adesao_status": adesoes.get(uid) or "sem_ficha", "compromisso_em": compromissos.get(uid),
+        } for uid, c in por_id.items()]
+        saida.sort(key=lambda x: (x["municipio"].lower(), x["nome"].lower()))
+        return jsonify(saida)
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"error": str(e)}), 500
+
+
+def _foto_do_meu_coordenador(user, coordenador_id):
+    """Apoiador de Relatórios: pode ver a foto dos coordenadores dos municípios dele."""
+    perfil = carregar_perfil(user)
+    if perfil.get("role") != "apoiador_relatorios":
+        return False
+    meus = {int(m) for m in (perfil.get("municipios_ids") or [])}
+    db = get_client()
+    linhas = db.table("coordenadores_cadastro").select("municipio_id").eq("user_id", coordenador_id).execute().data or []
+    linhas += db.table("municipios_extra").select("municipio_id").eq("responsavel_id", coordenador_id).execute().data or []
+    return any(r.get("municipio_id") is not None and int(r["municipio_id"]) in meus for r in linhas)
+
+
 @app.get("/api/coordenador-foto")
 def coordenador_foto():
-    """Foto do coordenador (para <img>): o administrador vê de qualquer um; o coordenador, só a própria."""
+    """Foto do coordenador (para <img>): o administrador vê de qualquer um; o apoiador de relatórios, dos
+    municípios dele; o coordenador, só a própria."""
     auth = require_user()
     if not auth:
         return jsonify({"error": "Não autenticado"}), 401
@@ -3795,7 +3853,7 @@ def coordenador_foto():
     alvo = (request.args.get("user_id") or "").strip() or getattr(user, "id", None)
     if not alvo or len(str(alvo)) > 64:
         return Response(status=404)
-    if str(alvo) != str(getattr(user, "id", "")) and not require_admin(jwt, user):
+    if str(alvo) != str(getattr(user, "id", "")) and not require_admin(jwt, user) and not _foto_do_meu_coordenador(user, str(alvo)):
         return jsonify({"error": "Sem permissão."}), 403
     alvo = str(alvo)
     agora = time.time()

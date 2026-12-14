@@ -63,6 +63,9 @@ function menuAdmin(): LinkMenu[] {
   ];
 }
 
+// Apoiador de Relatórios: consulta dos coordenadores dos municípios dele
+const linkMeusCoordenadores: LinkMenu = { href: "/coordenadores", label: "Coordenadores", Icon: UserIcon };
+
 export function montarLinks(perfil: Perfil | null): LinkMenu[] {
   // Responsável municipal: "Documentos" leva à lista de documentos do próprio município
   // (o admin tem o "Documentos" do Painel de Aprovação, em linksAdmin).
@@ -96,7 +99,7 @@ export function montarLinks(perfil: Perfil | null): LinkMenu[] {
   return perfil?.role === "admin"
     ? menuAdmin()
     
-    : [...linkInicio, linkComunicados, ...(perfil?.role === "municipio" ? [linkAdesao, linkCompromisso] : []), ...linkDocumentosMunicipio, ...linkAnalise, ...linkEscolas, linkMaterial, ...(perfil?.role === "municipio" ? [...(perfil.avaliacao_liberada ? [linkAvaliacao] : []), linkCertificado, linkMeusDados] : [])];
+    : [...linkInicio, linkComunicados, ...(perfil?.role === "municipio" ? [linkAdesao, linkCompromisso] : []), ...linkDocumentosMunicipio, ...linkAnalise, ...linkEscolas, linkMaterial, ...(perfil?.role === "municipio" ? [...(perfil.avaliacao_liberada ? [linkAvaliacao] : []), linkCertificado, linkMeusDados] : []), ...(perfil?.role === "apoiador_relatorios" ? [linkMeusCoordenadores] : [])];
 }
 
 // Páginas que não têm item no menu e herdam a cor/seleção de outra página
