@@ -34,6 +34,8 @@ const IMPRESSAO = `
   body > *:not(.folha-declaracao) { display: none !important; }
   html, body { background: #fff !important; }
   .folha-declaracao { display: flex; flex-direction: column; align-items: center; justify-content: space-between; box-sizing: border-box; height: 209mm; padding: 22mm 28mm; color: #14352a; text-align: center; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .folha-declaracao { border: 4mm solid #1a6128; position: relative; }
+  .folha-declaracao::before { content: ""; position: absolute; inset: 0; border: 1.5mm solid #a8bfa2; pointer-events: none; }
   .folha-declaracao .logos { display: flex; gap: 20mm; align-items: center; }
   .folha-declaracao .logos img { height: 24mm; width: auto; }
   .folha-declaracao h1 { margin: 0; font-size: 26px; text-transform: uppercase; letter-spacing: 1px; }

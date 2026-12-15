@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { TituloPagina } from "@/components/TituloPagina";
 import { usePerfil } from "@/lib/usePerfil";
 import { apiGet } from "@/lib/api";
 import { mascaraCpf } from "@/lib/mascaras";
+import { CertificadoView, VersoCertificado } from "@/components/CertificadoView";
 
 type Professor = { id: string; nome: string; cpf: string; escola: string };
 type Dados = {
@@ -40,6 +41,12 @@ const IMPRESSAO = `
   .folha-declaracao .logos img { height: 24mm; width: auto; }
   .folha-declaracao h1 { margin: 0; font-size: 26px; text-transform: uppercase; letter-spacing: 1px; }
   .folha-declaracao p { margin: 0; font-size: 16px; line-height: 1.8; }
+  .folha-declaracao { border: 4mm solid #1a6128; position: relative; }
+  .folha-declaracao::before { content: ""; position: absolute; inset: 0; border: 1.5mm solid #a8bfa2; pointer-events: none; }
+  .folha-declaracao.folha-cert { border: 0; }
+  .folha-declaracao.folha-cert::before { display: none; }
+  .folha-declaracao.folha-cert { padding: 0 !important; display: block !important; height: 209mm !important; }
+  .folha-cert > div { max-width: none !important; width: 297mm !important; height: 209mm !important; aspect-ratio: auto !important; box-shadow: none !important; }
   .folha-declaracao .assinatura { border-top: 1px solid #14352a; padding-top: 2mm; min-width: 90mm; font-size: 13px; }
 }
 `;
@@ -78,6 +85,8 @@ export default function DeclaracoesPage() {
   const termoCpf = busca.replace(/\D/g, "");
   const visiveis = (dados?.professores ?? []).filter((p) => !termo || norm(`${p.nome} ${p.escola}`).includes(termo) || (termoCpf.length > 0 && p.cpf.replace(/\D/g, "").includes(termoCpf)));
   const dataDa = (n: number) => dados?.formacoes.find((f) => f.formacao === n)?.data;
+  const datasOrdenadas = FORMACOES.map((n) => dataDa(n)).filter((d): d is string => Boolean(d)).sort();
+  const periodoFormacoes = datasOrdenadas.length ? `${dataBr(datasOrdenadas[0])} a ${dataBr(datasOrdenadas[datasOrdenadas.length - 1])}` : undefined;
 
   return (
     <div className="max-w-[112.5rem] p-4 sm:p-8">
@@ -154,7 +163,14 @@ export default function DeclaracoesPage() {
 
       {documentos && createPortal(
         <>
-          {documentos.map((d) => (
+          {documentos.map((d) => d.formacao === 0 ? (
+            <Fragment key={`${d.professor.id}-0`}>
+              <div className="folha-declaracao folha-cert">
+                <CertificadoView idImpressao={false} dados={{ nome: d.professor.nome, cpf: mascaraCpf(d.professor.cpf), municipio: perfil?.municipio_nome, carga_horaria: 32, periodo: periodoFormacoes }} />
+              </div>
+              <div className="folha-declaracao folha-cert"><VersoCertificado /></div>
+            </Fragment>
+          ) : (
           <div className="folha-declaracao" key={`${d.professor.id}-${d.formacao}`}>
             <div className="logos">
               {/* eslint-disable-next-line @next/next/no-img-element */}

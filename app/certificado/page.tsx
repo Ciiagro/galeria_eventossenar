@@ -41,6 +41,8 @@ const CSS_DECL = `
 @media print {
   .folha-decl-coord, .folha-decl-coord * { visibility: visible; }
   .folha-decl-coord { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; box-sizing: border-box; padding: 22mm 28mm; background: #fff; color: #14352a; text-align: center; }
+  .folha-decl-coord { border: 4mm solid #1a6128; }
+  .folha-decl-coord::before { content: ""; position: absolute; inset: 0; border: 1.5mm solid #a8bfa2; pointer-events: none; }
   .folha-decl-coord .logos { display: flex; gap: 20mm; align-items: center; }
   .folha-decl-coord .logos img { height: 24mm; width: auto; }
   .folha-decl-coord h1 { margin: 0; font-size: 26px; text-transform: uppercase; letter-spacing: 1px; }
