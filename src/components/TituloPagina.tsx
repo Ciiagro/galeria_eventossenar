@@ -14,12 +14,14 @@ export function TituloPagina({
   acao,
   tamanho = "text-xl sm:text-2xl",
   className = "",
+  semEnfeite = false,
 }: {
   children: React.ReactNode;
   descricao?: React.ReactNode;
   acao?: React.ReactNode;
   tamanho?: string;
   className?: string;
+  semEnfeite?: boolean;
 }) {
   const pathname = usePathname();
   const { perfil, carregando } = usePerfil();
@@ -60,11 +62,11 @@ export function TituloPagina({
       style={{ background: cor.fundo }}
     >
       {/* enfeite: três traços coloridos no canto e um brilho suave */}
-      <svg aria-hidden="true" viewBox="0 0 64 64" className="pointer-events-none absolute -right-1 -top-1 hidden h-16 w-16 opacity-80 sm:block">
+      {!semEnfeite && <svg aria-hidden="true" viewBox="0 0 64 64" className="pointer-events-none absolute -right-1 -top-1 hidden h-16 w-16 opacity-80 sm:block">
         <path d="M30 12 L40 4" stroke="#FFB300" strokeWidth="5" strokeLinecap="round" />
         <path d="M42 26 L55 16" stroke="#FF7A45" strokeWidth="5" strokeLinecap="round" />
         <path d="M44 42 L52 34" stroke="#3DBE8B" strokeWidth="5" strokeLinecap="round" />
-      </svg>
+      </svg>}
       <span aria-hidden="true" className="pointer-events-none absolute -bottom-10 left-1/3 h-24 w-24 rounded-full bg-white/40 blur-2xl" />
       <div className="relative flex min-w-0 items-center gap-3">
         <span

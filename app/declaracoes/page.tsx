@@ -72,7 +72,7 @@ export default function DeclaracoesPage() {
     <div className="max-w-[112.5rem] p-4 sm:p-8">
       <style>{IMPRESSAO}</style>
       <div className="rounded-2xl border border-black/5 bg-white p-4 shadow-sm sm:p-5">
-        <TituloPagina descricao="A declaração sai depois que o Apoiador de Relatórios valida a ficha assinada enviada em Relatórios; o certificado, depois das 4 formações e do portfólio validado.">Declaração e certificado</TituloPagina>
+        <TituloPagina semEnfeite descricao="A declaração sai depois que o Apoiador de Relatórios valida a ficha assinada enviada em Relatórios; o certificado, depois das 4 formações e do portfólio validado.">Declaração e certificado</TituloPagina>
       </div>
 
       {carregando ? null : !coordenador ? (

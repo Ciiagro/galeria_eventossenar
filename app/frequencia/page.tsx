@@ -204,7 +204,7 @@ export default function FrequenciaPage() {
     <div className="max-w-[112.5rem] p-4 sm:p-8">
       <style>{IMPRESSAO}</style>
       <div className="rounded-2xl border border-black/5 bg-white p-4 shadow-sm sm:p-5">
-        <TituloPagina descricao="Cadastre os professores, imprima a lista de cada formação e marque quem esteve presente.">Lista de frequência</TituloPagina>
+        <TituloPagina semEnfeite descricao="Cadastre os professores, imprima a lista de cada formação e marque quem esteve presente.">Lista de frequência</TituloPagina>
       </div>
 
       {carregando ? null : !coordenador && !validador ? (
@@ -305,11 +305,9 @@ export default function FrequenciaPage() {
                 </label>
               )}
               {validada && <span className="rounded-full bg-[#E3F3EA] px-3 py-1 text-xs font-bold text-[#0E6B4E]">✓ Ficha enviada e validada</span>}
-              {aba > 0 && (
-                <button type="button" className={`${BOTAO} inline-flex items-center gap-2 sm:ml-auto`} disabled={lista.length === 0} onClick={() => setImprimindo(true)}>
-                  <Icone d={IMPRESSORA} className="h-4 w-4" />Imprimir lista
-                </button>
-              )}
+              <button type="button" className={`${BOTAO} inline-flex items-center gap-2 sm:ml-auto`} disabled={lista.length === 0} onClick={() => setImprimindo(true)}>
+                <Icone d={IMPRESSORA} className="h-4 w-4" />{aba > 0 ? "Imprimir lista" : "Imprimir resumo"}
+              </button>
             </div>
 
             <div className="mt-3 overflow-x-auto">
@@ -381,13 +379,14 @@ export default function FrequenciaPage() {
           <div className="topo">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/logo-valores-termo.png" alt="Projeto Valores" />
-            <h1>Lista de frequência — {aba}ª Formação · Projeto Valores</h1>
+            <h1>{aba > 0 ? `Lista de frequência — ${aba}ª Formação · Projeto Valores` : "Resumo de frequência · Projeto Valores"}</h1>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/logo-senar-termo.png" alt="Senar" />
           </div>
           <p>
-            Município: <b>{nomeMunicipio}</b>{coordenador && <> · Coordenador(a): <b>{perfil?.nome}</b></>} · Data: <b>{dataBr(data) || "____/____/______"}</b>
+            Município: <b>{nomeMunicipio}</b>{coordenador && <> · Coordenador(a): <b>{perfil?.nome}</b></>}{aba > 0 && <> · Data: <b>{dataBr(data) || "____/____/______"}</b></>}
           </p>
+          {aba > 0 ? (
           <table>
             <thead>
               <tr><th>Nº</th><th>Nome do professor</th><th>CPF</th><th>E-mail</th><th>Escola</th><th>Contato</th><th style={{ width: "22%" }}>Assinatura</th></tr>
@@ -400,6 +399,21 @@ export default function FrequenciaPage() {
               ))}
             </tbody>
           </table>
+          ) : (
+          <table>
+            <thead>
+              <tr><th>Nº</th><th>Nome do professor</th><th>CPF</th><th>Escola</th>{FORMACOES.map((n) => <th key={n} style={{ textAlign: "center" }}>{n}ª{dataDa(n) ? ` (${dataBr(dataDa(n)).slice(0, 5)})` : ""}</th>)}</tr>
+            </thead>
+            <tbody>
+              {lista.map((p, i) => (
+                <tr key={p.id}>
+                  <td>{i + 1}</td><td>{p.nome}{p.saiu_em ? " (saiu)" : ""}</td><td>{mascaraCpf(p.cpf)}</td><td>{p.escola}</td>
+                  {FORMACOES.map((n) => <td key={n} style={{ textAlign: "center" }}>{presente(p.id, n) ? "Presente" : jaAconteceu(n) ? "Ausente" : "—"}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          )}
         </div>,
         document.body,
       )}
