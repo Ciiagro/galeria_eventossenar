@@ -105,7 +105,19 @@ export function montarLinks(perfil: Perfil | null): LinkMenu[] {
   return perfil?.role === "admin"
     ? menuAdmin()
     
-    : [...linkInicio, linkComunicados, ...(perfil?.role === "municipio" ? [linkAdesao, linkCompromisso] : []), ...linkDocumentosMunicipio, ...linkAnalise, ...linkEscolas, linkMaterial, ...(perfil?.role === "municipio" ? [...(perfil.avaliacao_liberada ? [linkAvaliacao] : []), linkCertificado, linkMeusDados, linkFrequencia, linkDeclaracoes] : []), ...(perfil?.role === "apoiador_relatorios" ? [linkMeusCoordenadores, linkFrequencia] : [])];
+    : perfil?.role === "municipio"
+      ? (() => {
+          // Coordenador: itens agrupados (seções recolhíveis) para o menu não ficar carregado
+          const g = (grupo: string, itens: LinkMenu[]) => itens.map((l) => ({ ...l, grupo }));
+          return [
+            ...linkInicio,
+            ...g("Adesão", [linkAdesao, linkCompromisso]),
+            ...g("Acompanhamento", [...linkDocumentosMunicipio, ...linkEscolas, linkFrequencia, linkDeclaracoes]),
+            ...g("Comunicação", [linkComunicados, linkMaterial]),
+            ...g("Coordenação", [...(perfil.avaliacao_liberada ? [linkAvaliacao] : []), linkCertificado, linkMeusDados]),
+          ];
+        })()
+      : [...linkInicio, linkComunicados, ...linkDocumentosMunicipio, ...linkAnalise, ...linkEscolas, linkMaterial, ...(perfil?.role === "apoiador_relatorios" ? [linkMeusCoordenadores, linkFrequencia] : [])];
 }
 
 // Páginas que não têm item no menu e herdam a cor/seleção de outra página

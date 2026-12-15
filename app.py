@@ -5510,6 +5510,9 @@ def certificado_status():
             for f in formacoes:
                 f["relatorio"] = f"Relatório de Formação - {f['nome']}" in ok
                 f["lista"] = f"Lista de Presença - {f['nome']}" in ok
+            validadas = _formacoes_validadas(db, ctx["ciclo_id"], ctx["municipio_id"])
+            for i, f in enumerate(formacoes):
+                f["validada"] = (i + 1) in validadas
             datas = [_data_br(d.get("created_at")).isoformat() if _data_br(d.get("created_at")) else "" for d in docs]
         concluidas = sum(1 for f in formacoes if f["relatorio"] and f["lista"])
         formacoes_ok = concluidas == len(formacoes)
