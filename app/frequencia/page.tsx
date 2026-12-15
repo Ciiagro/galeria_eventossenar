@@ -15,6 +15,14 @@ type Dados = { professores: Professor[]; formacoes: Formacao[]; presencas: { pro
 type Escola = { id: string; nome: string };
 
 const FORMACOES = [1, 2, 3, 4];
+// ícones pequenos (traço) das linhas da tabela
+const IC_USUARIO = "M12 12a4 4 0 100-8 4 4 0 000 8zM4 20c0-3.5 3.6-6 8-6s8 2.5 8 6";
+const IC_EMAIL = "M4 6h16v12H4zM4 7l8 6 8-6";
+const IC_TELEFONE = "M6 3h3l2 5-2 1.5a11 11 0 005.5 5.5L16 13l5 2v3a2 2 0 01-2 2A16 16 0 014 5a2 2 0 012-2z";
+const IC_ESCOLA = "M3 10l9-6 9 6M5 10v9h14v-9M9 19v-5h6v5";
+const IcLinha = ({ d, className = "h-4 w-4" }: { d: string; className?: string }) => (
+  <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
+);
 const VAZIO = { id: "", nome: "", cpf: "", email: "", escola_id: "", contato: "" };
 const ENTRADA = "w-full rounded-lg border border-[#CFE6DC] bg-white px-3 py-2 text-sm text-brand-dark focus:border-[#0FA678] focus:outline-none";
 const BOTAO = "rounded-lg bg-[#0B8F6A] px-4 py-2 text-sm font-bold text-white disabled:opacity-50";
@@ -328,9 +336,9 @@ export default function FrequenciaPage() {
                   {lista.length === 0 && <tr><td colSpan={8} className="p-4 text-center text-brand-dark/70">{!municipio ? "Escolha o município acima." : dados ? "Nenhum professor cadastrado." : "Carregando…"}</td></tr>}
                   {visiveis.map((p) => (
                     <tr key={p.id} className="border-b border-black/5">
-                      <td className="px-2 py-2.5"><span className="block font-semibold">{p.nome}{p.saiu_em && <span className="ml-2 rounded-full bg-[#FFF3CC] px-2 py-0.5 text-[0.65rem] font-bold text-[#6E4B00]">Saiu</span>}</span><span className="text-xs text-brand-dark/60">{mascaraCpf(p.cpf)}</span></td>
-                      <td className="px-2 py-2.5"><span className="block break-all">{p.email}</span><span className="text-xs text-brand-dark/60">{p.contato}</span></td>
-                      <td className="px-2 py-2.5">{p.escola}</td>
+                      <td className="px-2 py-2.5"><span className="flex items-center gap-2 font-semibold"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#E3F3EA] text-[#0E6B4E]"><IcLinha d={IC_USUARIO} /></span><span>{p.nome}{p.saiu_em && <span className="ml-2 rounded-full bg-[#FFF3CC] px-2 py-0.5 text-[0.65rem] font-bold text-[#6E4B00]">Saiu</span>}</span></span><span className="ml-9 block text-xs text-brand-dark/60">{mascaraCpf(p.cpf)}</span></td>
+                      <td className="px-2 py-2.5"><span className="flex items-center gap-1.5 break-all"><IcLinha d={IC_EMAIL} className="h-4 w-4 shrink-0 text-[#0E6B4E]" />{p.email}</span><span className="flex items-center gap-1.5 text-xs text-brand-dark/60"><IcLinha d={IC_TELEFONE} className="h-3.5 w-3.5 shrink-0 text-[#0E6B4E]" />{p.contato}</span></td>
+                      <td className="px-2 py-2.5"><span className="flex items-center gap-2"><IcLinha d={IC_ESCOLA} className="h-4 w-4 shrink-0 text-[#0E6B4E]" />{p.escola}</span></td>
                       {aba ? (
                         <td className="px-2 py-2.5 text-center">
                           <input type="checkbox" disabled={travada} className="h-5 w-5 accent-[#0E6B4E]" aria-label={`Presença de ${p.nome}`} checked={presente(p.id, aba)} onChange={(e) => marcar(p.id, e.target.checked)} />
