@@ -85,7 +85,7 @@ function Certificados({ somenteMeusMunicipios }: { somenteMeusMunicipios: boolea
       <style>{CSS_IMPRESSAO_CERTIFICADO}</style>
       <div className="rounded-2xl border border-black/5 bg-white p-4 shadow-sm sm:p-5">
         <TituloPagina
-          descricao={`Quando o coordenador conclui as 4 formações (relatório e lista de presença enviados), você libera o certificado de 32 horas.${somenteMeusMunicipios ? " Aqui aparecem só os coordenadores dos municípios aos quais você está vinculado." : ""}`}
+          descricao={`Quando o coordenador conclui as 4 formações (relatório e lista de presença enviados) e o portfólio é validado, você libera o certificado de 32 horas.${somenteMeusMunicipios ? " Aqui aparecem só os coordenadores dos municípios aos quais você está vinculado." : ""}`}
         >Certificados</TituloPagina>
 
         {lista.length > 0 && (
@@ -93,7 +93,7 @@ function Certificados({ somenteMeusMunicipios }: { somenteMeusMunicipios: boolea
             {[
               { t: "Liberados", n: liberados, cor: "#17613B", fundo: "#E3F4EA", barra: "#12A04A", Icone: CheckIcon },
               { t: "Prontos para liberar", n: prontos, cor: "#7A5200", fundo: "#FFF1CC", barra: "#E0A100", Icone: AwardIcon },
-              { t: "Aguardando formações", n: aguardando, cor: "#4B5563", fundo: "#EEF0F2", barra: "#8A94A0", Icone: RelogioIcon },
+              { t: "Aguardando requisitos", n: aguardando, cor: "#4B5563", fundo: "#EEF0F2", barra: "#8A94A0", Icone: RelogioIcon },
             ].map((c) => (
               <li key={c.t} className="rounded-2xl px-5 py-4" style={{ background: c.fundo }}>
                 <div className="flex items-center gap-4">
@@ -154,7 +154,7 @@ function Certificados({ somenteMeusMunicipios }: { somenteMeusMunicipios: boolea
                     <td className="px-4 py-3">
                       {c.liberado ? <Selo texto="Liberado" fundo="#E3F4EA" cor="#17613B" icone={<CheckIcon className="h-3.5 w-3.5" />} />
                         : c.pode_liberar ? <Selo texto="Pronto para liberar" fundo="#FFF3CC" cor="#6E4B00" icone={<AwardIcon className="h-3.5 w-3.5" />} />
-                        : <Selo texto="Aguardando formações" fundo="#EEF0EE" cor="#6B746E" icone={<RelogioIcon />} />}
+                        : <Selo texto="Aguardando requisitos" fundo="#EEF0EE" cor="#6B746E" icone={<RelogioIcon />} />}
                     </td>
                     <td className="px-4 py-3 text-right">
                       {c.pode_liberar && (

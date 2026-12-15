@@ -47,6 +47,12 @@ const linkCertificado: LinkMenu = { href: "/certificado", label: "Certificado", 
 // Coordenador do município: avaliação do projeto (só aparece depois das 4 formações concluídas)
 const linkAvaliacao: LinkMenu = { href: "/avaliacao", label: "Avaliação", Icon: ClipboardListIcon };
 
+// Coordenador do município: lista de frequência das 4 formações
+const linkFrequencia: LinkMenu = { href: "/frequencia", label: "Lista de frequência", Icon: ClipboardListIcon };
+
+// Coordenador do município: declaração por formação e certificado dos professores
+const linkDeclaracoes: LinkMenu = { href: "/declaracoes", label: "Declaração e certificado", Icon: AwardIcon };
+
 const linkMeusDados: LinkMenu = { href: "/meus-dados", label: "Meus dados", Icon: UserIcon };
 
 // Administrador: itens agrupados (a barra lateral mostra cada grupo recolhível; os itens de um grupo ficam juntos na lista)
@@ -56,7 +62,7 @@ function menuAdmin(): LinkMenu[] {
   return [
     linksBase[0],
     ...g("Adesão", [linkTermo, linksBase[1], por("/admin/escolas-programa")]),
-    ...g("Acompanhamento", [por("/admin/pendencias"), por("/admin/acoes-pedagogicas"), por("/admin/entregas")]),
+    ...g("Acompanhamento", [por("/admin/pendencias"), por("/admin/acoes-pedagogicas"), por("/admin/entregas"), linkFrequencia]),
     ...g("Coordenação", [por("/admin/responsaveis"), por("/admin/certificados"), por("/admin/avaliacoes"), por("/admin/avaliacoes-familias")]),
     ...g("Comunicação", [linkComunicados, linkMaterial]),
     ...g("Cadastros", [por("/admin/sindicatos"), por("/admin/equipe"), por("/admin/ciclos"), por("/admin/auditoria")]),
@@ -99,7 +105,7 @@ export function montarLinks(perfil: Perfil | null): LinkMenu[] {
   return perfil?.role === "admin"
     ? menuAdmin()
     
-    : [...linkInicio, linkComunicados, ...(perfil?.role === "municipio" ? [linkAdesao, linkCompromisso] : []), ...linkDocumentosMunicipio, ...linkAnalise, ...linkEscolas, linkMaterial, ...(perfil?.role === "municipio" ? [...(perfil.avaliacao_liberada ? [linkAvaliacao] : []), linkCertificado, linkMeusDados] : []), ...(perfil?.role === "apoiador_relatorios" ? [linkMeusCoordenadores] : [])];
+    : [...linkInicio, linkComunicados, ...(perfil?.role === "municipio" ? [linkAdesao, linkCompromisso] : []), ...linkDocumentosMunicipio, ...linkAnalise, ...linkEscolas, linkMaterial, ...(perfil?.role === "municipio" ? [...(perfil.avaliacao_liberada ? [linkAvaliacao] : []), linkCertificado, linkMeusDados, linkFrequencia, linkDeclaracoes] : []), ...(perfil?.role === "apoiador_relatorios" ? [linkMeusCoordenadores, linkFrequencia] : [])];
 }
 
 // Páginas que não têm item no menu e herdam a cor/seleção de outra página

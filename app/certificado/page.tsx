@@ -31,7 +31,7 @@ const ICONES_FORMACAO = [BookOpenIcon, UserIcon, Grafico, Video];
 
 type Formacao = { nome: string; relatorio: boolean; lista: boolean };
 type Certificado = {
-  sem_edicao?: boolean; liberado?: boolean; formacoes_ok?: boolean; concluidas?: number; total?: number; formacoes?: Formacao[];
+  sem_edicao?: boolean; liberado?: boolean; formacoes_ok?: boolean; portfolio_ok?: boolean; concluidas?: number; total?: number; formacoes?: Formacao[];
   carga_horaria?: number; codigo?: string; nome?: string; municipio?: string | null; edicao?: string | null; data_conclusao?: string | null;
 };
 
@@ -68,7 +68,7 @@ export default function CertificadoPage() {
               {liberado
                 ? "Parabéns! Seu certificado foi liberado pelo administrador."
                 : dados?.formacoes_ok
-                  ? "Você concluiu as 4 formações! Aguarde: o administrador vai liberar o seu certificado."
+                  ? (dados?.portfolio_ok ? "Portfólio validado! Aguarde: o administrador vai liberar o seu certificado." : "Você concluiu as 4 formações! Falta o portfólio ser validado para liberar o certificado.")
                   : `Certificado bloqueado: ${dados?.concluidas ?? 0} de ${dados?.total ?? 4} formações concluídas.`}
             </div>
 

@@ -5464,6 +5464,17 @@ def _cert_docs(db, ciclo_id, nomes_docs, municipio_id=None):
     return [d for d in fetch_all(consulta) if not (d.get("ciclo_id") and ciclo_id and d["ciclo_id"] != ciclo_id)]
 
 
+def _portfolios_validados(db, ciclo_id, municipio_id=None):
+    """Municípios cujo Portfólio já foi validado (documento com status "aprovado")."""
+    def consulta():
+        q = db.table("documentos").select("municipio_id, ciclo_id, arquivado").eq("subtipo", "Portfólio").eq("status", "aprovado")
+        if municipio_id:
+            q = q.eq("municipio_id", municipio_id)
+        return q.order("id")
+    return {int(d["municipio_id"]) for d in fetch_all(consulta)
+            if d.get("municipio_id") and not d.get("arquivado") and not (d.get("ciclo_id") and ciclo_id and d["ciclo_id"] != ciclo_id)}
+
+
 def _cert_codigo(user_id, ciclo_id, ano=None):
     """Código de validação do certificado (sempre o mesmo para o mesmo coordenador e edição)."""
     return f"PV{ano or _hoje_br().year}-{_sha(f'cert:{user_id}:{ciclo_id}')[:6].upper()}"
@@ -5503,8 +5514,9 @@ def certificado_status():
         concluidas = sum(1 for f in formacoes if f["relatorio"] and f["lista"])
         formacoes_ok = concluidas == len(formacoes)
         liberado = user.id in _cert_liberados(db, ctx["ciclo_id"])  # o administrador precisa liberar
+        portfolio_ok = bool(ctx["municipio_id"]) and bool(_portfolios_validados(db, ctx["ciclo_id"], ctx["municipio_id"]))
         return jsonify({
-            "sem_edicao": False, "liberado": liberado, "formacoes_ok": formacoes_ok, "concluidas": concluidas, "total": len(formacoes),
+            "sem_edicao": False, "liberado": liberado, "formacoes_ok": formacoes_ok, "portfolio_ok": portfolio_ok, "concluidas": concluidas, "total": len(formacoes),
             "formacoes": formacoes, "carga_horaria": _CERT_CARGA_HORARIA,
             "nome": ctx["nome"], "municipio": ctx["municipio_nome"], "edicao": ctx["ciclo_nome"],
             "codigo": _cert_codigo(user.id, ctx["ciclo_id"]),
@@ -5556,20 +5568,21 @@ def certificados_admin():
         por_mun = {}
         for d in docs:
             por_mun.setdefault(d["municipio_id"], []).append(d)
+        com_portfolio = _portfolios_validados(db, ciclo_id)
         saida = []
         for c in cads:
             dm = por_mun.get(c["municipio_id"], [])
             ok = {d["subtipo"] for d in dm}
             formacoes = [{"nome": n, "relatorio": f"Relatório de Formação - {n}" in ok, "lista": f"Lista de Presença - {n}" in ok} for n, _a, _p in _FORMACOES_PROJETO]
             concluidas = sum(1 for f in formacoes if f["relatorio"] and f["lista"])
-            pode_liberar = concluidas == len(formacoes)
+            pode_liberar = concluidas == len(formacoes) and int(c["municipio_id"]) in com_portfolio
             datas = [_data_br(d.get("created_at")).isoformat() if _data_br(d.get("created_at")) else "" for d in dm]
             saida.append({
                 "user_id": c["user_id"], "nome": c.get("nome") or "", "email": c.get("email") or "", "municipio": nomes_mun.get(c["municipio_id"], ""),
                 "formacoes": formacoes, "concluidas": concluidas, "total": len(formacoes),
                 "pode_liberar": pode_liberar, "liberado": c["user_id"] in liberados,
                 "carga_horaria": _CERT_CARGA_HORARIA, "edicao": ciclo_nome, "codigo": _cert_codigo(c["user_id"], ciclo_id),
-                "data_conclusao": max([x for x in datas if x]) if pode_liberar and any(datas) else None,
+                "data_conclusao": max([x for x in datas if x]) if concluidas == len(formacoes) and any(datas) else None,
             })
         saida.sort(key=lambda x: (not x["pode_liberar"], x["liberado"], x["municipio"].lower()))
         return jsonify({"sem_edicao": False, "coordenadores": saida})
@@ -5607,6 +5620,8 @@ def certificado_liberar():
                 ok = {d["subtipo"] for d in _cert_docs(db, ciclo_id, nomes_docs, cad["municipio_id"])}
             if len(ok) < len(nomes_docs):
                 return jsonify({"error": "O coordenador ainda não concluiu as 4 formações."}), 400
+            if not _portfolios_validados(db, ciclo_id, cad["municipio_id"]):
+                return jsonify({"error": "O portfólio do município ainda não foi validado."}), 400
             _com_tentativas(lambda: db.table("certificados_liberados").upsert({"ciclo_id": ciclo_id, "coordenador_id": coord_id, "liberado_por": user.id}, on_conflict="ciclo_id,coordenador_id").execute())
         else:
             _com_tentativas(lambda: db.table("certificados_liberados").delete().eq("ciclo_id", ciclo_id).eq("coordenador_id", coord_id).execute())
@@ -5853,6 +5868,53 @@ def familias_enviar():
         if "avaliacoes_familias" in texto and ("does not exist" in texto or "PGRST" in texto or "schema cache" in texto):
             return jsonify({"error": "A tabela das avaliações das famílias ainda não foi criada (rode sql/migration_familias.sql)."}), 500
         return jsonify({"error": texto}), 500
+
+
+_DECL_CONSULTAS = {}
+
+
+@app.post("/api/publico/declaracoes")
+def declaracoes_publico():
+    """Página pública: o professor digita o CPF e vê só as declarações/certificado já liberados para ele."""
+    dados = request.get_json(silent=True) or {}
+    if dados.get("site"):
+        return jsonify({"registros": []})
+    ip = _ip_da_requisicao()
+    agora = time.time()
+    recentes = [t for t in _DECL_CONSULTAS.get(ip, []) if t > agora - 3600]
+    if len(recentes) >= 30:
+        return jsonify({"error": "Muitas consultas deste aparelho. Tente novamente mais tarde."}), 429
+    recentes.append(agora)
+    _DECL_CONSULTAS[ip] = recentes
+    if len(_DECL_CONSULTAS) > 2000:
+        _DECL_CONSULTAS.clear()
+    cpf = "".join(c for c in str(dados.get("cpf") or "") if c.isdigit())
+    if len(cpf) != 11:
+        return jsonify({"error": "Informe o CPF com 11 números."}), 400
+    try:
+        db = get_client()
+        ciclo_id = _ciclo_ativo_id(db)
+        if not ciclo_id:
+            return jsonify({"registros": []})
+        profs = db.table("frequencia_professores").select("id, escola_id, municipio_id, nome, cpf").eq("ciclo_id", ciclo_id).eq("cpf", cpf).execute().data or []
+        registros = []
+        for p in profs:
+            mid = int(p["municipio_id"])
+            validadas = _formacoes_validadas(db, ciclo_id, mid)
+            presencas = {int(x["formacao"]) for x in (db.table("frequencia_presencas").select("formacao").eq("professor_id", p["id"]).execute().data or [])}
+            datas = {int(f["formacao"]): f.get("data") for f in (db.table("frequencia_formacoes").select("formacao, data").eq("ciclo_id", ciclo_id).eq("municipio_id", mid).execute().data or [])}
+            esc = _escolas_por_ids(db, [p["escola_id"]], "id, nome")
+            mun = db.table("municipios").select("nome").eq("id", mid).limit(1).execute().data or []
+            liberadas = sorted(n for n in presencas if n in validadas)
+            registros.append({
+                "nome": p["nome"], "cpf": p["cpf"], "escola": esc[0]["nome"] if esc else "", "municipio": mun[0]["nome"] if mun else "",
+                "liberadas": liberadas, "datas": {str(n): datas.get(n) for n in liberadas},
+                "certificado": len(liberadas) == 4 and bool(_portfolios_validados(db, ciclo_id, mid)),
+                "datas_todas": {str(n): datas.get(n) for n in (1, 2, 3, 4)},
+            })
+        return jsonify({"registros": registros})
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"error": "Não foi possível consultar agora."}), 500
 
 
 @app.get("/api/admin/avaliacoes-familias")
@@ -7539,6 +7601,312 @@ def enviar_comunicado_email():
         resumo["feito"] = resumo["pendentes"] == 0
         return jsonify(resumo)
     except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+# ---------------------------------------------------------------------------
+# Lista de frequência das 4 formações (coordenador do município)
+# ---------------------------------------------------------------------------
+def _contexto_frequencia(pedido_municipio=None, apoiador=False):
+    """(db, ciclo_id, municipio_id, perfil, None) ou (None, None, None, None, resposta de erro)."""
+    def erro(msg, codigo):
+        return None, None, None, None, (jsonify({"error": msg}), codigo)
+
+    auth = require_user()
+    if not auth:
+        return erro("Não autenticado", 401)
+    perfil = carregar_perfil(auth[0])
+    if perfil.get("role") == "municipio":
+        mid = perfil.get("municipio_id")
+    elif perfil.get("role") == "admin":
+        mid = pedido_municipio
+    elif apoiador and perfil.get("role") == "apoiador_relatorios":
+        mid = pedido_municipio
+        permitidos = perfil.get("municipios_ids")
+        if str(mid or "").isdigit() and permitidos is not None and int(mid) not in permitidos:
+            return erro("Você não atua neste município.", 403)
+    else:
+        return erro("Só o coordenador do município usa a lista de frequência.", 403)
+    if not str(mid or "").isdigit():
+        return erro("Município ainda não liberado.", 403)
+    db = get_client()
+    ciclo_id = _ciclo_ativo_id(db)
+    if not ciclo_id:
+        return erro("Não há edição ativa.", 400)
+    return db, ciclo_id, int(mid), perfil, None
+
+
+def _formacao_valida(valor):
+    return int(valor) if str(valor) in ("1", "2", "3", "4") else None
+
+
+def _cotas_professores(db, ciclo_id, mid):
+    """{escola_id: quantidade de professores} da ficha de adesão aprovada do município."""
+    ades = db.table("adesoes").select("id").eq("ciclo_id", ciclo_id).eq("municipio_id", mid).eq("status", "aprovada").execute().data or []
+    cotas = {}
+    if ades:
+        linhas = fetch_all(lambda: db.table("adesao_escolas").select("escola_id, quantidade_professores")
+                           .in_("adesao_id", [a["id"] for a in ades]).order("escola_id").order("adesao_id"))
+        for linha in linhas:
+            chave = str(linha["escola_id"])
+            cotas[chave] = max(cotas.get(chave, 0), int(linha.get("quantidade_professores") or 0))
+    return cotas
+
+
+def _formacoes_validadas(db, ciclo_id, mid):
+    """Formações (1 a 4) cuja ficha assinada (PDF "Lista de Presença - Nª Formação") já foi analisada
+    pelo Apoiador de Relatórios ou validada pelo administrador."""
+    nomes = {f"Lista de Presença - {n}": i + 1 for i, (n, _a, _p) in enumerate(_FORMACOES_PROJETO)}
+    docs = fetch_all(lambda: db.table("documentos").select("subtipo, ciclo_id, arquivado, status, analise_status")
+                     .eq("municipio_id", mid).in_("subtipo", list(nomes)).order("id"))
+    return {nomes[d["subtipo"]] for d in docs
+            if not d.get("arquivado") and not (d.get("ciclo_id") and ciclo_id and d["ciclo_id"] != ciclo_id)
+            and (d.get("status") == "aprovado" or d.get("analise_status") in ("recomendado", "analisado"))}
+
+
+_JA_VALIDADA = "A ficha desta formação já foi enviada e validada. Para alterar, peça ao Apoiador de Relatórios para rever a análise."
+
+
+@app.get("/api/frequencia/municipios")
+def frequencia_municipios():
+    """Municípios atuantes (adesão aprovada na edição ativa) que o apoiador/administrador pode ver."""
+    auth = require_user()
+    if not auth:
+        return jsonify({"error": "Não autenticado"}), 401
+    perfil = carregar_perfil(auth[0])
+    if perfil.get("role") not in ("admin", "apoiador_relatorios"):
+        return jsonify({"error": "Sem permissão."}), 403
+    try:
+        db = get_client()
+        ciclo_id = _ciclo_ativo_id(db)
+        if not ciclo_id:
+            return jsonify([])
+        ids = {int(a["municipio_id"]) for a in fetch_all(lambda: db.table("adesoes").select("id, municipio_id").eq("ciclo_id", ciclo_id).eq("status", "aprovada").order("id")) if a.get("municipio_id")}
+        permitidos = perfil.get("municipios_ids")
+        if permitidos is not None:
+            ids &= {int(i) for i in permitidos}
+        muns = [m for m in fetch_all(lambda: db.table("municipios").select("id, nome").order("id")) if int(m["id"]) in ids]
+        muns.sort(key=lambda m: m["nome"].lower())
+        return jsonify(muns)
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"error": str(e)}), 500
+
+
+def _coordenador_do_municipio(db, ciclo_id, mid):
+    """{nome, email, telefone} do coordenador do município (o da adesão aprovada)."""
+    try:
+        ades = db.table("adesoes").select("coordenador_id").eq("ciclo_id", ciclo_id).eq("municipio_id", mid).eq("status", "aprovada").limit(1).execute().data or []
+        cad = []
+        if ades and ades[0].get("coordenador_id"):
+            cad = db.table("coordenadores_cadastro").select("nome, email, telefone1").eq("user_id", ades[0]["coordenador_id"]).limit(1).execute().data or []
+        if not cad:
+            cad = db.table("coordenadores_cadastro").select("nome, email, telefone1").eq("municipio_id", mid).limit(1).execute().data or []
+        if cad:
+            return {"nome": cad[0].get("nome"), "email": cad[0].get("email"), "telefone": cad[0].get("telefone1")}
+    except Exception as e:  # noqa: BLE001 - só enfeite da tela
+        print(f"[frequencia] coordenador não encontrado: {e}", flush=True)
+    return None
+
+
+def _ativos_na_escola(db, ciclo_id, mid, escola_id, ignorar=None):
+    """Quantos professores ocupam vaga na escola (quem já saiu não conta)."""
+    def buscar(colunas):
+        return db.table("frequencia_professores").select(colunas).eq("ciclo_id", ciclo_id).eq("municipio_id", mid).eq("escola_id", escola_id).execute().data or []
+    try:
+        linhas = buscar("id, saiu_em")
+    except Exception as e:  # noqa: BLE001 - coluna saiu_em ainda não criada
+        if "saiu_em" not in str(e):
+            raise
+        linhas = buscar("id")
+    return sum(1 for p in linhas if not p.get("saiu_em") and str(p["id"]) != str(ignorar or ""))
+
+
+@app.post("/api/frequencia/professor-saiu")
+def professor_saiu_frequencia():
+    """Marca que o professor saiu (libera a vaga, mantém o histórico) ou desfaz."""
+    body = request.get_json(force=True, silent=True) or {}
+    db, ciclo_id, mid, perfil, erro = _contexto_frequencia(body.get("municipio_id"))
+    if erro:
+        return erro
+    try:
+        linha = db.table("frequencia_professores").select("id, escola_id").eq("id", body.get("id")).eq("ciclo_id", ciclo_id).eq("municipio_id", mid).limit(1).execute().data or []
+        if not linha:
+            return jsonify({"error": "Professor não encontrado."}), 404
+        if body.get("saiu", True):
+            novo = datetime.now(timezone.utc).isoformat()
+        else:
+            cota = _cotas_professores(db, ciclo_id, mid).get(str(linha[0]["escola_id"]), 0)
+            if _ativos_na_escola(db, ciclo_id, mid, linha[0]["escola_id"], ignorar=linha[0]["id"]) >= cota:
+                return jsonify({"error": "A escola já está com todas as vagas ocupadas."}), 400
+            novo = None
+        db.table("frequencia_professores").update({"saiu_em": novo}).eq("id", linha[0]["id"]).execute()
+        return jsonify({"ok": True})
+    except Exception as e:  # noqa: BLE001
+        if "saiu_em" in str(e):
+            return jsonify({"error": "Falta criar a coluna: rode o SQL do botão 'Saiu' no Supabase."}), 500
+        return jsonify({"error": str(e)}), 500
+
+
+@app.get("/api/frequencia")
+def frequencia():
+    db, ciclo_id, mid, perfil, erro = _contexto_frequencia(request.args.get("municipio_id"), apoiador=True)
+    if erro:
+        return erro
+    try:
+        def _buscar(colunas):
+            return fetch_all(lambda: db.table("frequencia_professores").select(colunas)
+                             .eq("ciclo_id", ciclo_id).eq("municipio_id", mid).order("nome").order("id"))
+        try:
+            professores = _buscar("id, escola_id, nome, cpf, email, contato, saiu_em")
+        except Exception as e_col:  # noqa: BLE001 - coluna saiu_em ainda não criada
+            if "saiu_em" not in str(e_col):
+                raise
+            professores = _buscar("id, escola_id, nome, cpf, email, contato")
+        formacoes = db.table("frequencia_formacoes").select("formacao, data, instrutor").eq("ciclo_id", ciclo_id).eq("municipio_id", mid).execute().data or []
+        ids = [p["id"] for p in professores]
+        presencas = []
+        for i in range(0, len(ids), 100):
+            presencas += db.table("frequencia_presencas").select("professor_id, formacao").in_("professor_id", ids[i:i + 100]).execute().data or []
+        nomes = {str(e["id"]): e["nome"] for e in _escolas_por_ids(db, sorted({p["escola_id"] for p in professores}), "id, nome")}
+        for p in professores:
+            p["escola"] = nomes.get(str(p["escola_id"]), "")
+        return jsonify({"professores": professores, "formacoes": formacoes, "presencas": presencas,
+                        "cotas": _cotas_professores(db, ciclo_id, mid),
+                        "coordenador": _coordenador_do_municipio(db, ciclo_id, mid),
+                        "portfolio_validado": bool(_portfolios_validados(db, ciclo_id, mid)),
+                        "validadas": sorted(_formacoes_validadas(db, ciclo_id, mid))})
+    except Exception as e:  # noqa: BLE001
+        if "frequencia_" in str(e):
+            return jsonify({"error": "As tabelas da lista de frequência ainda não existem. Rode sql/migration_frequencia.sql no Supabase."}), 500
+        return jsonify({"error": str(e)}), 500
+
+
+@app.post("/api/frequencia/professor")
+def salvar_professor_frequencia():
+    body = request.get_json(force=True, silent=True) or {}
+    db, ciclo_id, mid, perfil, erro = _contexto_frequencia(body.get("municipio_id"))
+    if erro:
+        return erro
+    nome = " ".join(str(body.get("nome") or "").split())
+    cpf = "".join(c for c in str(body.get("cpf") or "") if c.isdigit())
+    escola_id = str(body.get("escola_id") or "")
+    if len(nome) < 3:
+        return jsonify({"error": "Informe o nome do professor."}), 400
+    if len(cpf) != 11:
+        return jsonify({"error": "O CPF precisa ter 11 números."}), 400
+    if not escola_id:
+        return jsonify({"error": "Escolha a escola."}), 400
+    try:
+        escola = db.table("escolas").select("municipio_id").eq("id", escola_id).limit(1).execute().data or []
+        if not escola or int(escola[0]["municipio_id"]) != mid:
+            return jsonify({"error": "Essa escola não é do seu município."}), 400
+        dados = {"nome": nome, "cpf": cpf, "escola_id": escola_id,
+                 "email": str(body.get("email") or "").strip().lower() or None,
+                 "contato": str(body.get("contato") or "").strip() or None}
+        # não deixa passar da quantidade de professores que a escola tem na ficha de adesão
+        cota = _cotas_professores(db, ciclo_id, mid).get(escola_id, 0)
+        outros = _ativos_na_escola(db, ciclo_id, mid, escola_id, ignorar=body.get("id"))
+        if cota <= 0:
+            return jsonify({"error": "Essa escola não tem quantidade de professores na ficha de adesão aprovada."}), 400
+        if outros >= cota:
+            return jsonify({"error": f"Essa escola já atingiu o limite de {cota} professor(es) da ficha de adesão."}), 400
+        if body.get("id"):
+            db.table("frequencia_professores").update(dados).eq("id", body["id"]).eq("ciclo_id", ciclo_id).eq("municipio_id", mid).execute()
+        else:
+            db.table("frequencia_professores").insert({**dados, "ciclo_id": ciclo_id, "municipio_id": mid}).execute()
+        return jsonify({"ok": True})
+    except Exception as e:  # noqa: BLE001
+        if "duplicate" in str(e) or "23505" in str(e):
+            return jsonify({"error": "Já existe um professor com esse CPF neste município."}), 400
+        return jsonify({"error": str(e)}), 500
+
+
+@app.delete("/api/frequencia/professor")
+def excluir_professor_frequencia():
+    db, ciclo_id, mid, perfil, erro = _contexto_frequencia(request.args.get("municipio_id"))
+    if erro:
+        return erro
+    try:
+        validadas = _formacoes_validadas(db, ciclo_id, mid)
+        presencas = db.table("frequencia_presencas").select("formacao").eq("professor_id", request.args.get("id")).execute().data or []
+        if any(int(p["formacao"]) in validadas for p in presencas):
+            return jsonify({"error": "Esse professor tem presença em ficha já validada e não pode ser excluído."}), 400
+        db.table("frequencia_professores").delete().eq("id", request.args.get("id")).eq("ciclo_id", ciclo_id).eq("municipio_id", mid).execute()
+        return jsonify({"ok": True})
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"error": str(e)}), 500
+
+
+@app.post("/api/frequencia/formacao")
+def salvar_formacao_frequencia():
+    body = request.get_json(force=True, silent=True) or {}
+    db, ciclo_id, mid, perfil, erro = _contexto_frequencia(body.get("municipio_id"))
+    if erro:
+        return erro
+    formacao = _formacao_valida(body.get("formacao"))
+    if not formacao:
+        return jsonify({"error": "Formação inválida."}), 400
+    try:
+        if formacao in _formacoes_validadas(db, ciclo_id, mid):
+            return jsonify({"error": _JA_VALIDADA}), 400
+        db.table("frequencia_formacoes").upsert(
+            {"ciclo_id": ciclo_id, "municipio_id": mid, "formacao": formacao,
+             "data": body.get("data") or None, "instrutor": str(body.get("instrutor") or "").strip() or None},
+            on_conflict="ciclo_id,municipio_id,formacao").execute()
+        return jsonify({"ok": True})
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"error": str(e)}), 500
+
+
+@app.post("/api/frequencia/presenca-lote")
+def salvar_presenca_lote_frequencia():
+    """Marca ou desmarca a presença de vários professores de uma vez (Selecionar todos)."""
+    body = request.get_json(force=True, silent=True) or {}
+    db, ciclo_id, mid, perfil, erro = _contexto_frequencia(body.get("municipio_id"))
+    if erro:
+        return erro
+    formacao = _formacao_valida(body.get("formacao"))
+    if not formacao:
+        return jsonify({"error": "Formação inválida."}), 400
+    pedidos = [str(i) for i in (body.get("professor_ids") or [])][:500]
+    try:
+        if formacao in _formacoes_validadas(db, ciclo_id, mid):
+            return jsonify({"error": _JA_VALIDADA}), 400
+        meus = {str(p["id"]) for p in fetch_all(lambda: db.table("frequencia_professores").select("id").eq("ciclo_id", ciclo_id).eq("municipio_id", mid).order("id"))}
+        ids = [i for i in pedidos if i in meus]
+        for k in range(0, len(ids), 100):
+            parte = ids[k:k + 100]
+            if body.get("presente"):
+                db.table("frequencia_presencas").upsert([{"professor_id": i, "formacao": formacao} for i in parte], on_conflict="professor_id,formacao").execute()
+            else:
+                db.table("frequencia_presencas").delete().eq("formacao", formacao).in_("professor_id", parte).execute()
+        return jsonify({"ok": True, "total": len(ids)})
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"error": str(e)}), 500
+
+
+@app.post("/api/frequencia/presenca")
+def salvar_presenca_frequencia():
+    body = request.get_json(force=True, silent=True) or {}
+    db, ciclo_id, mid, perfil, erro = _contexto_frequencia(body.get("municipio_id"))
+    if erro:
+        return erro
+    formacao = _formacao_valida(body.get("formacao"))
+    if not formacao:
+        return jsonify({"error": "Formação inválida."}), 400
+    try:
+        pid = str(body.get("professor_id") or "")
+        dono = db.table("frequencia_professores").select("id").eq("id", pid).eq("ciclo_id", ciclo_id).eq("municipio_id", mid).limit(1).execute().data
+        if not dono:
+            return jsonify({"error": "Professor não encontrado."}), 404
+        if formacao in _formacoes_validadas(db, ciclo_id, mid):
+            return jsonify({"error": _JA_VALIDADA}), 400
+        if body.get("presente"):
+            db.table("frequencia_presencas").upsert({"professor_id": pid, "formacao": formacao}, on_conflict="professor_id,formacao").execute()
+        else:
+            db.table("frequencia_presencas").delete().eq("professor_id", pid).eq("formacao", formacao).execute()
+        return jsonify({"ok": True})
+    except Exception as e:  # noqa: BLE001
         return jsonify({"error": str(e)}), 500
 
 
