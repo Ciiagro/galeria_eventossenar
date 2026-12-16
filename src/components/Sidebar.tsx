@@ -157,7 +157,7 @@ export function Sidebar() {
   const [gruposAbertos, setGruposAbertos] = useState<Record<string, boolean>>({});
   function grupoAberto(nome: string) {
     const temAtivo = links.some((l) => l.grupo === nome && linkAtivo(l, pathname));
-    return gruposAbertos[nome] ?? temAtivo;
+    return gruposAbertos[nome] ?? (temAtivo || (nome === "Pesquisa de Satisfação" && pathname === "/admin/satisfacao"));
   }
 
   async function sair() {
@@ -232,7 +232,12 @@ export function Sidebar() {
                   return (
                     <button
                       type="button"
-                      onClick={() => setGruposAbertos({ ...gruposAbertos, [grupo]: !aberto })}
+                      onClick={() => {
+                        // a Pesquisa de Satisfação já abre na Visão geral
+                        const visaoGeral = perfil?.role === "admin" && grupo === "Pesquisa de Satisfação" && pathname !== "/admin/satisfacao";
+                        setGruposAbertos({ ...gruposAbertos, [grupo]: visaoGeral || !aberto });
+                        if (visaoGeral) router.push("/admin/satisfacao");
+                      }}
                       aria-expanded={aberto}
                       className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[0.9375rem] font-semibold leading-tight text-slate-800 transition-colors hover:bg-black/[0.05]"
                     >

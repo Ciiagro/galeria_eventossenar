@@ -64,6 +64,19 @@ function Secao({ titulo, desc, children }: { titulo: string; desc?: string; chil
   );
 }
 
+// lista comprida que começa fechada e abre com um clique
+function Recolhivel({ titulo, children }: { titulo: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <details className="group mt-4 rounded-2xl border border-black/10 bg-white">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 font-semibold text-brand-dark [&::-webkit-details-marker]:hidden">
+        <span>{titulo}</span>
+        <span className="shrink-0 text-sm font-bold text-[#0f7480]"><span className="group-open:hidden">Ver lista ▾</span><span className="hidden group-open:inline">Fechar ▴</span></span>
+      </summary>
+      <div className="px-4 pb-4">{children}</div>
+    </details>
+  );
+}
+
 type Item = { rotulo: string; melhorou: number; piorou: number; total: number; pct: number | null };
 function Ranking({ itens, cor }: { itens: Item[]; cor: string }) {
   const ord = itens.slice().sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1));
@@ -138,7 +151,7 @@ function Panorama({ coord, fam, prof }: { coord: number[]; fam: number[]; prof: 
   );
 }
 
-export function PainelDecisao({ embutido = false }: { embutido?: boolean }) {
+export function PainelDecisao({ embutido = false, titulo = "Painel de decisão" }: { embutido?: boolean; titulo?: string }) {
   const [escolas, setEscolas] = useState<Escola[] | null>(null);
   const [erro, setErro] = useState("");
   const [municipio, setMunicipio] = useState("");
@@ -235,7 +248,7 @@ export function PainelDecisao({ embutido = false }: { embutido?: boolean }) {
   return (
     <div className={embutido ? "" : "max-w-[112.5rem] p-4 sm:p-8"}>
       <div className={embutido ? "" : "rounded-2xl border border-black/5 bg-white p-4 shadow-sm sm:p-5"}>
-        {!embutido && <TituloPagina descricao="Quem já avaliou, o que as respostas mostram e onde agir.">Painel de decisão</TituloPagina>}
+        {!embutido && <TituloPagina descricao="Quem já avaliou, o que as respostas mostram e onde agir.">{titulo}</TituloPagina>}
 
         <div className="mt-4">
           <select value={municipio} onChange={(e) => { setMunicipio(e.target.value); }} className="rounded-lg border border-black/10 bg-white px-3 py-2 text-sm" aria-label="Município">
@@ -325,8 +338,8 @@ export function PainelDecisao({ embutido = false }: { embutido?: boolean }) {
               </div>
 
               {d.porMun.length > 1 && (
-                <div className="mt-4 rounded-2xl border border-black/5 p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-semibold text-brand-dark">Situação dos municípios <span className="font-normal text-brand-dark/60">({d.porMun.length})</span></p><input value={buscaMun} onChange={(e) => setBuscaMun(e.target.value)} placeholder="Buscar município" className="w-full rounded-lg border border-black/10 px-3 py-1.5 text-sm sm:w-56" /></div>
+                <Recolhivel titulo={<>Situação dos municípios <span className="font-normal text-brand-dark/60">({d.porMun.length})</span></>}>
+                  <div className="flex justify-end"><input value={buscaMun} onChange={(e) => setBuscaMun(e.target.value)} placeholder="Buscar município" className="w-full rounded-lg border border-black/10 px-3 py-1.5 text-sm sm:w-56" /></div>
                   <p className="mt-0.5 text-xs text-brand-dark/60">Cada município entra em um grupo, conforme as avaliações das suas escolas. O número mostra escolas com avaliação do coordenador / total.</p>
                   <div className="mt-3 grid gap-3 lg:grid-cols-3">
                     {gruposMun.map((g) => (
@@ -341,7 +354,7 @@ export function PainelDecisao({ embutido = false }: { embutido?: boolean }) {
                       </div>
                     ))}
                   </div>
-                </div>
+                </Recolhivel>
               )}
             </Secao>
 
@@ -349,6 +362,7 @@ export function PainelDecisao({ embutido = false }: { embutido?: boolean }) {
               {d.alertas.length === 0 ? (
                 <p className="rounded-xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">Nenhum alerta com os dados recebidos até agora.</p>
               ) : (
+                <Recolhivel titulo={`${d.alertas.length} ${d.alertas.length === 1 ? "escola pede" : "escolas pedem"} atenção`}>
                 <ul className="grid gap-3 lg:grid-cols-2">
                   {d.alertas.map(({ escola, motivos }) => (
                     <li key={escola.escola_id} className="rounded-xl border border-amber-200 bg-amber-50/60 p-3">
@@ -357,6 +371,7 @@ export function PainelDecisao({ embutido = false }: { embutido?: boolean }) {
                     </li>
                   ))}
                 </ul>
+                </Recolhivel>
               )}
             </Secao>
           </>
