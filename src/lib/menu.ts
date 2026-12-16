@@ -18,6 +18,7 @@ const linksAdmin: LinkMenu[] = [
   { href: "/admin/certificados", label: "Certificados", Icon: AwardIcon },
   { href: "/admin/avaliacoes", label: "Pesquisa de Satisfação Coordenador", Icon: ClipboardListIcon },
   { href: "/admin/avaliacoes-familias", label: "Pesquisa de Satisfação Famílias", Icon: HeartIcon },
+  { href: "/admin/avaliacoes-professores", label: "Pesquisa de Satisfação Professores", Icon: BookOpenIcon },
   { href: "/admin/sindicatos", label: "Sindicatos", Icon: MapPinIcon },
   { href: "/admin/equipe", label: "Equipe de apoio", Icon: HeartIcon },
   { href: "/admin/escolas-programa", label: "Escolas do programa", Icon: CheckIcon },
@@ -63,7 +64,12 @@ function menuAdmin(): LinkMenu[] {
     linksBase[0],
     ...g("Adesão", [linkTermo, linksBase[1], por("/admin/escolas-programa")]),
     ...g("Acompanhamento", [por("/admin/pendencias"), por("/admin/acoes-pedagogicas"), por("/admin/entregas"), linkFrequencia]),
-    ...g("Coordenação", [por("/admin/responsaveis"), por("/admin/certificados"), por("/admin/avaliacoes"), por("/admin/avaliacoes-familias")]),
+    ...g("Coordenação", [por("/admin/responsaveis"), por("/admin/certificados")]),
+    ...g("Pesquisa de Satisfação", [
+      { ...por("/admin/avaliacoes"), label: "Coordenador" },
+      { ...por("/admin/avaliacoes-familias"), label: "Famílias" },
+      { ...por("/admin/avaliacoes-professores"), label: "Professores" },
+    ]),
     ...g("Comunicação", [linkComunicados, linkMaterial]),
     ...g("Cadastros", [por("/admin/sindicatos"), por("/admin/equipe"), por("/admin/ciclos"), por("/admin/auditoria")]),
   ];

@@ -9,7 +9,7 @@ import { apiGet, apiPost } from "@/lib/api";
 import { MenuAcoes } from "@/components/TabelaCoordenadores";
 import { FotoCoordenador } from "@/components/FotoCoordenador";
 import { AwardIcon, BookOpenIcon, CheckIcon, MapPinIcon, UserIcon } from "@/components/icons";
-import { CertificadoView, CSS_IMPRESSAO_CERTIFICADO } from "@/components/CertificadoView";
+import { CertificadoView, VersoCertificado, ImpressaoCertificado, CSS_IMPRESSAO_CERTIFICADO } from "@/components/CertificadoView";
 
 // selo de situação com ícone (o Pilula compartilhado fica como está, porque outras telas usam)
 function RelogioIcon({ className = "h-3.5 w-3.5" }: { className?: string }) {
@@ -27,7 +27,7 @@ const TH = "inline-flex items-center gap-1.5";
 type Formacao = { nome: string; relatorio: boolean; lista: boolean };
 type Coord = {
   user_id: string; nome: string; email?: string; municipio: string; formacoes: Formacao[]; concluidas: number; total: number;
-  pode_liberar: boolean; liberado: boolean; carga_horaria: number; edicao?: string | null; data_conclusao?: string | null;
+  pode_liberar: boolean; liberado: boolean; carga_horaria: number; periodo?: string | null; edicao?: string | null; data_conclusao?: string | null;
 };
 
 // Administrador (todos os coordenadores) e Apoiador de Relatórios (só os dos municípios dele; o servidor filtra)
@@ -186,7 +186,11 @@ function Certificados({ somenteMeusMunicipios }: { somenteMeusMunicipios: boolea
               <button type="button" onClick={() => window.print()} className="rounded-lg bg-brand px-4 py-2 text-sm font-bold text-white hover:bg-brand-dark">Baixar / imprimir (PDF)</button>
               <button type="button" onClick={() => setAberto(null)} className="rounded-lg border border-black/10 px-4 py-2 text-sm font-semibold">Fechar</button>
             </div>
-            <CertificadoView dados={aberto} />
+            <div className="space-y-3">
+              <CertificadoView dados={aberto} />
+              <VersoCertificado />
+            </div>
+            <ImpressaoCertificado dados={aberto} />
           </div>
         </div>
       )}

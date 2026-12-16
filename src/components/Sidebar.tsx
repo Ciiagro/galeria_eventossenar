@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabaseBrowserClient";
 import { esquecerPerfilSalvo, usePerfil } from "@/lib/usePerfil";
-import { BellIcon, LogoutIcon, ImageIcon, MapPinIcon, ChevronDownIcon, FileTextIcon, CheckIcon, UserIcon, MegaphoneIcon, BuildingIcon } from "@/components/icons";
+import { BellIcon, LogoutIcon, ImageIcon, MapPinIcon, ChevronDownIcon, FileTextIcon, HeartIcon, CheckIcon, UserIcon, MegaphoneIcon, BuildingIcon } from "@/components/icons";
 import { montarLinks, linkAtivo, CORES_ICONES } from "@/lib/menu";
 import { apiGet, apiGetCache, ROTULO_PAPEL, Documento, ehDocumentoPdf } from "@/lib/api";
 import { FotoCoordenador } from "@/components/FotoCoordenador";
@@ -16,7 +16,7 @@ import { useCiclos } from "@/lib/ciclos";
 // uma cor para cada item do menu (a mesma do ícone; no item selecionado ela vira o destaque)
 
 // ícone de cada grupo do menu do administrador
-const ICONE_GRUPO: Record<string, (p: { className?: string }) => JSX.Element> = { "Adesão": FileTextIcon, "Acompanhamento": CheckIcon, "Coordenação": UserIcon, "Comunicação": MegaphoneIcon, "Cadastros": BuildingIcon };
+const ICONE_GRUPO: Record<string, (p: { className?: string }) => JSX.Element> = { "Adesão": FileTextIcon, "Acompanhamento": CheckIcon, "Coordenação": UserIcon, "Pesquisa de Satisfação": HeartIcon, "Comunicação": MegaphoneIcon, "Cadastros": BuildingIcon };
 
 // "Maria de Jesus" -> "MJ" · "maria@gmail.com" -> "M"
 function iniciais(texto?: string | null) {

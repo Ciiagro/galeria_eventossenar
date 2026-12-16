@@ -166,7 +166,7 @@ export default function DeclaracoesPage() {
           {documentos.map((d) => d.formacao === 0 ? (
             <Fragment key={`${d.professor.id}-0`}>
               <div className="folha-declaracao folha-cert">
-                <CertificadoView idImpressao={false} dados={{ nome: d.professor.nome, cpf: mascaraCpf(d.professor.cpf), municipio: perfil?.municipio_nome, carga_horaria: 32, periodo: periodoFormacoes }} />
+                <CertificadoView dados={{ nome: d.professor.nome, cpf: mascaraCpf(d.professor.cpf), municipio: perfil?.municipio_nome, carga_horaria: 32, periodo: periodoFormacoes }} />
               </div>
               <div className="folha-declaracao folha-cert"><VersoCertificado /></div>
             </Fragment>

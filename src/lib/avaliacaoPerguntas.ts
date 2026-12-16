@@ -7,6 +7,7 @@ export type Pergunta =
   | { id: string; tipo: "unica"; texto: string; opcoes: Opcao[] }
   | { id: string; tipo: "grade"; texto: string; itens: { id: string; rotulo: string }[]; escala: Opcao[] }
   | { id: string; tipo: "texto"; texto: string }
+  | { id: string; tipo: "multipla"; texto: string; opcoes: Opcao[]; exclusiva?: string } // exclusiva: opção que desmarca as outras
   | { id: string; tipo: "nota"; texto: string; de: number; ate: number; pontaMin: string; pontaMax: string };
 export type Bloco = { id: string; titulo: string; apresentacao?: string; perguntas: Pergunta[] };
 

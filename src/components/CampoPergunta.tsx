@@ -8,6 +8,7 @@ export type Respostas = Record<string, any>;
 export function respondida(p: Pergunta, r: Respostas) {
   const v = r[p.id];
   if (p.tipo === "grade") return p.itens.every((i) => v?.[i.id]);
+  if (p.tipo === "multipla") return Array.isArray(v) && v.length > 0;
   if (p.tipo === "texto") return typeof v === "string" && v.trim().length > 0;
   return v !== undefined && v !== null && v !== "";
 }
@@ -24,6 +25,25 @@ export function CampoPergunta({ p, numero, respostas, onChange, falta, somenteLe
               <span className="text-sm">{o.rotulo}</span>
             </label>
           ))}
+        </div>
+      )}
+      {p.tipo === "multipla" && (
+        <div className="clear-both mt-2 space-y-1.5">
+          <p className="text-xs text-brand-dark/60">Marque todas as opções aplicáveis.</p>
+          {p.opcoes.map((o) => {
+            const marcadas: string[] = respostas[p.id] ?? [];
+            const alternar = () => {
+              const novas = marcadas.includes(o.valor) ? marcadas.filter((x) => x !== o.valor)
+                : o.valor === p.exclusiva ? [o.valor] : [...marcadas.filter((x) => x !== p.exclusiva), o.valor];
+              onChange({ ...respostas, [p.id]: novas });
+            };
+            return (
+              <label key={o.valor} className="flex cursor-pointer items-start gap-3 rounded-lg px-2 py-2.5 hover:bg-black/[0.03] sm:py-1.5">
+                <input type="checkbox" checked={marcadas.includes(o.valor)} onChange={alternar} className="mt-0.5 h-5 w-5 shrink-0 accent-[#1f6b3a] sm:mt-1 sm:h-4 sm:w-4" />
+                <span className="text-sm">{o.rotulo}</span>
+              </label>
+            );
+          })}
         </div>
       )}
       {p.tipo === "grade" && (

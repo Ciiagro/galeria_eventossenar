@@ -1,5 +1,7 @@
 "use client";
 
+import { createPortal } from "react-dom";
+
 export type DadosCertificado = { nome?: string; cpf?: string | null; periodo?: string | null; municipio?: string | null; edicao?: string | null; carga_horaria?: number; data_conclusao?: string | null; codigo?: string };
 
 export function dataExtenso(iso?: string | null) {
@@ -7,23 +9,22 @@ export function dataExtenso(iso?: string | null) {
   return d.toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" });
 }
 
-// CSS de impressão: ao imprimir só o certificado aparece, em A4 paisagem (use "Salvar como PDF").
-export const CSS_IMPRESSAO_CERTIFICADO = `@media print{@page{size:A4 landscape;margin:0}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body *{visibility:hidden}#certificado-impressao,#certificado-impressao *{visibility:visible}#certificado-impressao{position:fixed;inset:0;width:100vw;height:100vh;max-width:none!important;border-radius:0!important;box-shadow:none!important;border:0!important}}`;
+// CSS de impressão: imprime só o certificado (frente e verso), em A4 paisagem (use "Salvar como PDF").
+export const CSS_IMPRESSAO_CERTIFICADO = `#certificado-impressao{display:none}@media print{@page{size:A4 landscape;margin:0}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body>#certificado-impressao{display:block}body:has(>#certificado-impressao)>*:not(#certificado-impressao){display:none!important}html,body{background:#fff!important}#certificado-impressao .folha-pdf{width:297mm;height:209mm;overflow:hidden;break-after:page}#certificado-impressao .folha-pdf:last-child{break-after:auto}#certificado-impressao .folha-pdf>div{max-width:none!important;width:297mm!important;height:209mm!important;aspect-ratio:auto!important;box-shadow:none!important}}`;
 
 const TEXTO_PROJETO = "Projeto Valores: Formação Municipal dos Coordenadores e dos Professores";
 
 // Certificado no modelo do SENAR (moldura verde, texto corrido e duas assinaturas).
-// `idImpressao` só é usado no certificado do coordenador (a impressão dele esconde o resto da página).
-export function CertificadoView({ dados, idImpressao = true }: { dados: DadosCertificado; idImpressao?: boolean }) {
+export function CertificadoView({ dados }: { dados: DadosCertificado }) {
   const cidade = dados.municipio || "";
   return (
-    <div id={idImpressao ? "certificado-impressao" : undefined} className="relative mx-auto aspect-[297/210] w-full max-w-5xl overflow-hidden bg-white text-center shadow-md [container-type:inline-size]">
+    <div className="relative mx-auto aspect-[297/210] w-full max-w-5xl overflow-hidden bg-white text-center shadow-md [container-type:inline-size]">
       <div className="h-full w-full border-[2.2cqw] border-solid border-[#1a6128]">
         <div className="h-full w-full border-[0.7cqw] border-solid border-[#a8bfa2]">
         <div className="relative flex h-full w-full flex-col items-center justify-between bg-white px-[6%] py-[3.5%] text-black">
           <div className="flex w-full items-start justify-start">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/logo-valores-termo.png" alt="Projeto Valores" className="h-[9cqw] w-auto" />
+            <img src="/logo-senar-termo.png" alt="SENAR" className="h-[8cqw] w-auto" />
           </div>
 
           <div className="w-full">
@@ -57,34 +58,38 @@ export function CertificadoView({ dados, idImpressao = true }: { dados: DadosCer
   );
 }
 
+// Cópia só para impressão: frente e verso, direto no <body>.
+export function ImpressaoCertificado({ dados }: { dados: DadosCertificado }) {
+  return createPortal(
+    <div id="certificado-impressao">
+      <div className="folha-pdf"><CertificadoView dados={dados} /></div>
+      <div className="folha-pdf"><VersoCertificado carga={dados.carga_horaria ?? 32} /></div>
+    </div>,
+    document.body,
+  );
+}
+
 // Verso do certificado (conteúdo da formação), como no modelo.
 export function VersoCertificado({ carga = 32 }: { carga?: number }) {
   const conteudo = ["Fundamentos do Projeto;", "Importância da primeira infância;", "Valores humanos universais;", "Ações pedagógicas com base nos valores humanos universais;", "Gestão do Projeto-Portfólio;", "Quem é você? Ser humano é fruto de suas escolhas;", "Necessidades humanas / Dimensão humana;", "Educere e Educare;", "Professora na educação infantil Portfólio."];
   const celula = "border border-black px-[1.4cqw] py-[1cqw]";
+  // O tamanho do texto fica no div de dentro: no próprio "container" o cqw seguiria a largura da tela (letra gigante).
   return (
-    <div className="relative mx-auto aspect-[297/210] w-full max-w-5xl bg-white p-[1.5%] font-serif text-[1.5cqw] text-black [container-type:inline-size]">
-      <table className="w-full border-collapse text-left">
-        <tbody>
-          <tr><td colSpan={3} className={celula}><b>COLABORADORES:</b> FAEC/SENAR/SINRURAL</td></tr>
-          <tr><td colSpan={3} className={celula}><b>TIPO DE PROGRAMAÇÃO:</b> TREINAMENTO</td></tr>
-          <tr><td className={`${celula} font-bold`}>Conteúdo</td><td className={`${celula} w-[18%] text-center font-bold`}>Carga Horária</td><td className={`${celula} w-[28%] text-center font-bold`}>Instrutores</td></tr>
-          <tr>
-            <td className={`${celula} h-[34cqw] align-top`}>{conteudo.map((c) => <div key={c}>{c}</div>)}</td>
-            <td className={`${celula} text-center align-top`}>{carga}</td>
-            <td className={`${celula} align-top`}>Maria Zilma da Silva Teófilo</td>
-          </tr>
-        </tbody>
-      </table>
-      <table className="w-full border-collapse border-t-0 text-center">
-        <tbody>
-          <tr>
-            <td className={`${celula} w-[20%]`}><b>N° Registro</b></td>
-            <td className={`${celula} w-[18%]`}><b>N° Livro</b></td>
-            <td className={`${celula} w-[17%]`}><b>N° Página</b></td>
-            <td className={celula}><b>Nome do responsável pelo registro</b><br />João Victor Cavalcanti Luna</td>
-          </tr>
-        </tbody>
-      </table>
+    <div className="relative mx-auto aspect-[297/210] w-full max-w-5xl overflow-hidden bg-white [container-type:inline-size]">
+      <div className="p-[1.5cqw] font-serif text-[1.5cqw] text-black">
+        <table className="w-full border-collapse text-left">
+          <tbody>
+            <tr><td colSpan={3} className={celula}><b>COLABORADORES:</b> FAEC/SENAR/SINRURAL</td></tr>
+            <tr><td colSpan={3} className={celula}><b>TIPO DE PROGRAMAÇÃO:</b> TREINAMENTO</td></tr>
+            <tr><td className={`${celula} font-bold`}>Conteúdo</td><td className={`${celula} w-[18%] text-center font-bold`}>Carga Horária</td><td className={`${celula} w-[28%] text-center font-bold`}>Instrutores</td></tr>
+            <tr>
+              <td className={`${celula} h-[34cqw] align-top`}>{conteudo.map((c) => <div key={c}>{c}</div>)}</td>
+              <td className={`${celula} text-center align-top`}>{carga}</td>
+              <td className={`${celula} align-top`}>Maria Zilma da Silva Teófilo</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

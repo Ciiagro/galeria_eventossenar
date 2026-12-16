@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { CertificadoView, VersoCertificado } from "@/components/CertificadoView";
 import { API_BASE } from "@/lib/api";
 import { mascaraCpf } from "@/lib/mascaras";
 
@@ -12,6 +13,11 @@ type Registro = {
 type Doc = { r: Registro; formacao: number }; // formacao 0 = certificado
 
 const dataBr = (d: string | null | undefined) => (d ? d.split("-").reverse().join("/") : "");
+// período do certificado: da primeira à última formação
+const periodoDe = (r: Registro) => {
+  const d = [1, 2, 3, 4].map((n) => r.datas_todas[String(n)]).filter((x): x is string => Boolean(x)).sort();
+  return d.length ? `${dataBr(d[0])} a ${dataBr(d[d.length - 1])}` : undefined;
+};
 const BOTAO = "rounded-lg bg-[#0B8F6A] px-4 py-2 text-sm font-bold text-white disabled:opacity-60";
 
 // Desenho: livro aberto com três pessoinhas e raios de sol (formação concluída)
@@ -41,6 +47,10 @@ const IMPRESSAO = `
   .folha-declaracao h1 { margin: 0; font-size: 26px; text-transform: uppercase; letter-spacing: 1px; }
   .folha-declaracao p { margin: 0; font-size: 16px; line-height: 1.8; }
   .folha-declaracao .assinatura { border-top: 1px solid #14352a; padding-top: 2mm; min-width: 90mm; font-size: 13px; }
+  .folha-declaracao.folha-cert { display: block; border: 0; padding: 0; break-after: page; }
+  .folha-declaracao.folha-cert:last-of-type { break-after: auto; }
+  .folha-declaracao.folha-cert::before { display: none; }
+  .folha-cert > div { max-width: none !important; width: 297mm !important; height: 209mm !important; aspect-ratio: auto !important; box-shadow: none !important; }
 }
 `;
 
@@ -148,7 +158,16 @@ export default function DeclaracaoPublicaPage() {
         </svg>
       </footer>
 
-      {doc && createPortal(
+      {doc && doc.formacao === 0 && createPortal(
+        <>
+          <div className="folha-declaracao folha-cert">
+            <CertificadoView dados={{ nome: doc.r.nome, cpf: mascaraCpf(doc.r.cpf), municipio: doc.r.municipio, carga_horaria: 32, periodo: periodoDe(doc.r) }} />
+          </div>
+          <div className="folha-declaracao folha-cert"><VersoCertificado /></div>
+        </>,
+        document.body,
+      )}
+      {doc && doc.formacao !== 0 && createPortal(
         <div className="folha-declaracao">
           <div className="logos">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -156,13 +175,11 @@ export default function DeclaracaoPublicaPage() {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/logo-senar-termo.png" alt="Senar" />
           </div>
-          <h1>{doc.formacao ? "Declaração de Participação" : "Certificado"}</h1>
+          <h1>Declaração de Participação</h1>
           <p>
-            {doc.formacao ? "Declaramos que " : "Certificamos que "}
+            Declaramos que{" "}
             <b>{doc.r.nome}</b>, CPF {mascaraCpf(doc.r.cpf)}, da escola {doc.r.escola}, no município de {doc.r.municipio}, participou{" "}
-            {doc.formacao
-              ? <>da <b>{doc.formacao}ª Formação</b> do Projeto Valores, realizada em {dataBr(doc.r.datas[String(doc.formacao)])}.</>
-              : <>das <b>4 formações</b> do Projeto Valores, realizadas em {[1, 2, 3, 4].map((n) => dataBr(doc.r.datas_todas[String(n)])).join(", ")}.</>}
+            da <b>{doc.formacao}ª Formação</b> do Projeto Valores, realizada em {dataBr(doc.r.datas[String(doc.formacao)])}.
           </p>
           <div className="assinatura">Coordenação do Projeto Valores</div>
         </div>,

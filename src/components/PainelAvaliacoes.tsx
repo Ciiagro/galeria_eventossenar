@@ -86,6 +86,28 @@ function PerguntaGrade({ p, linhas }: { p: Extract<Pergunta, { tipo: "grade" }>;
   );
 }
 
+// várias marcações: uma barra por opção, com a porcentagem sobre o total de respostas
+function PerguntaMultipla({ p, linhas }: { p: Extract<Pergunta, { tipo: "multipla" }>; linhas: Linha[] }) {
+  const total = linhas.length;
+  const itens = p.opcoes.map((o) => ({ rotulo: o.rotulo, n: linhas.filter((l) => (l.respostas[p.id] ?? []).includes(o.valor)).length })).sort((a, b) => b.n - a.n);
+  return (
+    <div className="flex h-full flex-col rounded-xl border border-black/5 bg-white p-4">
+      <p className="text-sm font-bold leading-snug text-brand-dark">{p.texto}</p>
+      <ul className="mt-4 flex-1 space-y-3.5">
+        {itens.map((x) => (
+          <li key={x.rotulo}>
+            <div className="flex items-start justify-between gap-3 text-sm">
+              <span className="font-semibold leading-snug text-brand-dark">{x.rotulo}</span>
+              <span className="shrink-0 rounded-md bg-[#E3F4EA] px-1.5 py-0.5 text-xs font-bold text-[#17613B]">{pct(x.n, total)}% · {x.n}</span>
+            </div>
+            <div className="mt-1.5 h-3 overflow-hidden rounded-full bg-black/[0.07]"><div className="h-full rounded-full" style={{ width: `${pct(x.n, total)}%`, background: VERDE }} /></div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function PerguntaNota({ p, linhas }: { p: Extract<Pergunta, { tipo: "nota" }>; linhas: Linha[] }) {
   const valores = Array.from({ length: p.ate - p.de + 1 }, (_, i) => p.de + i);
   const cont = valores.map((v) => linhas.filter((l) => Number(l.respostas[p.id]) === v && l.respostas[p.id] !== undefined).length);
@@ -229,9 +251,29 @@ function corNotaChip(v: unknown) {
   return n >= 8 ? "bg-[#E3F4EA] text-[#17613B]" : n >= 6 ? "bg-[#FFF3CC] text-[#7A5A00]" : "bg-[#FCE4E2] text-[#A32A22]";
 }
 
-type Props = { blocos: Bloco[]; endpoint: string; titulo: string; descricao: string; chaveNota: string; arquivoCsv: string; familias?: boolean };
+// Link do formulário, para o administrador copiar e enviar
+function LinkFormulario({ caminho, pdf, aviso }: { caminho: string; pdf: string; aviso?: string }) {
+  const [url, setUrl] = useState(caminho);
+  const [copiado, setCopiado] = useState(false);
+  useEffect(() => { setUrl(window.location.origin + caminho); }, [caminho]);
+  async function copiar() {
+    try { await navigator.clipboard.writeText(url); setCopiado(true); setTimeout(() => setCopiado(false), 2000); } catch { /* sem permissão: o link continua visível para copiar à mão */ }
+  }
+  return (
+    <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-brand/20 bg-brand/5 px-4 py-3 text-sm">
+      <span className="font-bold text-brand-dark">Link do formulário:</span>
+      <a href={url} target="_blank" rel="noreferrer" className="break-all font-semibold text-brand underline">{url}</a>
+      <button type="button" onClick={copiar} className="rounded-lg bg-brand px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-dark">{copiado ? "Copiado!" : "Copiar link"}</button>
+      <a href={pdf} target="_blank" rel="noreferrer" className="rounded-lg border border-brand/30 bg-white px-3 py-1.5 text-xs font-bold text-brand hover:bg-brand/5">Ver perguntas (PDF)</a>
+      {aviso && <span className="text-xs text-brand-dark/60">{aviso}</span>}
+    </div>
+  );
+}
 
-export function PainelAvaliacoes({ blocos, endpoint, titulo, descricao, chaveNota, arquivoCsv, familias = false }: Props) {
+type Props = { blocos: Bloco[]; endpoint: string; titulo: string; descricao: string; chaveNota: string; arquivoCsv: string; familias?: boolean; professores?: boolean };
+
+export function PainelAvaliacoes({ blocos, endpoint, titulo, descricao, chaveNota, arquivoCsv, familias: soFamilias = false, professores = false }: Props) {
+  const familias = soFamilias || professores; // os dois são formulários públicos, sem nome: a lista é por escola
   const todas = useMemo(() => blocos.flatMap((b) => b.perguntas), [blocos]);
   const [linhas, setLinhas] = useState<Linha[]>([]);
   const [carregando, setCarregando] = useState(true);
@@ -258,7 +300,7 @@ export function PainelAvaliacoes({ blocos, endpoint, titulo, descricao, chaveNot
   function exportar() {
     const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""').replace(/\r?\n/g, " ")}"`;
     const cab = ["Município", "Escola", "Coordenador", ...todas.flatMap((p) => p.tipo === "grade" ? p.itens.map((i) => `${p.texto} — ${i.rotulo}`) : [p.texto])];
-    const corpo = visiveis.map((l) => [l.municipio, l.escola, l.coordenador, ...todas.flatMap((p) => p.tipo === "grade" ? p.itens.map((i) => rotuloOpcao(p, l.respostas[p.id]?.[i.id] ?? "")) : [p.tipo === "unica" ? rotuloOpcao(p, l.respostas[p.id] ?? "") : l.respostas[p.id] ?? ""])]);
+    const corpo = visiveis.map((l) => [l.municipio, l.escola, l.coordenador, ...todas.flatMap((p) => p.tipo === "grade" ? p.itens.map((i) => rotuloOpcao(p, l.respostas[p.id]?.[i.id] ?? "")) : [p.tipo === "multipla" ? (l.respostas[p.id] ?? []).map((v: string) => p.opcoes.find((o) => o.valor === v)?.rotulo ?? v).join(", ") : p.tipo === "unica" ? rotuloOpcao(p, l.respostas[p.id] ?? "") : l.respostas[p.id] ?? ""])]);
     const csv = "﻿" + [cab, ...corpo].map((r) => r.map(esc).join(";")).join("\r\n");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
@@ -270,6 +312,7 @@ export function PainelAvaliacoes({ blocos, endpoint, titulo, descricao, chaveNot
     <div className="max-w-[112.5rem] p-4 sm:p-8">
       <div className="rounded-2xl border border-black/5 bg-white p-4 shadow-sm sm:p-5">
         <TituloPagina descricao={descricao} acao={<Indicador valor={visiveis.length} rotulo={familias ? "respostas" : "avaliações"} />}>{titulo}</TituloPagina>
+        <LinkFormulario caminho={professores ? "/professores" : soFamilias ? "/familias" : "/avaliacao"} pdf={`/questionarios/questionario-${professores ? "professores" : soFamilias ? "familias" : "coordenadores"}.pdf`} aviso={familias ? "Abre sem login." : "O coordenador precisa entrar com o login dele."} />
 
         {carregando ? null : erro ? <p className="mt-4 text-sm text-red-700">{erro}</p> : linhas.length === 0 ? (
           <p className="mt-4 rounded-xl border border-dashed border-black/10 p-6 text-center text-sm text-brand-dark/70">Nenhuma avaliação enviada ainda.</p>
@@ -290,14 +333,14 @@ export function PainelAvaliacoes({ blocos, endpoint, titulo, descricao, chaveNot
                 <option value="">Todos os municípios</option>
                 {municipios.map((m) => <option key={m} value={m}>{m}</option>)}
               </select>
-              <div className="flex flex-wrap gap-2"><a href={familias ? "/questionarios/questionario-familias.pdf" : "/questionarios/questionario-coordenadores.pdf"} target="_blank" rel="noreferrer" className="rounded-lg border border-brand/30 bg-white px-4 py-2.5 text-sm font-bold text-brand hover:bg-brand/5">Ver perguntas (PDF)</a><button type="button" onClick={exportar} className="rounded-lg bg-brand px-4 py-2.5 text-sm font-bold text-white hover:bg-brand-dark">Exportar para planilha</button></div>
+              <div className="flex flex-wrap gap-2"><button type="button" onClick={exportar} className="rounded-lg bg-brand px-4 py-2.5 text-sm font-bold text-white hover:bg-brand-dark">Exportar para planilha</button></div>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-3">
               {[
-                { cor: "#4F5BD5", Icone: BuildingIcon, valor: String(visiveis.length), rotulo: familias ? "famílias responderam" : "escolas avaliadas", extra: null as number | null },
+                { cor: "#4F5BD5", Icone: BuildingIcon, valor: String(visiveis.length), rotulo: professores ? "professores responderam" : familias ? "famílias responderam" : "escolas avaliadas", extra: null as number | null },
                 { cor: "#14909E", Icone: MapPinIcon, valor: String(new Set(visiveis.map((l) => l.municipio)).size), rotulo: "municípios com avaliação", extra: null },
-                { cor: notas.length && Number(media.replace(",", ".")) < 5 ? "#E0702B" : "#2F9E62", Icone: HeartIcon, valor: media, rotulo: familias ? "importância da continuidade do projeto" : "nota média para continuar o projeto", extra: notas.length ? Number(media.replace(",", ".")) : null },
+                { cor: notas.length && Number(media.replace(",", ".")) < 5 ? "#E0702B" : "#2F9E62", Icone: HeartIcon, valor: media, rotulo: professores ? "contribuição para o desenvolvimento das crianças" : familias ? "importância da continuidade do projeto" : "nota média para continuar o projeto", extra: notas.length ? Number(media.replace(",", ".")) : null },
               ].map((c) => (
                 <div key={c.rotulo} className="relative overflow-hidden rounded-2xl border border-black/5 bg-white p-4 shadow-sm">
                   <span className="absolute inset-y-0 left-0 w-1.5" style={{ background: c.cor }} aria-hidden />
@@ -339,7 +382,7 @@ export function PainelAvaliacoes({ blocos, endpoint, titulo, descricao, chaveNot
                   <div className="overflow-x-auto rounded-xl border border-black/5">
                     <table className="w-full text-sm">
                       <thead className="bg-[color-mix(in_srgb,var(--tab-cor,#1E4632)_68%,black)] text-left text-xs font-bold uppercase tracking-wide text-white">
-                        <tr><th className="px-4 py-3">Escola</th><th className="px-4 py-3">Município</th><th className="px-4 py-3">Famílias que responderam</th><th className="px-4 py-3">Importância da continuidade</th><th className="px-4 py-3" /></tr>
+                        <tr><th className="px-4 py-3">Escola</th><th className="px-4 py-3">Município</th><th className="px-4 py-3">{professores ? "Professores" : "Famílias"} que responderam</th><th className="px-4 py-3">{professores ? "Contribuição do projeto" : "Importância da continuidade"}</th><th className="px-4 py-3" /></tr>
                       </thead>
                       <tbody className="divide-y divide-black/5">
                         {daPagina.map((g) => (
@@ -405,7 +448,7 @@ export function PainelAvaliacoes({ blocos, endpoint, titulo, descricao, chaveNot
                     </div>
                   ) : (
                     <div key={gi} className="grid items-stretch gap-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 24rem), 1fr))" }}>
-                      {g.itens.map((p) => (p.tipo === "unica" ? <PerguntaUnica key={p.id} p={p} linhas={visiveis} /> : p.tipo === "nota" ? <PerguntaNota key={p.id} p={p} linhas={visiveis} /> : null))}
+                      {g.itens.map((p) => (p.tipo === "unica" ? <PerguntaUnica key={p.id} p={p} linhas={visiveis} /> : p.tipo === "multipla" ? <PerguntaMultipla key={p.id} p={p} linhas={visiveis} /> : p.tipo === "nota" ? <PerguntaNota key={p.id} p={p} linhas={visiveis} /> : null))}
                     </div>
                   ),
                 )}

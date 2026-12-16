@@ -9,7 +9,7 @@ import { FundoSistema } from "@/components/FundoSistema";
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const semSidebar = pathname?.startsWith("/galeria") || pathname === "/login" || pathname === "/redefinir-senha" || pathname === "/adesao" || pathname === "/adesao/termo" || pathname === "/assinar" || pathname === "/familias" || pathname === "/declaracao" || pathname === "/privacidade" || pathname === "/admin/equipe/documento" || pathname?.startsWith("/admin/termo-adesao/");
+  const semSidebar = pathname?.startsWith("/galeria") || pathname === "/login" || pathname === "/redefinir-senha" || pathname === "/adesao" || pathname === "/adesao/termo" || pathname === "/assinar" || pathname === "/familias" || pathname === "/professores" || pathname === "/declaracao" || pathname === "/privacidade" || pathname === "/admin/equipe/documento" || pathname?.startsWith("/admin/termo-adesao/");
 
   // páginas públicas sem menu lateral: a política de privacidade fica no rodapé, centralizada
   // (login e famílias já trazem o link no próprio formulário; documentos de impressão não têm rodapé)

@@ -6,7 +6,7 @@ import { TituloPagina } from "@/components/TituloPagina";
 import { usePerfil } from "@/lib/usePerfil";
 import { apiGet } from "@/lib/api";
 import { BookOpenIcon, CheckIcon, LockIcon, UserIcon } from "@/components/icons";
-import { CertificadoView, CSS_IMPRESSAO_CERTIFICADO } from "@/components/CertificadoView";
+import { CertificadoView, VersoCertificado, ImpressaoCertificado, CSS_IMPRESSAO_CERTIFICADO } from "@/components/CertificadoView";
 
 // medalha verde com troféu dourado (selo de progresso)
 const Medalha = ({ className = "h-16 w-16" }: { className?: string }) => (
@@ -33,7 +33,7 @@ const ICONES_FORMACAO = [BookOpenIcon, UserIcon, Grafico, Video];
 type Formacao = { nome: string; relatorio: boolean; lista: boolean; validada?: boolean };
 type Certificado = {
   sem_edicao?: boolean; liberado?: boolean; formacoes_ok?: boolean; portfolio_ok?: boolean; concluidas?: number; total?: number; formacoes?: Formacao[];
-  carga_horaria?: number; codigo?: string; nome?: string; municipio?: string | null; edicao?: string | null; data_conclusao?: string | null;
+  carga_horaria?: number; codigo?: string; periodo?: string | null; nome?: string; municipio?: string | null; edicao?: string | null; data_conclusao?: string | null;
 };
 
 const CSS_DECL = `
@@ -48,6 +48,7 @@ const CSS_DECL = `
   .folha-decl-coord h1 { margin: 0; font-size: 26px; text-transform: uppercase; letter-spacing: 1px; }
   .folha-decl-coord p { margin: 0; font-size: 16px; line-height: 1.8; }
   .folha-decl-coord .assinatura { border-top: 1px solid #14352a; padding-top: 2mm; min-width: 90mm; font-size: 13px; }
+  body:has(> .folha-decl-coord) > *:not(.folha-decl-coord) { display: none !important; }
 }
 `;
 const dataBr = (d: string | null | undefined) => (d ? d.split("-").reverse().join("/") : "");
@@ -177,9 +178,11 @@ export default function CertificadoPage() {
               <>
                 {verCertificado && (
                   <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-black/60 p-4" onClick={() => setVerCertificado(false)}>
-                    <div className="w-full" style={{ maxWidth: "min(72rem, calc((100vh - 6.5rem) * 297 / 210))" }} onClick={(e) => e.stopPropagation()}>
+                    <div className="min-h-0 w-full space-y-3 overflow-auto" style={{ maxWidth: "min(72rem, calc((100vh - 6.5rem) * 297 / 210))" }} onClick={(e) => e.stopPropagation()}>
                       <CertificadoView dados={dados ?? {}} />
+                      <VersoCertificado />
                     </div>
+                    <ImpressaoCertificado dados={dados ?? {}} />
                     <div className="flex gap-3" onClick={(e) => e.stopPropagation()}>
                       <button type="button" onClick={() => window.print()} className="rounded-lg bg-brand px-5 py-2.5 text-sm font-bold text-white hover:bg-brand-dark">Baixar / imprimir (PDF)</button>
                       <button type="button" onClick={() => setVerCertificado(false)} className="rounded-lg bg-white px-5 py-2.5 text-sm font-bold text-brand-dark hover:bg-slate-100">Fechar</button>
