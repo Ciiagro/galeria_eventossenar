@@ -33,6 +33,7 @@ load_dotenv()
 from lib.supabase_client import get_client, get_client_as_user, get_user_from_jwt
 from lib.drive_client import upload_arquivo_privado, baixar_arquivo, apagar_arquivo, get_drive_service, upload_file, create_municipio_folder, get_or_create_subfolder, iniciar_upload_resumavel, enviar_pedaco_resumavel, liberar_link_publico, baixar_miniatura
 from lib.video_compress import comprimir_video_se_necessario
+from lib.drive_organizar import caminho_do_documento, mover_para
 from lib.email_client import enviar_email, email_configurado, montar_convite, montar_codigo, montar_concluido, montar_comunicado, url_base, montar_compromisso_assinado, montar_convite_compromisso, montar_redefinicao_senha
 from lib.termo_pdf import gerar_pdf_termo
 from lib.termo_compromisso import montar_texto as montar_texto_compromisso, hash_texto as hash_texto_compromisso, gerar_pdf_compromisso
@@ -2254,6 +2255,15 @@ def criar_documento():
         if len(escolas_ids) > 1:
             payload["escolas_ids"] = escolas_ids
         created = db.table("documentos").insert(payload).execute().data
+        # arruma o arquivo no Drive: <Município>/<Escola>/Relatórios ou Ações Pedagógicas
+        if payload.get("drive_file_id"):
+            try:
+                admin_db, service = get_client(), get_drive_service()
+                pasta_municipio = garantir_pasta_municipio(admin_db, payload["municipio_id"], service)
+                doc_drive = {**payload, "escolas_ids": escolas_ids}
+                mover_para(service, payload["drive_file_id"], pasta_municipio, caminho_do_documento(admin_db, doc_drive))
+            except Exception as drive_error:  # noqa: BLE001 - o envio vale mesmo se a arrumação falhar
+                print(f"[drive] Não consegui organizar o arquivo: {drive_error}")
         # Documento (PDF) fica pendente: só vale como validado depois que o administrador valida
         _municipios_cache.clear()
         _CACHE_RESUMO.clear()

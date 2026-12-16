@@ -41,3 +41,6 @@ api/upload-pedaco.py
 api/validar.py
 *.bak_*
 sql/_zerar_*
+.env.drive_novo
+copia_drive_mapa.json
+.env.conta_antiga
