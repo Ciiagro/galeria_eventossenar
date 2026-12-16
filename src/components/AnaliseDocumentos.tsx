@@ -13,6 +13,7 @@ import { usePerfil } from "@/lib/usePerfil";
 import { normalizarLink } from "@/lib/linkIncorporavel";
 import PreviewLink from "@/components/PreviewLink";
 import { AnaliseBadge } from "@/components/AnaliseBadge";
+import { LembretePendencias } from "@/components/LembretePendencias";
 import { AlertIcon, CalendarIcon, CheckIcon, FileTextIcon, FolderIcon, MapPinIcon, UserIcon, XIcon } from "@/components/icons";
 import { EscolaIcon, Info, Miniatura, SeloPrazo } from "@/components/DocumentoUI";
 import { Abas, BarraFiltros, CampoBusca, CLASSE_SELECT, SeletorOrdem } from "@/components/Filtros";
@@ -51,6 +52,7 @@ export default function AnalisePage({ fixo }: { fixo: "acao" | "documento" }) {
 }
 
 function FilaAnalise({ fixo }: { fixo: "acao" | "documento" }) {
+  const { perfil } = usePerfil();
   const [documentos, setDocumentos] = useState<Documento[] | null>(null);
   const [municipios, setMunicipios] = useState<Municipio[]>([]);
   const [erro, setErro] = useState<string | null>(null);
@@ -208,6 +210,7 @@ function FilaAnalise({ fixo }: { fixo: "acao" | "documento" }) {
           descricao={fixo === "documento" ? "Confira os relatórios e escreva suas observações: o administrador faz a validação final com a sua análise." : "Confira os registros das ações pedagógicas (imagens e vídeos) e escreva suas observações: o administrador faz a validação final com a sua análise."}
           acao={<Indicador valor={totalParaAnalisar} rotulo="para analisar" alerta={totalParaAnalisar > 0} />}
         >{fixo === "documento" ? "Relatórios" : "Ações Pedagógicas"}</TituloPagina>
+        {fixo === "documento" && perfil?.role === "apoiador_relatorios" && <div className="mt-3 flex justify-end"><LembretePendencias /></div>}
 
         {erro && <div className="mt-4 rounded-lg bg-status-pendente/10 px-4 py-3 text-sm text-status-pendente" role="alert">{erro}</div>}
 

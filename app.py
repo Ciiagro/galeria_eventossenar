@@ -1169,7 +1169,9 @@ def entregas_por_municipio():
         return jsonify({"error": "Não autenticado"}), 401
     user, jwt = auth
     if not require_admin(jwt, user):
-        return jsonify({"error": "Apenas administradores."}), 403
+        # o Apoiador de Relatórios só usa esta regra pelo lembrete (que filtra os municípios dele)
+        if not (request.path == "/api/admin/lembretes" and _alcance_certificados(user, jwt)[0]):
+            return jsonify({"error": "Apenas administradores."}), 403
     chave_entregas = f"entregas:{request.args.get('ciclo_id', '')}"
     em_cache = _CACHE_RESUMO.get(chave_entregas)
     if em_cache and time.time() - em_cache[0] < RESUMO_CACHE_TTL:
@@ -1293,6 +1295,9 @@ def lembretes_de_entregas():
         return resposta
     try:
         itens = _pendencias_atrasadas(get_client(), resposta.get_json())
+        meus = _alcance_certificados(*require_user())[1]  # None = administrador (todos)
+        if meus is not None:
+            itens = [i for i in itens if int(i["municipio_id"]) in meus]
         if request.method == "GET":
             exemplo = None
             if itens:
