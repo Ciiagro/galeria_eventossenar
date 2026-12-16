@@ -16,7 +16,7 @@ export const MATERIAL_INSTRUCIONAL: CategoriaMaterial[] = [
     titulo: "Apresentação do Projeto",
     descricao: "Apresentação para conhecer o projeto.",
     links: [
-      { titulo: "Apresentação do Projeto", url: "https://drive.google.com/file/d/1JymI9-wqgYOLJa3FYXagC5M3u2zmhwFU/view" },
+      { titulo: "Apresentação do Projeto", url: "https://drive.google.com/file/d/1ufgEgDi_u38sfCgME91Osr6TOxz_zp3J/view" },
     ],
   },
   {
@@ -24,10 +24,10 @@ export const MATERIAL_INSTRUCIONAL: CategoriaMaterial[] = [
     titulo: "Formação de Professores",
     descricao: "Materiais das quatro formações.",
     links: [
-      { titulo: "1ª Formação", url: "https://drive.google.com/file/d/1VpCxrMHweQJ-Rx1uqH-Xuzifld5pBhjQ/view" },
-      { titulo: "2ª Formação", url: "https://drive.google.com/file/d/12ndPEJwfBz23LGBrtzmKMcJEj55mJj3m/view" },
-      { titulo: "3ª Formação", url: "https://drive.google.com/file/d/1Nr67XAikiUaSu_zLP2GZTnsuYc0dxVAW/view" },
-      { titulo: "4ª Formação", url: "https://drive.google.com/file/d/1MRTphsMX9E6xQfXlZWuL_OhVUtS_wudD/view" },
+      { titulo: "1ª Formação", url: "https://drive.google.com/file/d/1Uf6Keo3k-51En0NFVheQ8DaCPl_DUwRH/view" },
+      { titulo: "2ª Formação", url: "https://drive.google.com/file/d/1MILsUoNDn-HTl56jibAIXvqRtrI2GCRM/view" },
+      { titulo: "3ª Formação", url: "https://drive.google.com/file/d/1ceRMjipLsHBFX-ckC4TcNsCjoEc3IxNh/view" },
+      { titulo: "4ª Formação", url: "https://drive.google.com/file/d/1L72F7aP1a7g3Bx3JCCbzuL-gY-IYC1JD/view" },
     ],
   },
   {
@@ -35,7 +35,7 @@ export const MATERIAL_INSTRUCIONAL: CategoriaMaterial[] = [
     titulo: "Guia do Professor",
     descricao: "Material de apoio ao professor.",
     links: [
-      { titulo: "Guia do Professor", url: "https://drive.google.com/file/d/1fE-8dWxLWLb_Far9bP3-WOrHqQGoLe8i/view" },
+      { titulo: "Guia do Professor", url: "https://drive.google.com/file/d/1-H_X1BG7o7XQdfcATjcbCDkOeSkjqBO-/view" },
     ],
   },
   {
@@ -43,7 +43,7 @@ export const MATERIAL_INSTRUCIONAL: CategoriaMaterial[] = [
     titulo: "Documento Norteador",
     descricao: "Documento de referência do projeto.",
     links: [
-      { titulo: "Documento Norteador", url: "https://drive.google.com/file/d/1XrxAEeqPx2qXt9E450W7r3tHHpkgY6Qw/view" },
+      { titulo: "Documento Norteador", url: "https://drive.google.com/file/d/1mM5NEkf-zepGDVr1wKMshBHlTVA9bP__/view" },
     ],
   },
 ];

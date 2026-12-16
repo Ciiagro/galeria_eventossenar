@@ -2901,7 +2901,7 @@ IDS_VIDEOS_PROJETO = {
     "1FaP6DR3nl9x4frkYf5gehAuFtWkRS63K",  # Russas
     "1jU0WqyiEE5gvuo8_-Cb_N-SaW0AZBKKX",  # Ubajara
     "1FaDvnq_BrrY8PvIHiXCuJ96Cw6iCVBfO",  # Maranguape
-    "17BmP5F-0i1GNIQkEAxvZnxDk9yT1Fv23",  # Viçosa do Ceará
+    "1khTcrNhjGheWnoOjcVYrmWEV8oc_4LnW",  # Viçosa do Ceará
     "191onjzFeDUvM9dcxKP6Srun7AZL_fIH_",  # Capacitação
 }
 
@@ -5861,7 +5861,7 @@ def familias_escolas():
         def calcular():
             db = get_client()
             ciclo_id = _ciclo_ativo_id(db)
-            return {"municipios": _escolas_do_programa(db, ciclo_id) if ciclo_id else []}
+            return {"edicao": ciclo_id, "municipios": _escolas_do_programa(db, ciclo_id) if ciclo_id else []}
         return jsonify(_em_cache("familias_escolas", 120, calcular))
     except Exception as e:  # noqa: BLE001
         return jsonify({"error": str(e)}), 500
@@ -5900,7 +5900,7 @@ def familias_enviar():
         ciclo_id = _ciclo_ativo_id(db)
         if not ciclo_id:
             return jsonify({"error": "Não há edição em andamento."}), 400
-        escolas = _em_cache("familias_escolas", 120, lambda: {"municipios": _escolas_do_programa(db, ciclo_id)})
+        escolas = _em_cache("familias_escolas", 120, lambda: {"edicao": ciclo_id, "municipios": _escolas_do_programa(db, ciclo_id)})
         municipio_id = next((m["id"] for m in escolas["municipios"] if any(e["id"] == escola_id for e in m["escolas"])), None)
         if municipio_id is None:
             return jsonify({"error": "Escola não encontrada no programa."}), 400
@@ -5956,7 +5956,7 @@ def professores_enviar():
         ciclo_id = _ciclo_ativo_id(db)
         if not ciclo_id:
             return jsonify({"error": "Não há edição em andamento."}), 400
-        escolas = _em_cache("familias_escolas", 120, lambda: {"municipios": _escolas_do_programa(db, ciclo_id)})
+        escolas = _em_cache("familias_escolas", 120, lambda: {"edicao": ciclo_id, "municipios": _escolas_do_programa(db, ciclo_id)})
         municipio_id = next((m["id"] for m in escolas["municipios"] if any(e["id"] == escola_id for e in m["escolas"])), None)
         if municipio_id is None:
             return jsonify({"error": "Escola não encontrada no programa."}), 400
@@ -6238,7 +6238,7 @@ def decisao_admin():
             return jsonify({"escolas": []})
         escolas = {}
         # a lista de escolas é a parte mais demorada: reaproveita a mesma dos formulários públicos (2 min)
-        for m in _em_cache("familias_escolas", 120, lambda: {"municipios": _escolas_do_programa(db, ciclo_id)})["municipios"]:
+        for m in _em_cache("familias_escolas", 120, lambda: {"edicao": ciclo_id, "municipios": _escolas_do_programa(db, ciclo_id)})["municipios"]:
             for e in m["escolas"]:
                 escolas[e["id"]] = {"escola_id": e["id"], "escola": e["nome"], "municipio": m["nome"], "coordenador": "", "coord": None, "familias": [], "professores": []}
         linhas = fetch_all(lambda: db.table("avaliacoes_coordenador").select("coordenador_id, escola_id, respostas, concluida_em").eq("ciclo_id", ciclo_id).not_.is_("concluida_em", "null").order("escola_id"))

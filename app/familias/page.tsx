@@ -23,15 +23,18 @@ export default function FamiliasPage() {
   const [enviando, setEnviando] = useState(false);
   const [enviado, setEnviado] = useState(false);
   const [jaRespondeu, setJaRespondeu] = useState(false); // este aparelho já enviou uma resposta
+  const [edicao, setEdicao] = useState("");
   const [isca, setIsca] = useState(""); // campo escondido: só robô preenche
 
   useEffect(() => {
-    try { if (window.localStorage.getItem("familias_respondeu")) setJaRespondeu(true); } catch { /* sem armazenamento: segue normal */ }
     fetch(API_BASE + "/api/publico/familias/escolas")
       .then((r) => r.json())
       .then((d) => {
         if (d.error) throw new Error(d.error);
         setMunicipios(d.municipios ?? []);
+        // o bloqueio vale só para a edição atual: na próxima, o mesmo aparelho responde de novo
+        setEdicao(String(d.edicao ?? ""));
+        try { if (window.localStorage.getItem("familias_respondeu") === String(d.edicao ?? "")) setJaRespondeu(true); } catch { /* sem armazenamento: segue normal */ }
         const alvo = new URLSearchParams(window.location.search).get("escola");
         if (alvo) {
           const m = (d.municipios ?? []).find((x: Municipio) => x.escolas.some((e) => e.id === alvo));
@@ -66,7 +69,7 @@ export default function FamiliasPage() {
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || "Não foi possível enviar.");
-      try { window.localStorage.setItem("familias_respondeu", String(Date.now())); } catch { /* ignora */ }
+      try { window.localStorage.setItem("familias_respondeu", edicao); } catch { /* ignora */ }
       setEnviado(true); window.scrollTo({ top: 0 });
     } catch (e) {
       setErro((e as Error).message || "Não foi possível enviar.");

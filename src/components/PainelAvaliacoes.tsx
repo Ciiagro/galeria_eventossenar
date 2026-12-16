@@ -6,6 +6,7 @@ import { apiGet } from "@/lib/api";
 import { Paginacao } from "@/components/Paginacao";
 import { BuildingIcon, MapPinIcon, HeartIcon } from "@/components/icons";
 import type { Bloco, Pergunta } from "@/lib/avaliacaoPerguntas";
+import qrcode from "qrcode-generator";
 
 export type Linha = { municipio: string; escola: string; coordenador: string; respostas: Record<string, any>; concluida_em: string | null };
 
@@ -250,8 +251,39 @@ function corNotaChip(v: unknown) {
   return n >= 8 ? "bg-[#E3F4EA] text-[#17613B]" : n >= 6 ? "bg-[#FFF3CC] text-[#7A5A00]" : "bg-[#FCE4E2] text-[#A32A22]";
 }
 
+// Folha para imprimir com o QR Code do formulário (gerado no próprio navegador)
+function imprimirQrCode(url: string, publico: string, instrucao: string) {
+  const janela = window.open("", "_blank");
+  if (!janela) return false;
+  const qr = qrcode(0, "M");
+  qr.addData(url);
+  qr.make();
+  const logo = (arquivo: string) => `${window.location.origin}/${arquivo}`;
+  janela.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>QR Code - ${publico}</title><style>
+    @page { size: A4; margin: 16mm; }
+    body { font-family: Arial, sans-serif; text-align: center; color: #12352a; margin: 0; padding: 24px; }
+    header { display: flex; justify-content: space-between; align-items: center; }
+    header img { height: 70px; }
+    h1 { font-size: 30px; margin: 40px 0 4px; }
+    h2 { font-size: 24px; margin: 0; color: #1f7a4d; }
+    .qr { width: 110mm; height: 110mm; margin: 32px auto; display: block; image-rendering: pixelated; }
+    p { font-size: 20px; margin: 8px 0; }
+    .link { font-size: 14px; word-break: break-all; color: #555; margin-top: 24px; }
+  </style></head><body>
+    <header><img src="${logo("logo-sistema-header.png")}" alt=""><img src="${logo("logo-valores-hd.png")}" alt=""></header>
+    <h1>Pesquisa de Satisfação</h1><h2>${publico}</h2>
+    <img class="qr" src="${qr.createDataURL(10, 0)}" alt="QR Code">
+    <p><b>Aponte a câmera do celular para o código</b></p>
+    <p>${instrucao}</p>
+    <p class="link">${url}</p>
+  </body></html>`);
+  janela.document.close();
+  janela.onload = () => janela.print();
+  return true;
+}
+
 // Link do formulário, para o administrador copiar e enviar
-function LinkFormulario({ caminho, pdf, aviso }: { caminho: string; pdf: string; aviso?: string }) {
+function LinkFormulario({ caminho, pdf, aviso, publico, instrucao }: { caminho: string; pdf: string; aviso?: string; publico: string; instrucao: string }) {
   const [url, setUrl] = useState(caminho);
   const [copiado, setCopiado] = useState(false);
   useEffect(() => { setUrl(window.location.origin + caminho); }, [caminho]);
@@ -264,6 +296,7 @@ function LinkFormulario({ caminho, pdf, aviso }: { caminho: string; pdf: string;
       <a href={url} target="_blank" rel="noreferrer" className="break-all font-semibold text-brand underline">{url}</a>
       <button type="button" onClick={copiar} className="rounded-lg bg-brand px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-dark">{copiado ? "Copiado!" : "Copiar link"}</button>
       <a href={pdf} target="_blank" rel="noreferrer" className="rounded-lg border border-brand/30 bg-white px-3 py-1.5 text-xs font-bold text-brand hover:bg-brand/5">Ver perguntas (PDF)</a>
+      <button type="button" onClick={() => { if (!imprimirQrCode(url, publico, instrucao)) alert("O navegador bloqueou a nova janela. Libere os pop-ups deste site."); }} className="rounded-lg border border-brand/30 bg-white px-3 py-1.5 text-xs font-bold text-brand hover:bg-brand/5">QR Code</button>
       {aviso && <span className="text-xs text-brand-dark/60">{aviso}</span>}
     </div>
   );
@@ -311,7 +344,7 @@ export function PainelAvaliacoes({ blocos, endpoint, titulo, descricao, chaveNot
     <div className="max-w-[112.5rem] p-4 sm:p-8">
       <div className="rounded-2xl border border-black/5 bg-white p-4 shadow-sm sm:p-5">
         <TituloPagina descricao={descricao} acao={<Indicador valor={visiveis.length} rotulo={familias ? "respostas" : "avaliações"} />}>{titulo}</TituloPagina>
-        <LinkFormulario caminho={professores ? "/professores" : soFamilias ? "/familias" : "/avaliacao"} pdf={`/questionarios/questionario-${professores ? "professores" : soFamilias ? "familias" : "coordenadores"}.pdf`} aviso={familias ? "Abre sem login." : "O coordenador precisa entrar com o login dele."} />
+        <LinkFormulario caminho={professores ? "/professores" : soFamilias ? "/familias" : "/avaliacao"} pdf={`/questionarios/questionario-${professores ? "professores" : soFamilias ? "familias" : "coordenadores"}.pdf`} aviso={familias ? "Abre sem login." : "O coordenador precisa entrar com o login dele."} publico={professores ? "Professores" : soFamilias ? "Famílias" : "Coordenadores"} instrucao={familias ? "Leva poucos minutos e não pedimos nome nem CPF." : "Entre com o seu login de coordenador."} />
 
         {carregando ? null : erro ? <p className="mt-4 text-sm text-red-700">{erro}</p> : linhas.length === 0 ? (
           <p className="mt-4 rounded-xl border border-dashed border-black/10 p-6 text-center text-sm text-brand-dark/70">Nenhuma avaliação enviada ainda.</p>
