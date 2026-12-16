@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
+import { HeartIcon } from "@/components/icons";
 import { usePerfil } from "@/lib/usePerfil";
 import { corDoItem, linkAtivo, montarLinks } from "@/lib/menu";
 
@@ -27,7 +28,9 @@ export function TituloPagina({
   const { perfil, carregando } = usePerfil();
 
   const links = montarLinks(perfil);
-  const indice = carregando ? -1 : links.findIndex((l) => linkAtivo(l, pathname));
+  // a visão geral da Pesquisa de Satisfação não tem item próprio: usa a cor e o ícone do grupo
+  const grupoSatisfacao = pathname === "/admin/satisfacao";
+  const indice = carregando ? -1 : links.findIndex((l) => (grupoSatisfacao ? l.grupo === "Pesquisa de Satisfação" : linkAtivo(l, pathname)));
 
   // cor clarinha do cabeçalho das tabelas da página = a cor do título (usada como var(--tab-fundo))
   const corTabela = indice >= 0 ? corDoItem(indice).barra : null;
@@ -54,7 +57,7 @@ export function TituloPagina({
     );
   }
 
-  const { Icon } = links[indice];
+  const Icon = grupoSatisfacao ? HeartIcon : links[indice].Icon;
   const cor = corDoItem(indice);
   return (
     <div

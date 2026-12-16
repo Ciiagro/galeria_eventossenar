@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { TituloPagina } from "@/components/TituloPagina";
+import { TituloPagina, Indicador } from "@/components/TituloPagina";
 import { apiGet } from "@/lib/api";
 import { BuildingIcon, HeartIcon, AwardIcon, CheckIcon, AlertIcon } from "@/components/icons";
 import { BLOCOS, type Pergunta } from "@/lib/avaliacaoPerguntas";
@@ -248,7 +248,7 @@ export function PainelDecisao({ embutido = false, titulo = "Painel de decisão" 
   return (
     <div className={embutido ? "" : "max-w-[112.5rem] p-4 sm:p-8"}>
       <div className={embutido ? "" : "rounded-2xl border border-black/5 bg-white p-4 shadow-sm sm:p-5"}>
-        {!embutido && <TituloPagina descricao="Quem já avaliou, o que as respostas mostram e onde agir.">{titulo}</TituloPagina>}
+        {!embutido && <TituloPagina descricao="Quem já avaliou, o que as respostas mostram e onde agir." acao={<Indicador valor={d.comCoord + d.respFam + d.respProf} rotulo="avaliações" />}>{titulo}</TituloPagina>}
 
         <div className="mt-4">
           <select value={municipio} onChange={(e) => { setMunicipio(e.target.value); }} className="rounded-lg border border-black/10 bg-white px-3 py-2 text-sm" aria-label="Município">
