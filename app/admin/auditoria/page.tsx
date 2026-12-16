@@ -69,7 +69,7 @@ function Auditoria() {
           descricao="Quem fez o quê no sistema: entradas (login), exclusões e mudanças de acesso. Os registros não podem ser alterados nem apagados."
           acao={<Indicador valor={lista.length} rotulo={lista.length === 1 ? "registro" : "registros"} />}
         >
-          Registro de atividades
+          Histórico do sistema
         </TituloPagina>
 
         <div className="mt-4 flex flex-wrap items-end gap-3">

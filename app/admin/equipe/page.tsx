@@ -401,7 +401,7 @@ function EquipePage() {
                   {contemplados === null && <p className="p-2 text-sm text-brand-dark/70">Carregando...</p>}
                   {contemplados !== null && municipiosFiltrados.length === 0 && (
                     <p className="p-2 text-sm text-brand-dark/70 sm:col-span-2 lg:col-span-3">
-                      {buscaMunicipio.trim() ? "Nenhum município encontrado." : "Nenhum município tem escolas no programa ainda. Marque as escolas em Escolas do programa."}
+                      {buscaMunicipio.trim() ? "Nenhum município encontrado." : "Nenhum município tem escolas no programa ainda. Marque as escolas em Escolas participantes."}
                     </p>
                   )}
                 </div>

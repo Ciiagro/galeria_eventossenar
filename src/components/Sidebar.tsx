@@ -250,7 +250,7 @@ export function Sidebar() {
               <Link
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={`relative flex items-center gap-3 rounded-xl px-3 ${grupo ? "py-2" : "py-2.5"} text-[0.875rem] leading-tight transition-colors ${grupo ? "ml-6 border-l border-black/10 !rounded-l-none pl-3" : ""} ${active ? "font-bold" : "font-medium text-slate-700 hover:bg-black/[0.05]"}`}
+                className={`relative flex items-center gap-3 rounded-xl px-3 ${grupo ? "py-2" : "py-2.5"} ${!grupo && links.some((l) => l.grupo) ? "text-[0.9375rem] !font-semibold !text-slate-800" : "text-[0.875rem]"} leading-tight transition-colors ${grupo ? "ml-6 border-l border-black/10 !rounded-l-none pl-3" : ""} ${active ? "font-bold" : "font-medium text-slate-700 hover:bg-black/[0.05]"}`}
                 style={active ? { background: `${cor}22`, color: "#1B1B2F" } : undefined}
               >
                 {active && <span className="absolute -left-4 top-1 bottom-1 w-1 rounded-r-full" style={{ background: cor }} aria-hidden />}
@@ -291,7 +291,7 @@ export function Sidebar() {
               href="/galeria"
               target="_blank"
               rel="noreferrer"
-              className="flex items-center gap-3 rounded-xl px-3 py-1.5 text-[0.875rem] font-medium leading-tight text-slate-700 transition-colors hover:bg-black/[0.05]"
+              className="flex items-center gap-3 rounded-xl px-3 py-1.5 text-[0.9375rem] font-semibold leading-tight text-slate-800 transition-colors hover:bg-black/[0.05]"
             >
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[#D6458F]">
                 <ImageIcon className="h-[18px] w-[18px]" />
@@ -304,7 +304,7 @@ export function Sidebar() {
 
         <button
           onClick={sair}
-          className="flex w-full items-center gap-3 rounded-xl px-3 py-1.5 text-[0.875rem] font-medium leading-tight text-slate-700 transition-colors hover:bg-black/[0.05]"
+          className="flex w-full items-center gap-3 rounded-xl px-3 py-1.5 text-[0.9375rem] font-semibold leading-tight text-slate-800 transition-colors hover:bg-black/[0.05]"
         >
           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[#6B7280]">
             <LogoutIcon className="h-[18px] w-[18px]" />

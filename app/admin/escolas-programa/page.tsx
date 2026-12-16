@@ -273,7 +273,7 @@ function Conteudo() {
               <Indicador valor={totalCiclo.toLocaleString("pt-BR")} rotulo={`${totalCiclo === 1 ? "escola" : "escolas"} em ${municipiosNoCiclo} ${municipiosNoCiclo === 1 ? "município" : "municípios"}`} />
             </div>
           }
-        >Escolas do programa</TituloPagina>
+        >Escolas participantes</TituloPagina>
 
         {/* ============ município e busca numa linha só ============ */}
         <section className="mt-5">

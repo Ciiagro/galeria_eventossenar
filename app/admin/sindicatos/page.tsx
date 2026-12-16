@@ -10,8 +10,13 @@ import { apiGet, apiPost } from "@/lib/api";
 import { mascaraCpf } from "@/lib/mascaras";
 
 // selo de situação com ícone (o Pilula compartilhado fica como está, porque outras telas usam)
-function SeloSituacao({ texto, fundo, cor, icone }: { texto: string; fundo: string; cor: string; icone: React.ReactNode }) {
-  return <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold" style={{ background: fundo, color: cor }}>{icone}{texto}</span>;
+function SeloSituacao({ texto, cor, icone }: { texto: string; cor: string; icone: React.ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-2 whitespace-nowrap text-sm font-semibold" style={{ color: cor }}>
+      <span className="flex h-6 w-6 items-center justify-center rounded-full text-white" style={{ background: cor }}>{icone}</span>
+      {texto}
+    </span>
+  );
 }
 // cartão de identidade pequeno, para a linha do CPF
 function CpfIcon({ className = "h-3.5 w-3.5" }: { className?: string }) {
@@ -93,10 +98,10 @@ function Pagina() {
   const pil = (l: Linha) => {
     const s = situacaoDe(l);
     return s === "pronto"
-      ? <SeloSituacao texto="Pronto" fundo="#E3F4EA" cor="#17613B" icone={<CheckIcon className="h-3.5 w-3.5" />} />
+      ? <SeloSituacao texto="Completo" cor="#1F8A55" icone={<CheckIcon className="h-3.5 w-3.5" />} />
       : s === "cpf"
-        ? <SeloSituacao texto="Falta o CPF" fundo="#FFF3CC" cor="#6E4B00" icone={<AlertIcon className="h-3.5 w-3.5" />} />
-        : <SeloSituacao texto="Sem presidente" fundo="#EFEDE4" cor="#4A453A" icone={<UserIcon className="h-3.5 w-3.5" />} />;
+        ? <SeloSituacao texto="Falta CPF" cor="#B7791F" icone={<AlertIcon className="h-3.5 w-3.5" />} />
+        : <SeloSituacao texto="Sem presidente" cor="#8A8577" icone={<UserIcon className="h-3.5 w-3.5" />} />;
   };
 
   return (
@@ -104,7 +109,7 @@ function Pagina() {
       <div className="rounded-2xl border border-black/5 bg-white p-5 shadow-sm sm:p-7">
         <TituloPagina
           descricao="Confira o sindicato e o presidente de cada município e escolha o e-mail e o CPF que vão para o termo de adesão, antes de ele ir para o coordenador."
-          acao={<Indicador valor={`${prontos}/${total}`} rotulo="prontos" />}
+          acao={<Indicador valor={`${prontos}/${total}`} rotulo="completos" />}
         >Sindicatos</TituloPagina>
 
         {erro && !edit && <div className="mt-4 rounded-lg bg-status-pendente/10 px-4 py-3 text-sm text-status-pendente" role="alert">{erro}</div>}
@@ -115,8 +120,8 @@ function Pagina() {
             <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar município, sindicato, presidente ou região..." className={`${CAMPO} pl-9`} />
           </div>
           <select value={filtro} onChange={(e) => setFiltro(e.target.value as typeof filtro)} className={`${CAMPO} w-auto`}>
-            <option value="">Situação: todas</option>
-            <option value="pronto">Prontos</option>
+            <option value="">Todos</option>
+            <option value="pronto">Completos</option>
             <option value="cpf">Falta o CPF</option>
             <option value="sem">Sem presidente</option>
           </select>
@@ -140,7 +145,7 @@ function Pagina() {
                       <Th col="municipio" ordem={ordem} onOrdem={setOrdem}>Município</Th>
                       <Th col="presidente" ordem={ordem} onOrdem={setOrdem}>Sindicato e presidente</Th>
                       <Th>E-mail e CPF no termo</Th>
-                      <Th>Situação</Th>
+                      <Th>Termo</Th>
                       <Th className="text-right">Ações</Th>
                     </tr>
                   </thead>
@@ -161,7 +166,7 @@ function Pagina() {
                           <div className="flex items-center gap-1.5 text-xs text-brand-dark/65"><BuildingIcon className="h-3.5 w-3.5 shrink-0 text-[#1E6B45]" />{l.sindicato_nome ? `Sindicato Rural de ${l.sindicato_nome}` : "—"}</div>
                         </td>
                         <td className="px-4 py-3 align-middle">
-                          <div className="flex items-center gap-1.5 text-brand-dark [overflow-wrap:anywhere]"><MailIcon className="h-4 w-4 shrink-0 text-[#1E6B45]" />{emailEfetivo(l) ?? "—"}</div>
+                          <div className="flex items-center gap-1.5 whitespace-nowrap text-brand-dark"><MailIcon className="h-4 w-4 shrink-0 text-[#1E6B45]" />{emailEfetivo(l) ?? "—"}</div>
                           <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-brand-dark/65">
                             <CpfIcon className="h-3.5 w-3.5 shrink-0 text-[#1E6B45]" />
                             {l.cpf_termo ? `CPF ${mascaraCpf(l.cpf_termo)}` : "CPF não informado"}

@@ -347,6 +347,12 @@ def garantir_pasta_municipio(db, municipio_id, service=None):
     return pasta_id
 
 
+def eh_superusuario(user) -> bool:
+    """Quem pode ver o Histórico do sistema. Para mudar: variável SUPERUSUARIOS (e-mails separados por vírgula)."""
+    permitidos = os.environ.get("SUPERUSUARIOS") or "geovana@senarce.org.br"
+    return (getattr(user, "email", "") or "").strip().lower() in {e.strip().lower() for e in permitidos.split(",") if e.strip()}
+
+
 @app.get("/api/perfil")
 def obter_perfil():
     auth = require_user()
@@ -399,6 +405,7 @@ def obter_perfil():
                 "municipio_pendente": municipio_pendente,
                 "nome": perfil.get("nome"),
                 "email": user.email,
+                "superusuario": perfil.get("role") == "admin" and eh_superusuario(user),
                 "municipio_ids": perfil.get("municipios_ids"),  # null = todos os municípios
             }
         )
@@ -6087,6 +6094,8 @@ def listar_auditoria():
     user, jwt = auth
     if not require_admin(jwt, user):
         return jsonify({"error": "Apenas administradores."}), 403
+    if not eh_superusuario(user):
+        return jsonify({"error": "O Histórico do sistema é só para o superusuário."}), 403
     try:
         db = get_client()
         q = db.table("auditoria").select("id, criado_em, usuario_nome, acao, entidade, entidade_id, detalhes, ip").order("id", desc=True)
@@ -6597,6 +6606,8 @@ def listar_sindicatos():
     user, jwt = auth
     if not require_admin(jwt, user):
         return jsonify({"error": "Apenas administradores."}), 403
+    if not eh_superusuario(user):
+        return jsonify({"error": "Os Sindicatos são só para o superusuário."}), 403
     try:
         db = get_client()
         campos = "id, nome, regiao_faec, regiao_sebrae, presidente_nome, telefone1, telefone2, email1, email2, email3, email4"

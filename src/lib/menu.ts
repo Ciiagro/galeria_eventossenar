@@ -21,9 +21,9 @@ const linksAdmin: LinkMenu[] = [
   { href: "/admin/avaliacoes-professores", label: "Pesquisa de Satisfação Professores", Icon: BookOpenIcon },
   { href: "/admin/sindicatos", label: "Sindicatos", Icon: MapPinIcon },
   { href: "/admin/equipe", label: "Equipe de apoio", Icon: HeartIcon },
-  { href: "/admin/escolas-programa", label: "Escolas do programa", Icon: CheckIcon },
+  { href: "/admin/escolas-programa", label: "Escolas participantes", Icon: CheckIcon },
   { href: "/admin/ciclos", label: "Edições", Icon: CalendarIcon },
-  { href: "/admin/auditoria", label: "Registro de atividades", Icon: ClipboardListIcon },
+  { href: "/admin/auditoria", label: "Histórico do sistema", Icon: ClipboardListIcon },
 ];
 
 // Material Pedagógico (apresentações, formações, cartilha...) — todos os perfis
@@ -62,16 +62,19 @@ function menuAdmin(): LinkMenu[] {
   const g = (grupo: string, itens: LinkMenu[]) => itens.map((l) => ({ ...l, grupo }));
   return [
     linksBase[0],
-    ...g("Adesão", [linkTermo, linksBase[1], por("/admin/escolas-programa")]),
-    ...g("Acompanhamento", [por("/admin/pendencias"), por("/admin/acoes-pedagogicas"), por("/admin/entregas"), linkFrequencia]),
+    ...g("Adesão", [linkTermo, por("/admin/escolas-programa"), linksBase[1]]),
+    ...g("Acompanhamento", [por("/admin/pendencias"), por("/admin/acoes-pedagogicas"), linkFrequencia, por("/admin/entregas")]),
     ...g("Coordenação", [por("/admin/responsaveis"), por("/admin/certificados")]),
     ...g("Pesquisa de Satisfação", [
       { ...por("/admin/avaliacoes"), label: "Coordenador" },
       { ...por("/admin/avaliacoes-familias"), label: "Famílias" },
       { ...por("/admin/avaliacoes-professores"), label: "Professores" },
     ]),
-    ...g("Comunicação", [linkComunicados, linkMaterial]),
-    ...g("Cadastros", [por("/admin/sindicatos"), por("/admin/equipe"), por("/admin/ciclos"), por("/admin/auditoria")]),
+    linkComunicados,
+    ...g("Cadastros", [por("/admin/equipe"), por("/admin/ciclos")]),
+    por("/admin/sindicatos"),
+    linkMaterial,
+    por("/admin/auditoria"),
   ];
 }
 
@@ -109,7 +112,7 @@ export function montarLinks(perfil: Perfil | null): LinkMenu[] {
   // "Início" também não aparece nesse caso: ele só levaria de volta para a Ficha de adesão.
   const linkInicio: LinkMenu[] = aguardandoLiberacao ? [] : [linksBase[0]];
   return perfil?.role === "admin"
-    ? menuAdmin()
+    ? menuAdmin().filter((l) => perfil.superusuario || !["/admin/auditoria", "/admin/sindicatos", "/escolas"].includes(l.href))
     
     : perfil?.role === "municipio"
       ? (() => {

@@ -190,6 +190,10 @@ export default function EscolasPage() {
     window.setTimeout(() => setSalvoId((id) => (id === atualizada.id ? null : id)), 4000);
   }
 
+  // entre os administradores, o cadastro de escolas é só do superusuário
+  if (ehAdmin && !perfil?.superusuario) {
+    return <p className="p-6 text-sm text-brand-dark/75">Esta página é só para o superusuário.</p>;
+  }
   return (
     <div className="p-4 sm:p-8 max-w-[112.5rem]">
       <div className="bg-white rounded-2xl border border-black/5 shadow-sm p-5 sm:p-7">
@@ -276,7 +280,7 @@ export default function EscolasPage() {
         {escolas && escolas.length > 0 && escolasBase.length === 0 && (!soDoPrograma || idsPrograma) && (
           <div className="mt-5 rounded-xl border border-dashed border-black/10 p-8 text-center text-sm text-brand-dark/75">
             Nenhuma escola deste município foi incluída no programa neste ciclo.
-            {ehAdmin ? " Marque as escolas em Escolas do programa." : " Peça ao administrador para incluí-las."}
+            {ehAdmin ? " Marque as escolas em Escolas participantes." : " Peça ao administrador para incluí-las."}
           </div>
         )}
 

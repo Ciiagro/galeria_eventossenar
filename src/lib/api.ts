@@ -227,6 +227,7 @@ export type Perfil = {
   municipio_ids?: number[] | null; // municípios em que atua (null = todos)
   nome?: string | null;
   email?: string | null;
+  superusuario?: boolean; // administrador que também vê o Histórico do sistema
 };
 
 // Quem escolhe o município na tela (em vez de ter um só fixo)
