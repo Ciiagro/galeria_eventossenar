@@ -8,7 +8,7 @@ import { apiGet } from "@/lib/api";
 import { mascaraCpf } from "@/lib/mascaras";
 import { CertificadoView, VersoCertificado } from "@/components/CertificadoView";
 
-type Professor = { id: string; nome: string; cpf: string; escola: string };
+type Professor = { id: string; nome: string; cpf: string; escola: string; conferencia?: string };
 type Dados = {
   professores: Professor[];
   formacoes: { formacao: number; data: string | null }[];
@@ -166,7 +166,7 @@ export default function DeclaracoesPage() {
           {documentos.map((d) => d.formacao === 0 ? (
             <Fragment key={`${d.professor.id}-0`}>
               <div className="folha-declaracao folha-cert">
-                <CertificadoView dados={{ nome: d.professor.nome, cpf: mascaraCpf(d.professor.cpf), municipio: perfil?.municipio_nome, carga_horaria: 32, periodo: periodoFormacoes }} />
+                <CertificadoView dados={{ nome: d.professor.nome, cpf: mascaraCpf(d.professor.cpf), municipio: perfil?.municipio_nome, carga_horaria: 32, periodo: periodoFormacoes, conferencia: d.coord ? null : d.professor.conferencia }} />
               </div>
               <div className="folha-declaracao folha-cert"><VersoCertificado /></div>
             </Fragment>

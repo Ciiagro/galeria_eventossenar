@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { AdminGuard } from "@/components/AdminGuard";
 import { TituloPagina, Indicador } from "@/components/TituloPagina";
 import { apiGet } from "@/lib/api";
+import { LembretePendencias } from "@/components/LembretePendencias";
+import { RelatorioFinal } from "@/components/RelatorioFinal";
 import { RodapeTabela } from "@/components/TabelaCoordenadores";
 import { AlertIcon, BuildingIcon, CalendarIcon, CheckIcon, FileTextIcon, MapPinIcon, SearchIcon } from "@/components/icons";
 
@@ -172,6 +174,8 @@ function Entregas() {
               className="w-full rounded-lg border border-black/10 bg-white py-2.5 pl-9 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand-light/30"
             />
           </div>
+          <LembretePendencias />
+          <RelatorioFinal />
           <label className="flex items-center gap-2 text-sm text-brand-dark">
             Mostrar
             <select value={mostrar} onChange={(e) => setMostrar(e.target.value as typeof mostrar)}

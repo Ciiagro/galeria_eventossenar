@@ -1,8 +1,23 @@
 "use client";
 
 import { createPortal } from "react-dom";
+import qrcode from "qrcode-generator";
 
-export type DadosCertificado = { nome?: string; cpf?: string | null; periodo?: string | null; municipio?: string | null; edicao?: string | null; carga_horaria?: number; data_conclusao?: string | null; codigo?: string };
+export type DadosCertificado = { nome?: string; cpf?: string | null; periodo?: string | null; municipio?: string | null; edicao?: string | null; carga_horaria?: number; data_conclusao?: string | null; codigo?: string; conferencia?: string | null };
+
+// QR Code que abre a página de conferência do certificado
+function QrConferencia({ codigo }: { codigo: string }) {
+  if (typeof window === "undefined") return null;
+  const qr = qrcode(0, "M");
+  qr.addData(`${window.location.origin}/conferir?c=${encodeURIComponent(codigo)}`);
+  qr.make();
+  return (
+    <div className="absolute right-[4%] top-[4%] w-[10cqw] text-center">
+      <div dangerouslySetInnerHTML={{ __html: qr.createSvgTag({ scalable: true, margin: 0 }) }} />
+      <p className="mt-[0.3cqw] font-sans text-[0.95cqw] leading-tight text-black/60">Confira a autenticidade</p>
+    </div>
+  );
+}
 
 export function dataExtenso(iso?: string | null) {
   const d = iso ? new Date(`${iso}T12:00:00`) : new Date();
@@ -22,6 +37,7 @@ export function CertificadoView({ dados }: { dados: DadosCertificado }) {
       <div className="h-full w-full border-[2.2cqw] border-solid border-[#1a6128]">
         <div className="h-full w-full border-[0.7cqw] border-solid border-[#a8bfa2]">
         <div className="relative flex h-full w-full flex-col items-center justify-between bg-white px-[6%] py-[3.5%] text-black">
+          {dados.conferencia && <QrConferencia codigo={dados.conferencia} />}
           <div className="flex w-full items-start justify-start">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/logo-senar-termo.png" alt="SENAR" className="h-[8cqw] w-auto" />

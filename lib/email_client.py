@@ -197,6 +197,23 @@ def montar_comunicado(nome: str, titulo: str, mensagem: str, link: str | None, q
     return assunto, texto, html
 
 
+def montar_lembrete(nome: str, municipio: str, pendencias: list, link_sistema: str):
+    """(assunto, texto, html) do lembrete de entregas atrasadas."""
+    assunto = "Projeto Valores: você tem entregas pendentes"
+    e = _html.escape
+    lista = "\n".join(f"- {p}" for p in pendencias)
+    texto = (
+        f"Olá, {nome}.\n\nEm {municipio} ainda falta:\n{lista}\n\n"
+        f"Acesse o sistema para enviar: {link_sistema}\n"
+    )
+    corpo = (
+        f"<p>Olá, <strong>{e(nome)}</strong>.</p>"
+        f"<p>Em <strong>{e(municipio)}</strong> ainda falta:</p>"
+        "<ul>" + "".join(f"<li>{e(p)}</li>" for p in pendencias) + "</ul>"
+    )
+    return assunto, texto, _caixa("Entregas pendentes", corpo, "Acessar o sistema", e(link_sistema, quote=True))
+
+
 def montar_compromisso_assinado(nome: str, municipio: str):
     assunto = f"Termo de Compromisso assinado - {municipio}"
     texto = (

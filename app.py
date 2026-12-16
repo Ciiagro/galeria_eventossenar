@@ -34,8 +34,9 @@ from lib.supabase_client import get_client, get_client_as_user, get_user_from_jw
 from lib.drive_client import upload_arquivo_privado, baixar_arquivo, apagar_arquivo, get_drive_service, upload_file, create_municipio_folder, get_or_create_subfolder, iniciar_upload_resumavel, enviar_pedaco_resumavel, liberar_link_publico, baixar_miniatura
 from lib.video_compress import comprimir_video_se_necessario
 from lib.drive_organizar import caminho_do_documento, mover_para
-from lib.email_client import enviar_email, email_configurado, montar_convite, montar_codigo, montar_concluido, montar_comunicado, url_base, montar_compromisso_assinado, montar_convite_compromisso, montar_redefinicao_senha
+from lib.email_client import enviar_email, email_configurado, montar_convite, montar_codigo, montar_concluido, montar_comunicado, url_base, montar_compromisso_assinado, montar_convite_compromisso, montar_redefinicao_senha, montar_lembrete
 from lib.termo_pdf import gerar_pdf_termo
+from lib.relatorio_pdf import gerar_pdf_relatorio
 from lib.termo_compromisso import montar_texto as montar_texto_compromisso, hash_texto as hash_texto_compromisso, gerar_pdf_compromisso
 
 app = Flask(__name__)
@@ -1252,6 +1253,147 @@ def entregas_por_municipio():
             _CACHE_RESUMO.clear()
         _CACHE_RESUMO[chave_entregas] = (time.time(), resultado_entregas)
         return jsonify(resultado_entregas)
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"error": str(e)}), 500
+
+
+# ---------- Lembrete por e-mail de entregas atrasadas ----------
+# Fica DESLIGADO até existir a variável LEMBRETES_ATIVOS=1 (e o e-mail estar configurado).
+def _lembretes_ativos() -> bool:
+    return os.environ.get("LEMBRETES_ATIVOS") == "1" and email_configurado()
+
+
+def _pendencias_atrasadas(db, grade):
+    """Municípios com documento de prazo vencido e não entregue (ou entregue só para parte das escolas)."""
+    pessoas, _sem = _perfis_destinatarios(db, ["municipio"], "coordenador")
+    por_municipio = {}
+    for p in pessoas:
+        por_municipio.setdefault(p["municipio_id"], []).append(p)
+    itens = []
+    for m in grade["municipios"]:
+        faltas = []
+        for c in grade["colunas"]:
+            if not c["atrasado"]:
+                continue
+            envio = m["entregas"].get(c["nome"])
+            completo = bool(envio) and all(x["id"] in envio.get("escolas", {}) for x in m["escolas"])
+            if not completo:
+                faltas.append(c["nome"])
+        if faltas:
+            itens.append({"municipio_id": m["id"], "municipio": m["nome"], "pendencias": faltas,
+                          "destinatarios": [{"nome": p["nome"], "email": p["email"]} for p in por_municipio.get(m["id"], [])]})
+    return itens
+
+
+@app.route("/api/admin/lembretes", methods=["GET", "POST"])
+def lembretes_de_entregas():
+    """GET: quem receberia o lembrete. POST {municipio_ids}: envia (só se estiver ativado)."""
+    resposta = entregas_por_municipio()  # mesma regra da tela Entregas (já confere login e perfil)
+    if isinstance(resposta, tuple):
+        return resposta
+    try:
+        itens = _pendencias_atrasadas(get_client(), resposta.get_json())
+        if request.method == "GET":
+            exemplo = None
+            if itens:
+                i = itens[0]
+                nome = i["destinatarios"][0]["nome"] if i["destinatarios"] else "Coordenador(a)"
+                assunto, texto, _html = montar_lembrete(nome, i["municipio"], i["pendencias"], url_base())
+                exemplo = {"assunto": assunto, "texto": texto}
+            return jsonify({"ativo": _lembretes_ativos(), "itens": itens, "exemplo": exemplo})
+        if not _lembretes_ativos():
+            return jsonify({"error": "O envio de lembretes está desligado."}), 400
+        escolhidos = {str(x) for x in ((request.get_json(silent=True) or {}).get("municipio_ids") or [])[:5]}
+        enviados, erros = 0, 0
+        for i in itens:
+            if str(i["municipio_id"]) not in escolhidos:
+                continue
+            for d in i["destinatarios"]:
+                try:
+                    assunto, texto, html = montar_lembrete(d["nome"], i["municipio"], i["pendencias"], url_base())
+                    enviar_email(d["email"], assunto, texto, html)
+                    enviados += 1
+                except Exception:  # noqa: BLE001 - um e-mail com problema não para os outros
+                    erros += 1
+        return jsonify({"enviados": enviados, "erros": erros})
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"error": str(e)}), 500
+
+
+@app.post("/api/admin/relatorio-final/pdf")
+def relatorio_final_pdf():
+    """Devolve o relatório final já em PDF."""
+    auth = require_user()
+    if not auth:
+        return jsonify({"error": "Não autenticado"}), 401
+    user, jwt = auth
+    if not require_admin(jwt, user):
+        return jsonify({"error": "Apenas administradores."}), 403
+    dados = request.get_json(silent=True) or {}
+    try:
+        db = get_client()
+        fotos = []
+        for f in (dados.get("fotos") or [])[:6]:
+            file_id = str(f.get("id") or "")
+            # só fotos que pertencem a um documento do sistema
+            if not file_id or not db.table("documentos").select("id").eq("drive_file_id", file_id).limit(1).execute().data:
+                continue
+            try:
+                imagem = baixar_miniatura(file_id)
+            except Exception as e:  # noqa: BLE001 - uma foto com problema não impede o relatório
+                print(f"[relatorio] {file_id}: {e}")
+                imagem = None
+            if imagem:
+                fotos.append((imagem[0], f.get("titulo") or ""))
+        return Response(gerar_pdf_relatorio(dados, fotos), mimetype="application/pdf",
+                        headers={"Content-Disposition": 'inline; filename="relatorio-final.pdf"'})
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"error": str(e)}), 500
+
+
+@app.get("/api/admin/relatorio-final")
+def relatorio_final():
+    """Frequência e ações pedagógicas por município, na edição ativa (o resto do relatório vem de outras consultas)."""
+    auth = require_user()
+    if not auth:
+        return jsonify({"error": "Não autenticado"}), 401
+    user, jwt = auth
+    if not require_admin(jwt, user):
+        return jsonify({"error": "Apenas administradores."}), 403
+    try:
+        db = get_client()
+        ciclo_id = _ciclo_ativo_id(db)
+        if not ciclo_id:
+            return jsonify({"edicao": "", "frequencia": {}, "acoes": {}})
+        ciclo = (db.table("ciclos").select("*").eq("id", ciclo_id).limit(1).execute().data or [{}])[0]
+
+        frequencia = {}
+        profs = fetch_all(lambda: db.table("frequencia_professores").select("id, municipio_id").eq("ciclo_id", ciclo_id).order("id"))
+        dono = {}
+        for p in profs:
+            f = frequencia.setdefault(str(p["municipio_id"]), {"professores": 0, "presencas": [0, 0, 0, 0]})
+            f["professores"] += 1
+            dono[p["id"]] = str(p["municipio_id"])
+        ids = list(dono)
+        for i in range(0, len(ids), 100):
+            for x in fetch_all(lambda: db.table("frequencia_presencas").select("professor_id, formacao").in_("professor_id", ids[i:i + 100]).order("professor_id").order("formacao")):
+                n = int(x["formacao"])
+                if 1 <= n <= 4:
+                    frequencia[dono[x["professor_id"]]]["presencas"][n - 1] += 1
+
+        tipos = {t["id"]: t["nome"] for t in (db.table("acoes_pedagogicas").select("id, nome, exige_pdf").execute().data or []) if not t.get("exige_pdf")}
+        acoes = {}
+        if tipos:
+            colunas = "id, municipio_id, ciclo_id, acao_pedagogica_id, acao_evento, finalidade, data_realizacao, drive_file_id, drive_file_link, link_externo"
+            for d in fetch_all(lambda: db.table("documentos").select(colunas).in_("acao_pedagogica_id", list(tipos)).order("id")):
+                if d.get("ciclo_id") and d["ciclo_id"] != ciclo_id:
+                    continue
+                acoes.setdefault(str(d["municipio_id"]), []).append({
+                    "titulo": d.get("acao_evento") or d.get("finalidade") or tipos[d["acao_pedagogica_id"]],
+                    "tipo": tipos[d["acao_pedagogica_id"]], "data": d.get("data_realizacao"),
+                    "drive_file_id": d.get("drive_file_id"), "drive_file_link": d.get("drive_file_link"), "link_externo": d.get("link_externo"),
+                })
+        return jsonify({"edicao": str(ciclo.get("ano") or ciclo.get("nome") or ""), "frequencia": frequencia, "acoes": acoes})
     except Exception as e:  # noqa: BLE001
         return jsonify({"error": str(e)}), 500
 
@@ -5561,6 +5703,7 @@ def certificado_status():
             "formacoes": formacoes, "carga_horaria": _CERT_CARGA_HORARIA,
             "nome": ctx["nome"], "municipio": ctx["municipio_nome"], "edicao": ctx["ciclo_nome"],
             "codigo": _cert_codigo(user.id, ctx["ciclo_id"]),
+            "conferencia": _codigo_conferencia("c", user.id, ctx["ciclo_id"]) if liberado else None,
             "periodo": _periodo_texto(_datas_formacoes(db, ctx["ciclo_id"]).get(int(ctx["municipio_id"] or 0), [])),
             "data_conclusao": max([d for d in datas if d]) if formacoes_ok and any(datas) else None,
         })
@@ -5625,6 +5768,7 @@ def certificados_admin():
                 "formacoes": formacoes, "concluidas": concluidas, "total": len(formacoes),
                 "pode_liberar": pode_liberar, "liberado": c["user_id"] in liberados,
                 "carga_horaria": _CERT_CARGA_HORARIA, "edicao": ciclo_nome, "codigo": _cert_codigo(c["user_id"], ciclo_id),
+                "conferencia": _codigo_conferencia("c", c["user_id"], ciclo_id) if c["user_id"] in liberados else None,
                 "periodo": _periodo_texto(datas_mun.get(int(c["municipio_id"]), [])),
                 "data_conclusao": max([x for x in datas if x]) if concluidas == len(formacoes) and any(datas) else None,
             })
@@ -5973,6 +6117,48 @@ def professores_enviar():
 _DECL_CONSULTAS = {}
 
 
+# ---------- Conferência do certificado (QR Code) ----------
+# O QR leva um código assinado: não dá para inventar um nem trocar o nome de outro.
+def _codigo_conferencia(*partes) -> str:
+    base = ".".join(str(p) for p in partes)
+    chave = (os.environ.get("SUPABASE_SERVICE_ROLE_KEY") or "local").encode()
+    return f"{base}.{hmac.new(chave, ('conferir:' + base).encode(), hashlib.sha256).hexdigest()[:20]}"
+
+
+@app.get("/api/publico/conferir")
+def conferir_certificado():
+    """Página pública do QR: diz se o certificado é verdadeiro (mostra nome e município, nunca o CPF)."""
+    codigo = (request.args.get("c") or "")[:200]
+    partes = codigo.split(".")
+    invalido = jsonify({"valido": False})
+    if len(partes) < 3 or not hmac.compare_digest(codigo.encode(), _codigo_conferencia(*partes[:-1]).encode()):
+        return invalido
+    try:
+        db = get_client()
+        if partes[0] == "p":  # professor
+            linha = db.table("frequencia_professores").select("id, nome, municipio_id, ciclo_id").eq("id", partes[1]).limit(1).execute().data or []
+            if not linha:
+                return invalido
+            nome, mid, ciclo_id = linha[0]["nome"], int(linha[0]["municipio_id"]), linha[0]["ciclo_id"]
+            presencas = {int(x["formacao"]) for x in (db.table("frequencia_presencas").select("formacao").eq("professor_id", partes[1]).execute().data or [])}
+            if len(presencas & _formacoes_validadas(db, ciclo_id, mid)) < 4 or not _portfolios_validados(db, ciclo_id, mid):
+                return invalido
+        else:  # coordenador
+            user_id, ciclo_id = partes[1], partes[2]
+            if user_id not in _cert_liberados(db, ciclo_id):
+                return invalido
+            cad = db.table("coordenadores_cadastro").select("nome, municipio_id").eq("user_id", user_id).limit(1).execute().data or []
+            if not cad:
+                return invalido
+            nome, mid = cad[0]["nome"], int(cad[0]["municipio_id"])
+        mun = db.table("municipios").select("nome").eq("id", mid).limit(1).execute().data or []
+        ciclo = db.table("ciclos").select("nome").eq("id", ciclo_id).limit(1).execute().data or []
+        return jsonify({"valido": True, "nome": nome, "municipio": mun[0]["nome"] if mun else "",
+                        "edicao": ciclo[0]["nome"] if ciclo else "", "carga_horaria": _CERT_CARGA_HORARIA})
+    except Exception:  # noqa: BLE001
+        return jsonify({"error": "Não foi possível conferir agora."}), 500
+
+
 @app.post("/api/publico/declaracoes")
 def declaracoes_publico():
     """Página pública: o professor digita o CPF e vê só as declarações/certificado já liberados para ele."""
@@ -6008,6 +6194,7 @@ def declaracoes_publico():
             liberadas = sorted(n for n in presencas if n in validadas)
             registros.append({
                 "nome": p["nome"], "cpf": p["cpf"], "escola": esc[0]["nome"] if esc else "", "municipio": mun[0]["nome"] if mun else "",
+                "conferencia": _codigo_conferencia("p", p["id"]),
                 "liberadas": liberadas, "datas": {str(n): datas.get(n) for n in liberadas},
                 "certificado": len(liberadas) == 4 and bool(_portfolios_validados(db, ciclo_id, mid)),
                 "datas_todas": {str(n): datas.get(n) for n in (1, 2, 3, 4)},
@@ -7903,6 +8090,7 @@ def frequencia():
         nomes = {str(e["id"]): e["nome"] for e in _escolas_por_ids(db, sorted({p["escola_id"] for p in professores}), "id, nome")}
         for p in professores:
             p["escola"] = nomes.get(str(p["escola_id"]), "")
+            p["conferencia"] = _codigo_conferencia("p", p["id"])
         return jsonify({"professores": professores, "formacoes": formacoes, "presencas": presencas,
                         "cotas": _cotas_professores(db, ciclo_id, mid),
                         "coordenador": _coordenador_do_municipio(db, ciclo_id, mid),

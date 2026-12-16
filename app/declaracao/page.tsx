@@ -8,7 +8,7 @@ import { mascaraCpf } from "@/lib/mascaras";
 
 type Registro = {
   nome: string; cpf: string; escola: string; municipio: string;
-  liberadas: number[]; datas: Record<string, string | null>; certificado: boolean; datas_todas: Record<string, string | null>;
+  conferencia?: string; liberadas: number[]; datas: Record<string, string | null>; certificado: boolean; datas_todas: Record<string, string | null>;
 };
 type Doc = { r: Registro; formacao: number }; // formacao 0 = certificado
 
@@ -161,7 +161,7 @@ export default function DeclaracaoPublicaPage() {
       {doc && doc.formacao === 0 && createPortal(
         <>
           <div className="folha-declaracao folha-cert">
-            <CertificadoView dados={{ nome: doc.r.nome, cpf: mascaraCpf(doc.r.cpf), municipio: doc.r.municipio, carga_horaria: 32, periodo: periodoDe(doc.r) }} />
+            <CertificadoView dados={{ nome: doc.r.nome, cpf: mascaraCpf(doc.r.cpf), municipio: doc.r.municipio, carga_horaria: 32, periodo: periodoDe(doc.r), conferencia: doc.r.conferencia }} />
           </div>
           <div className="folha-declaracao folha-cert"><VersoCertificado /></div>
         </>,
