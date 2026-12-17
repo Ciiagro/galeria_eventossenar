@@ -206,11 +206,12 @@ function PainelAprovacao({ fixo }: { fixo: "acao" | "documento" }) {
   );
 
   const pendPorGrupo = useMemo(() => ({
-    acao: (documentos ?? []).filter((d) => d.status === "pendente" && !d.arquivado && !ehDocumentoPdf(d)).length,
-    documento: (documentos ?? []).filter((d) => d.status === "pendente" && !d.arquivado && ehDocumentoPdf(d) && !validaApoio(d)).length,
-  }), [documentos]);
+    acao: (documentos ?? []).filter((d) => d.status === "pendente" && !d.arquivado && !ehDocumentoPdf(d) && noCicloEMes(d, filtroCiclo, ciclos, "")).length,
+    documento: (documentos ?? []).filter((d) => d.status === "pendente" && !d.arquivado && ehDocumentoPdf(d) && noCicloEMes(d, filtroCiclo, ciclos, "")).length,
+  }), [documentos, filtroCiclo, ciclos]);
+  // só o que é da edição escolhida: pendência de edição anterior não aparece na nova
   const pendentesForaDoPeriodo = (documentos ?? []).filter(
-    (d) => d.status === "pendente" && !noCicloEMes(d, filtroCiclo, ciclos, filtroMes)
+    (d) => d.status === "pendente" && !d.arquivado && ehDocumentoPdf(d) === (grupo === "documento") && noCicloEMes(d, filtroCiclo, ciclos, "") && !noCicloEMes(d, filtroCiclo, ciclos, filtroMes)
   ).length;
   const acoesDoGrupo = useMemo(() => {
     const mapa = new Map<string, string>();
@@ -410,8 +411,8 @@ function PainelAprovacao({ fixo }: { fixo: "acao" | "documento" }) {
 
         {pendentesForaDoPeriodo > 0 && (aba === "pendente" || aba === "") && (
           <div className="mt-4 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 px-4 py-2.5 text-sm flex flex-wrap items-center gap-2">
-            ⚠️ Há {pendentesForaDoPeriodo} {pendentesForaDoPeriodo === 1 ? "pendência" : "pendências"} fora do ciclo ou mês escolhido.
-            <button onClick={() => { setFiltroCiclo(""); setFiltroMes(""); setAba("pendente"); }} className="font-semibold underline">
+            ⚠️ Há {pendentesForaDoPeriodo} {pendentesForaDoPeriodo === 1 ? "pendência" : "pendências"} fora do mês escolhido.
+            <button onClick={() => { setFiltroMes(""); setAba("pendente"); }} className="font-semibold underline">
               Ver todas as pendências
             </button>
           </div>

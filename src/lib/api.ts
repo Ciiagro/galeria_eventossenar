@@ -241,6 +241,8 @@ export type MembroEquipe = {
   role: "apoiador_visitas" | "apoiador_relatorios" | "admin";
   municipio_ids: number[];
   cpf?: string | null;
+  ativo?: boolean;
+  pode_excluir?: boolean;
 };
 
 export type TipoDocumento = { id: string; nome: string };

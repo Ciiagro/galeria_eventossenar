@@ -111,7 +111,7 @@ export default function EquipePageGuarded() {
 function EquipePage() {
   const [equipe, setEquipe] = useState<MembroEquipe[] | null>(null);
   const [municipios, setMunicipios] = useState<Municipio[]>([]);
-  // municípios contemplados = com escolas no programa do ciclo ativo ("todos" se não for possível consultar)
+  // municípios contemplados = com Termo de Adesão aprovado na edição ativa ("todos" se não for possível consultar)
   const [contemplados, setContemplados] = useState<Set<number> | "todos" | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [mensagem, setMensagem] = useState<string | null>(null);
@@ -150,10 +150,7 @@ function EquipePage() {
       .catch(() => null);
     apiGet("/api/escolas-participantes?resumo=1")
       .then((r) => {
-        const ids = Object.entries((r.por_municipio ?? {}) as Record<string, number>)
-          .filter(([, qtd]) => Number(qtd) > 0)
-          .map(([id]) => Number(id));
-        setContemplados(new Set(ids));
+        setContemplados(new Set(((r.adesao_aprovada ?? []) as number[]).map(Number)));
       })
       .catch(() => setContemplados("todos"));
   }, [carregar]);
@@ -163,7 +160,7 @@ function EquipePage() {
   const ocupadosRelatorios = useMemo(() => {
     const mapa = new Map<number, string>();
     for (const m of equipe ?? []) {
-      if (m.role !== papel || m.id === editandoId) continue;
+      if (m.role !== papel || m.id === editandoId || m.ativo === false) continue;
       for (const id of m.municipio_ids) mapa.set(id, m.nome);
     }
     return mapa;
@@ -269,6 +266,20 @@ function EquipePage() {
       await carregar();
     } catch (err) {
       setErro(err instanceof Error ? err.message : "Não foi possível excluir.");
+    }
+  }
+
+  async function ativarDesativar(m: MembroEquipe) {
+    const ativar = m.ativo === false;
+    if (!ativar && !window.confirm(`Desativar ${m.nome}? Ela perde o acesso, o histórico fica guardado e os municípios podem passar para outro apoiador.`)) return;
+    setErro(null);
+    setMensagem(null);
+    try {
+      await apiPost("/api/admin/coordenadores/ativo", { user_id: m.id, ativo: ativar });
+      setMensagem(`${m.nome} foi ${ativar ? "reativado(a)" : "desativado(a)"}.`);
+      await carregar();
+    } catch (err) {
+      setErro(err instanceof Error ? err.message : "Não foi possível alterar.");
     }
   }
 
@@ -378,7 +389,7 @@ function EquipePage() {
                     <button type="button" onClick={() => setEscolhidos(new Set())} className="text-xs font-semibold text-brand-light hover:underline">Limpar</button>
                   )}
                 </div>
-                <p className="mb-2 text-xs text-brand-dark/70">Só aparecem os municípios que têm escolas no programa da edição ativa.</p>
+                <p className="mb-2 text-xs text-brand-dark/70">Só aparecem os municípios com o Termo de Adesão aprovado na edição ativa.</p>
                 <div className="relative mb-2">
                   <SearchIcon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-brand-dark/60" />
                   <input value={buscaMunicipio} onChange={(e) => setBuscaMunicipio(e.target.value)} placeholder="Buscar município..." className={`${CAMPO} pl-9`} />
@@ -393,7 +404,7 @@ function EquipePage() {
                       {m.nome}
                       {bloqueado && <span className="text-xs font-normal text-brand-dark/70">(já com {dono})</span>}
                       {contemplados instanceof Set && !contemplados.has(m.id) && (
-                        <span className="text-xs font-normal text-amber-800">(sem escolas no programa)</span>
+                        <span className="text-xs font-normal text-amber-800">(sem adesão aprovada)</span>
                       )}
                     </label>
                     );
@@ -401,7 +412,7 @@ function EquipePage() {
                   {contemplados === null && <p className="p-2 text-sm text-brand-dark/70">Carregando...</p>}
                   {contemplados !== null && municipiosFiltrados.length === 0 && (
                     <p className="p-2 text-sm text-brand-dark/70 sm:col-span-2 lg:col-span-3">
-                      {buscaMunicipio.trim() ? "Nenhum município encontrado." : "Nenhum município tem escolas no programa ainda. Marque as escolas em Escolas participantes."}
+                      {buscaMunicipio.trim() ? "Nenhum município encontrado." : "Nenhum município com o Termo de Adesão aprovado ainda."}
                     </p>
                   )}
                 </div>
@@ -495,6 +506,7 @@ function EquipePage() {
                                 <FotoCoordenador userId={m.id} nome={m.nome} tamanho={34} />
                                 <span>
                                   <span className="block font-bold text-brand-dark">{m.nome}</span>
+                                  {m.ativo === false && <span className="inline-block rounded-full bg-status-pendente/10 px-2 py-0.5 text-xs font-bold text-status-pendente">Inativo</span>}
                                   {m.cpf && <span className="block text-xs text-brand-dark/70">CPF: {mascararCpf(m.cpf)}</span>}
                                 </span>
                               </div>
@@ -516,7 +528,8 @@ function EquipePage() {
                               <MenuAcoes rotulo={m.nome} itens={[
                                 { rotulo: "Editar dados", onClick: () => editar(m) },
                                 ...(m.role !== "admin" ? [{ rotulo: "Gerar documento para as escolas", onClick: () => window.open(`/admin/equipe/documento?id=${m.id}`, "_blank") }] : []),
-                                { rotulo: "Excluir", perigo: true, onClick: () => excluir(m) },
+                                ...(m.role !== "admin" ? [{ rotulo: m.ativo === false ? "Reativar" : "Desativar", onClick: () => ativarDesativar(m) }] : []),
+                                ...(m.pode_excluir !== false ? [{ rotulo: "Excluir", perigo: true, onClick: () => excluir(m) }] : []),
                               ]} />
                             </td>
                           </tr>
@@ -541,7 +554,7 @@ function MunicipiosDoApoiador({ ids, nomes }: { ids: number[]; nomes: Map<number
   const [busca, setBusca] = useState("");
   const VISIVEIS = 2;
   if (ids.length === 0) {
-    return <span className="min-w-0 flex-1 text-xs font-semibold text-amber-800">Nenhum município definido — clique em editar para escolher</span>;
+    return <span className="whitespace-nowrap text-xs font-semibold text-amber-800">Selecione município</span>;
   }
   const resto = ids.length - VISIVEIS;
   const todos = ids

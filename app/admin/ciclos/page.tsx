@@ -14,16 +14,18 @@ const CAMPO =
   "w-full border border-black/10 rounded-lg px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-light/30 focus:border-brand-light";
 
 export default function CiclosPageGuarded() {
+  const [ativa, setAtiva] = useState<Ciclo | null>(null);
   return (
     <AdminGuard>
-      <CiclosPage />
-      <div className="px-4 pb-8 sm:px-8"><PrazosDocumentos /></div>
+      <CiclosPage onAtiva={setAtiva} />
+      <div className="px-4 pb-8 sm:px-8">{ativa && <PrazosDocumentos key={ativa.id} cicloId={ativa.id} edicao={ativa.nome} />}</div>
     </AdminGuard>
   );
 }
 
-function CiclosPage() {
+function CiclosPage({ onAtiva }: { onAtiva: (c: Ciclo | null) => void }) {
   const [ciclos, setCiclos] = useState<Ciclo[]>([]);
+  useEffect(() => { onAtiva(ciclos.find((c) => c.ativo) ?? null); }, [ciclos, onAtiva]);
   const [carregando, setCarregando] = useState(true);
   const [editandoId, setEditandoId] = useState<string | "novo" | null>(null);
   const [salvando, setSalvando] = useState(false);

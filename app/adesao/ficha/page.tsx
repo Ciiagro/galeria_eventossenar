@@ -10,7 +10,6 @@ import { FileTextIcon } from "@/components/icons";
 import { EscolaIcon } from "@/components/DocumentoUI";
 import { estaCompleta, FormularioEscola } from "@/components/FormularioEscola";
 import { AssinaturaEmail } from "@/components/AssinaturaEmail";
-import { TermoCompromisso } from "@/components/TermoCompromisso";
 import type { Escola } from "@/lib/api";
 import { mascaraCep, mascaraCpf, mascaraTelefone } from "@/lib/mascaras";
 
@@ -49,7 +48,7 @@ type Resposta = {
   adesao: AdesaoApi | null;
 };
 
-const ABAS = ["Município e prefeitura", "Secretaria de Educação", "Coordenador(a)", "Escolas", "Termo de compromisso", "Termo de Adesão Assinado"];
+const ABAS = ["Município e prefeitura", "Secretaria de Educação", "Coordenador(a)", "Escolas", "Termo de Adesão Assinado"];
 
 export default function AdesaoPage() {
   const { perfil, carregando: carregandoPerfil } = usePerfil();
@@ -73,7 +72,6 @@ export default function AdesaoPage() {
   const [termo, setTermo] = useState<TermoAssinado | null>(null); // PDF do termo assinado digitalmente
   const [vistoAssinado, setVistoAssinado] = useState(false); // o coordenador abriu/baixou o termo assinado antes de enviar a adesão
   const [declaracao, setDeclaracao] = useState(false); // ciência da cláusula de veracidade e uso dos dados
-  const [compromissoAssinado, setCompromissoAssinado] = useState<boolean | null>(null); // termo de compromisso do coordenador
   const [editando, setEditando] = useState(false); // enviada/aprovada abre em modo consulta; "Corrigir" volta ao formulário
 
   // preenche a tela com o que está salvo no servidor
@@ -94,12 +92,11 @@ export default function AdesaoPage() {
     setSel(s);
   }
 
-  // ao trocar de aba, confere de novo o termo assinado e o compromisso (para o "Enviar adesão" não ficar apagado por dado velho)
+  // ao trocar de aba, confere de novo o termo assinado (para o "Enviar adesão" não ficar apagado por dado velho)
   useEffect(() => {
     if (aba < 4) return;
     let ativo = true;
     apiGet("/api/adesao").then((r: Resposta) => { if (ativo) { setTermo(r.adesao?.termo_assinado ?? null); } }).catch(() => null);
-    apiGet("/api/compromisso").then((r: { assinado?: boolean }) => { if (ativo && typeof r?.assinado === "boolean") setCompromissoAssinado(r.assinado); }).catch(() => null);
     return () => { ativo = false; };
   }, [aba]);
 
@@ -131,12 +128,6 @@ export default function AdesaoPage() {
       })
       .catch((e) => setErro(e.message));
   }, [carregandoPerfil, perfil?.role]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // o termo de compromisso é exigido para enviar a adesão: confere se já foi assinado
-  useEffect(() => {
-    if (carregandoPerfil || perfil?.role !== "municipio") return;
-    apiGet("/api/compromisso").then((r) => setCompromissoAssinado(r?.sem_edicao ? null : Boolean(r?.assinado))).catch(() => setCompromissoAssinado(null));
-  }, [carregandoPerfil, perfil?.role]);
 
   // Enquanto a adesão aguarda aprovação, confere a resposta do administrador sozinho (a cada 20 s e
   // ao voltar para a aba): devolvida -> volta ao formulário com o recado; aprovada -> recarrega a página.
@@ -739,7 +730,7 @@ export default function AdesaoPage() {
               )}
             </div>
           )}
-          {aba === 5 && (
+          {aba === 4 && (
             <div className="space-y-2.5">
               <AssinaturaEmail
                 onEmAndamento={setAssinando}
@@ -828,11 +819,6 @@ export default function AdesaoPage() {
                 </div>
               </details>
 
-            </div>
-          )}
-          {aba === 4 && (
-            <div className="space-y-2.5">
-              <TermoCompromisso onMudou={setCompromissoAssinado} />
             </div>
           )}
         </fieldset>

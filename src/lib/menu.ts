@@ -118,11 +118,14 @@ export function montarLinks(perfil: Perfil | null): LinkMenu[] {
       ? (() => {
           // Coordenador: itens agrupados (seções recolhíveis) para o menu não ficar carregado
           const g = (grupo: string, itens: LinkMenu[]) => itens.map((l) => ({ ...l, grupo }));
+          // antes de a adesão ser aprovada na edição: só a ficha de adesão e o material pedagógico
+          if (aguardandoLiberacao) return [...g("Adesão", [linkAdesao]), linkMaterial];
           return [
             ...linkInicio,
             ...g("Adesão", [linkAdesao, linkCompromisso]),
             ...g("Acompanhamento", [...linkDocumentosMunicipio, ...linkEscolas, linkFrequencia, linkDeclaracoes]),
-            ...g("Comunicação", [linkComunicados, linkMaterial]),
+            linkComunicados,
+            linkMaterial,
             ...g("Coordenação", [...(perfil.avaliacao_liberada ? [linkAvaliacao] : []), linkCertificado, linkMeusDados]),
           ];
         })()

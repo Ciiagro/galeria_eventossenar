@@ -11,6 +11,18 @@ quando usar a service role (acesso total).
 import os
 import threading
 from supabase import create_client, Client, ClientOptions
+from postgrest import SyncPostgrestClient
+from postgrest.utils import SyncClient
+
+
+# No Windows, várias consultas ao mesmo tempo dividindo uma única conexão HTTP/2 dão
+# "[WinError 10035]". Com HTTP/1.1 cada consulta usa a sua própria conexão do conjunto.
+def _criar_sessao(self, base_url, headers, timeout, verify=True, proxy=None):
+    return SyncClient(base_url=base_url, headers=headers, timeout=timeout, verify=verify,
+                      proxy=proxy, follow_redirects=True, http2=False)
+
+
+SyncPostgrestClient.create_session = _criar_sessao
 
 SUPABASE_URL = os.environ["SUPABASE_URL"]
 SUPABASE_SERVICE_KEY = os.environ["SUPABASE_SERVICE_ROLE_KEY"]

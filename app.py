@@ -265,6 +265,12 @@ def carregar_perfil(user):
     linhas = db.table("perfis").select("role, municipio_id, nome").eq("id", user.id).limit(1).execute().data or []
     perfil = dict(linhas[0]) if linhas else {"role": None, "municipio_id": None, "nome": None}
     role = perfil.get("role")
+    # Coordenador só fica liberado com a adesão aprovada NA EDIÇÃO ATIVA; o que valeu em outra edição não conta.
+    if role == "municipio" and perfil.get("municipio_id") is not None:
+        edicao = _ciclo_ativo_id(db)
+        if edicao and not (db.table("adesoes").select("id").eq("ciclo_id", edicao).eq("coordenador_id", user.id)
+                           .eq("status", "aprovada").limit(1).execute().data or []):
+            perfil["municipio_id"] = None
     if role in (None, "admin"):
         ids = None
     else:
@@ -571,7 +577,10 @@ def _contar_escolas_multiplas(resultado, ano, mes, ciclo_id, acao_id):
         db = get_client()
         # total de escolas do município = as da adesão aprovada (as que o coordenador pode usar)
         try:
-            ades = db.table("adesoes").select("id, municipio_id").eq("status", "aprovada").execute().data or []
+            q_ades = db.table("adesoes").select("id, municipio_id").eq("status", "aprovada")
+            if ciclo_id:  # só as adesões da edição escolhida
+                q_ades = q_ades.eq("ciclo_id", ciclo_id)
+            ades = q_ades.execute().data or []
             if ades:
                 por_ades = {a["id"]: a["municipio_id"] for a in ades}
                 ids_ades = list(por_ades)
@@ -703,7 +712,7 @@ def _separar_documentos(resultado, ano, mes, ciclo_id):
                 return False
             return not mes or data[5:7] == f"{mes:02d}"
 
-        previstos = [d["nome"] for d in _documentos_projeto()]
+        previstos = [d["nome"] for d in _documentos_projeto(todos=True)]
         contagem = {t: {"nome": t, "total": 0, "aprovados": 0} for t in previstos}
         for d in docs:
             if not no_periodo(d):
@@ -932,7 +941,12 @@ def salvar_responsavel():
                     print(f"[substituir] não consegui bloquear o login do coordenador anterior: {e_ban2}")
                 # o novo coordenador continua o trabalho: a ficha de adesão (qualquer situação) passa para ele, com escolas e dados
                 try:
-                    db.table("adesoes").update({"coordenador_id": responsavel_id}).eq("coordenador_id", antigo_id).execute()
+                    # só a da edição ativa: as de edições anteriores ficam no nome de quem atuou nelas (histórico)
+                    passar = db.table("adesoes").update({"coordenador_id": responsavel_id}).eq("coordenador_id", antigo_id)
+                    edicao = _ciclo_ativo_id(db)
+                    if edicao:
+                        passar = passar.eq("ciclo_id", edicao)
+                    passar.execute()
                 except Exception as e_ades:  # noqa: BLE001
                     print(f"[substituir] não consegui passar a adesão para o novo coordenador: {e_ades}")
                     adesao_nao_passou = True
@@ -1078,15 +1092,39 @@ def _hoje_br():
     return datetime.now(timezone(timedelta(hours=-3))).date()
 
 
-def _documentos_projeto():
-    """Lista de documentos do projeto com as datas padrão, trocadas pelas que o administrador salvou (tabela prazos_documentos)."""
+_ANO_PRAZOS_ORIGINAIS = 2026  # as datas acima (e a tabela prazos_documentos) são desta edição
+
+
+def _documentos_projeto(ciclo_id=None, todos=False):
+    """Documentos do projeto com os prazos DE CADA EDIÇÃO (sem ciclo_id, a ativa).
+
+    Cada edição usa o que foi salvo em prazos_edicao. Só a edição de 2026 aproveita as datas padrão e a
+    tabela antiga; as edições seguintes começam sem datas. todos=True devolve também os que estão sem data.
+    """
     from datetime import date
+    db = get_client()
+    original = True
     salvos = {}
     try:
-        for r in get_client().table("prazos_documentos").select("nome, abre_em, prazo").execute().data or []:
-            salvos[r["nome"]] = r
-    except Exception:  # noqa: BLE001 - tabela ainda não criada: vale o padrão
-        salvos = {}
+        ciclo_id = ciclo_id or _ciclo_ativo_id(db)
+        if ciclo_id:
+            linha = db.table("ciclos").select("data_inicio").eq("id", ciclo_id).limit(1).execute().data or []
+            if linha:
+                original = int(str(linha[0]["data_inicio"])[:4]) <= _ANO_PRAZOS_ORIGINAIS
+    except Exception as e:  # noqa: BLE001
+        print(f"[prazos] não consegui ler a edição: {e}")
+    if original:
+        try:
+            for r in db.table("prazos_documentos").select("nome, abre_em, prazo").execute().data or []:
+                salvos[r["nome"]] = r
+        except Exception:  # noqa: BLE001 - tabela ainda não criada: vale o padrão
+            pass
+    if ciclo_id:
+        try:
+            for r in db.table("prazos_edicao").select("nome, abre_em, prazo").eq("ciclo_id", ciclo_id).execute().data or []:
+                salvos[r["nome"]] = r
+        except Exception:  # noqa: BLE001 - rode sql/migration_prazos_por_edicao.sql
+            pass
     saida = []
     for d in DOCUMENTOS_PROJETO:
         r = salvos.get(d["nome"])
@@ -1094,8 +1132,10 @@ def _documentos_projeto():
             abre = date.fromisoformat(str(r["abre_em"])[:10])
             prazo = date.fromisoformat(str(r["prazo"])[:10]) if r.get("prazo") else None
             saida.append({"nome": d["nome"], "abre": abre, "prazo": prazo})
-        else:
+        elif original:
             saida.append(dict(d))
+        elif todos:
+            saida.append({"nome": d["nome"], "abre": None, "prazo": None})
     return saida
 
 
@@ -1132,7 +1172,8 @@ def prazos_documentos_listar():
     user, jwt = auth
     if not require_admin(jwt, user):
         return jsonify({"error": "Apenas administradores."}), 403
-    return jsonify([{"nome": d["nome"], "abre_em": d["abre"].isoformat(), "prazo": d["prazo"].isoformat() if d["prazo"] else None} for d in _documentos_projeto()])
+    return jsonify([{"nome": d["nome"], "abre_em": d["abre"].isoformat() if d["abre"] else None, "prazo": d["prazo"].isoformat() if d["prazo"] else None}
+                    for d in _documentos_projeto(request.args.get("ciclo_id"), todos=True)])
 
 
 @app.get("/api/entregas-escolas")
@@ -1512,24 +1553,38 @@ def prazos_documentos_salvar():
     if not require_admin(jwt, user):
         return jsonify({"error": "Apenas administradores."}), 403
     from datetime import date
-    itens = (request.get_json(silent=True) or {}).get("itens") or []
+    corpo = request.get_json(silent=True) or {}
+    itens = corpo.get("itens") or []
+    ciclo_id = corpo.get("ciclo_id") or _ciclo_ativo_id(get_client())
+    if not ciclo_id:
+        return jsonify({"error": "Ative uma edição antes de salvar os prazos."}), 400
     nomes = {d["nome"] for d in DOCUMENTOS_PROJETO}
-    linhas = []
+    linhas, vazios = [], []
     try:
         for i in itens:
             if i.get("nome") not in nomes:
                 continue
-            abre = date.fromisoformat(str(i.get("abre_em"))[:10])
+            if not i.get("abre_em"):
+                if i.get("prazo"):
+                    return jsonify({"error": f"{i['nome']}: preencha também o mês em que fica disponível."}), 400
+                vazios.append(i["nome"])
+                continue
+            abre = date.fromisoformat(str(i["abre_em"])[:10])
             prazo = date.fromisoformat(str(i["prazo"])[:10]) if i.get("prazo") else None
             if prazo and prazo < abre:
                 return jsonify({"error": f"{i['nome']}: o prazo não pode ser antes de abrir."}), 400
-            linhas.append({"nome": i["nome"], "abre_em": abre.isoformat(), "prazo": prazo.isoformat() if prazo else None})
+            linhas.append({"ciclo_id": ciclo_id, "nome": i["nome"], "abre_em": abre.isoformat(), "prazo": prazo.isoformat() if prazo else None})
     except ValueError:
         return jsonify({"error": "Data inválida."}), 400
     try:
-        get_client().table("prazos_documentos").upsert(linhas, on_conflict="nome").execute()
+        db = get_client()
+        if linhas:
+            db.table("prazos_edicao").upsert(linhas, on_conflict="ciclo_id,nome").execute()
+        if vazios:
+            db.table("prazos_edicao").delete().eq("ciclo_id", ciclo_id).in_("nome", vazios).execute()
+        _CACHE_RESUMO.clear()
     except Exception as e:  # noqa: BLE001
-        return jsonify({"error": "Não consegui salvar. Rode no Supabase o arquivo migration_prazos_documentos.sql. (" + str(e) + ")"}), 500
+        return jsonify({"error": "Não consegui salvar. Rode no Supabase o arquivo sql/migration_prazos_por_edicao.sql. (" + str(e) + ")"}), 500
     return jsonify({"ok": True})
 
 
@@ -1699,6 +1754,7 @@ def salvar_ciclo():
         _CACHE_FEED.clear()
         _CACHE_ESCOLAS.clear()
         _CACHE_GERAL.clear()
+        limpar_caches_perfil()
         return jsonify(salvo)
     except Exception as e:
         mensagem = str(e)
@@ -1804,6 +1860,21 @@ def _municipios_contemplados(db=None):
     return {int(k) for k, qtd in _resumo_programa_por_municipio(ciclo_id).items() if qtd}
 
 
+def _municipios_com_adesao_aprovada(db, ciclo_id=None):
+    """IDs dos municípios com termo de adesão aprovado na edição (a ativa, se não vier outra)."""
+    ciclo_id = ciclo_id or _ciclo_ativo_id(db)
+    if not ciclo_id:
+        return set()
+    linhas = db.table("adesoes").select("municipio_id").eq("ciclo_id", ciclo_id).eq("status", "aprovada").execute().data or []
+    return {int(l["municipio_id"]) for l in linhas if l.get("municipio_id")}
+
+
+def _adesoes_que_reservam(db, linhas):
+    """Tira da lista as adesões ainda não aprovadas de coordenador desativado: o município volta a ficar livre."""
+    inativos = _ids_inativos(db)
+    return [l for l in linhas if l.get("status") == "aprovada" or l.get("coordenador_id") not in inativos]
+
+
 def _ids_escolas_no_ciclo(db, ciclo_id, municipio_id=None):
     """IDs das escolas incluídas no programa neste ciclo (de um município, ou de todos)."""
     if not municipio_id:
@@ -1861,7 +1932,8 @@ def listar_escolas_participantes():
 
         if request.args.get("resumo") == "1":
             por_municipio = _resumo_programa_por_municipio(ciclo_id)
-            return jsonify({"ciclo_id": ciclo_id, "por_municipio": por_municipio, "total": sum(por_municipio.values())})
+            return jsonify({"ciclo_id": ciclo_id, "por_municipio": por_municipio, "total": sum(por_municipio.values()),
+                            "adesao_aprovada": sorted(_municipios_com_adesao_aprovada(get_client(), ciclo_id))})
 
         municipio_id = request.args.get("municipio_id")
         return jsonify({"ciclo_id": ciclo_id, "escola_ids": _ids_escolas_no_ciclo(db, ciclo_id, municipio_id)})
@@ -2204,6 +2276,8 @@ def listar_documentos():
         ciclo_id = request.args.get("ciclo_id")
 
         fila_analise = request.args.get("fila_analise") == "1"
+        if fila_analise and not ciclo_id:  # a fila de análise é só da edição ativa
+            ciclo_id = _ciclo_ativo_id(get_client())
         ids_docs = _ids_grupos_documentos(db) if fila_analise else []
         # o Apoiador de Visitas vê só o que ele enviou: filtra já no banco (antes baixava tudo e filtrava aqui)
         so_do_usuario = carregar_perfil(user).get("role") == "apoiador_visitas"
@@ -2211,6 +2285,8 @@ def listar_documentos():
         def montar_query(somente_documentos=False):
             query = db.table("documentos").select("*, tipos_documento(nome), escolas(nome, endereco), acoes_pedagogicas(nome, exige_pdf)")
             if somente_documentos:
+                if ciclo_id:
+                    query = query.eq("ciclo_id", ciclo_id)
                 return query.in_("acao_pedagogica_id", ids_docs).order("created_at", desc=True).order("id")
             if so_do_usuario:
                 query = query.eq("responsavel_envio_id", user.id)
@@ -2265,7 +2341,8 @@ def listar_documentos():
             if _CACHE_APOIO_REL["exp"] < agora_ap:
                 db_ap = get_client()
                 aps = db_ap.table("perfis").select("id, nome").eq("role", "apoiador_relatorios").execute().data or []
-                nomes_ap = {x["id"]: x["nome"] for x in aps}
+                inativos_ap = _ids_inativos(db_ap)
+                nomes_ap = {x["id"]: x["nome"] for x in aps if x["id"] not in inativos_ap}
                 mapa = {}
                 if nomes_ap:
                     for r in fetch_all(lambda: db_ap.table("perfil_municipios").select("perfil_id, municipio_id").in_("perfil_id", list(nomes_ap)).order("perfil_id")):
@@ -2279,8 +2356,14 @@ def listar_documentos():
         except Exception:  # noqa: BLE001
             pass
         # Relatório / Lista / Portfólio do projeto: informa se foi enviado fora do prazo (e quantos dias depois)
-        prazos_projeto = {x["nome"]: x["prazo"] for x in _documentos_projeto() if x["prazo"]}
+        por_edicao = {}
         for d in docs:
+            if not d.get("subtipo"):
+                continue
+            edicao = d.get("ciclo_id")
+            if edicao not in por_edicao:
+                por_edicao[edicao] = {x["nome"]: x["prazo"] for x in _documentos_projeto(edicao) if x["prazo"]}
+            prazos_projeto = por_edicao[edicao]
             if d.get("subtipo") in prazos_projeto:
                 d["dias_atraso"] = _dias_atraso(prazos_projeto[d["subtipo"]], d.get("created_at"))
         # documento valendo para várias escolas: devolve os nomes delas
@@ -2696,6 +2779,9 @@ def contar_para_analisar():
             .eq("status", "pendente").eq("arquivado", False).is_("analise_status", "null")
             .or_("origem.is.null,origem.neq.visita")
         )
+        edicao = _ciclo_ativo_id(db)
+        if edicao:
+            consulta = consulta.eq("ciclo_id", edicao)
         if permitidos is not None:
             consulta = consulta.in_("municipio_id", list(permitidos))
         total = consulta.limit(1).execute().count or 0
@@ -2806,6 +2892,34 @@ def analisar_documento():
 # ------------------------------------------------------------
 # EQUIPE: Apoiador de Visitas e Apoiador de Relatórios (só admin)
 # ------------------------------------------------------------
+def _ids_inativos(db):
+    """IDs dos usuários desativados (vazio se a coluna `ativo` ainda não existir)."""
+    try:
+        return {p["id"] for p in (db.table("perfis").select("id").eq("ativo", False).execute().data or [])}
+    except Exception:  # noqa: BLE001
+        return set()
+
+
+def _ids_que_ja_atuaram(db, ids):
+    """Quem já enviou, analisou ou validou documento, ou atendeu município em edição anterior: não pode ser excluído."""
+    if not ids:
+        return set()
+    atuaram = set()
+    edicao = _ciclo_ativo_id(db)
+    try:
+        consulta = db.table("equipe_historico").select("perfil_id").in_("perfil_id", list(ids))
+        if edicao:
+            consulta = consulta.neq("ciclo_id", edicao)
+        atuaram = {l["perfil_id"] for l in (consulta.execute().data or [])}
+    except Exception as e:  # noqa: BLE001 - tabela do histórico ainda não criada
+        print(f"[equipe] não consegui ler o histórico: {e}")
+    for i in ids:
+        if i not in atuaram and db.table("documentos").select("id").or_(
+                f"responsavel_envio_id.eq.{i},analise_por.eq.{i},validado_por.eq.{i}").limit(1).execute().data:
+            atuaram.add(i)
+    return atuaram
+
+
 @app.get("/api/usuarios")
 def listar_usuarios():
     auth = require_user()
@@ -2833,7 +2947,11 @@ def listar_usuarios():
             linhas = db.table("perfil_municipios").select("perfil_id, municipio_id").in_("perfil_id", ids).execute().data or []
             for linha in linhas:
                 atribuicoes.setdefault(linha["perfil_id"], []).append(linha["municipio_id"])
+        inativos = _ids_inativos(db)
+        atuaram = _ids_que_ja_atuaram(db, ids)
         for p in perfis:
+            p["ativo"] = p["id"] not in inativos
+            p["pode_excluir"] = p["id"] not in atuaram
             try:
                 p["email"] = db.auth.admin.get_user_by_id(p["id"]).user.email
             except Exception:
@@ -2902,7 +3020,8 @@ def salvar_usuario():
         if role in PAPEIS_APOIADOR and municipio_ids:
             # cada município fica com um único apoiador de cada função (visitas / relatórios)
             outros = db.table("perfis").select("id, nome").eq("role", role).execute().data or []
-            outros = {o["id"]: o["nome"] for o in outros if str(o["id"]) != str(usuario_id or "")}
+            inativos = _ids_inativos(db)  # o município de quem está inativo pode passar para outro
+            outros = {o["id"]: o["nome"] for o in outros if str(o["id"]) != str(usuario_id or "") and o["id"] not in inativos}
             if outros:
                 linhas = db.table("perfil_municipios").select("perfil_id, municipio_id").in_("perfil_id", list(outros)).execute().data or []
                 ocupados = {int(l["municipio_id"]): outros[l["perfil_id"]] for l in linhas}
@@ -2912,9 +3031,9 @@ def salvar_usuario():
                     nome_m = (db.table("municipios").select("nome").eq("id", m0).limit(1).execute().data or [{}])[0].get("nome", m0)
                     return jsonify({"error": f"O município {nome_m} já tem {ROTULO_PAPEL_APOIADOR[role]} ({ocupados[m0]}). Cada município fica com um só."}), 400
         if novos:
-            contemplados = _municipios_contemplados(db)
-            if any(m not in contemplados for m in novos):
-                return jsonify({"error": "Só é possível escolher municípios que já têm escolas no programa. Marque as escolas em Escolas do programa primeiro."}), 400
+            aprovados = _municipios_com_adesao_aprovada(db)
+            if any(m not in aprovados for m in novos):
+                return jsonify({"error": "Só é possível escolher municípios com o Termo de Adesão aprovado nesta edição."}), 400
         if not foto and (not usuario_id or not _tem_foto_coordenador(usuario_id)):
             return jsonify({"error": MSG_FOTO_OBRIGATORIA}), 400
         if usuario_id:
@@ -3028,6 +3147,8 @@ def excluir_usuario():
         existente = db.table("perfis").select("role").eq("id", usuario_id).limit(1).execute().data or []
         if not existente or existente[0]["role"] not in PAPEIS_EQUIPE:
             return jsonify({"error": "Só é possível excluir a equipe (apoiadores e administradores) por aqui."}), 404
+        if _ids_que_ja_atuaram(db, [str(usuario_id)]):
+            return jsonify({"error": "Esta pessoa já atuou no sistema e não pode ser excluída. Use \"Desativar\"."}), 400
         db.auth.admin.delete_user(usuario_id)
         registrar_auditoria(user, "Excluiu usuário da equipe", "usuario", usuario_id, {"papel": existente[0]["role"]})
         limpar_caches_perfil()
@@ -3528,6 +3649,11 @@ def municipios_numeros():
         ativos = [p for p in perfis if p.get("ativo") is not False]
         inativos = {p["id"] for p in perfis if p.get("ativo") is False}
         cadastros = [c for c in fetch_all(lambda: db.table("coordenadores_cadastro").select("user_id, municipio_id").order("user_id")) if c.get("municipio_id")]
+        # atuante = tem adesão validada na edição ativa (o cadastro continua, mas só conta depois da nova adesão)
+        edicao = _ciclo_ativo_id(db)
+        if edicao:
+            validados = {a["coordenador_id"] for a in fetch_all(lambda: db.table("adesoes").select("id, coordenador_id").eq("status", "aprovada").eq("ciclo_id", edicao).order("id"))}
+            cadastros = [c for c in cadastros if c["user_id"] in validados]
         coordenadores = sum(1 for c in cadastros if c["user_id"] not in inativos)
         coordenadores_desativados = sum(1 for c in cadastros if c["user_id"] in inativos)
         desativados_relatorios = sum(1 for p in perfis if p.get("ativo") is False and p.get("role") == "apoiador_relatorios")
@@ -3790,17 +3916,19 @@ def cadastro_municipios():
         def montar():
             db = get_client()
             municipios = db.table("municipios").select("id, nome").order("nome").execute().data or []
+            fora = _coordenadores_de_outra_edicao(db)
             com_coordenador = {
                 r["municipio_id"]
                 for r in (db.table("municipios_extra").select("municipio_id, responsavel_id").execute().data or [])
-                if r.get("responsavel_id")
+                if r.get("responsavel_id") and r["responsavel_id"] not in fora
             }
             # Município com termo assinado (adesão enviada ou aprovada no ciclo ativo) não aceita nova adesão: sai da lista
             ciclo_id = _ciclo_ativo_id(db)
             com_termo = set()
             if ciclo_id:
                 # qualquer adesão do ciclo (rascunho, devolvida, em análise ou aprovada) já "reserva" o município
-                linhas = db.table("adesoes").select("municipio_id").eq("ciclo_id", ciclo_id).execute().data or []
+                linhas = db.table("adesoes").select("municipio_id, coordenador_id, status").eq("ciclo_id", ciclo_id).execute().data or []
+                linhas = _adesoes_que_reservam(db, linhas)
                 com_termo = {l["municipio_id"] for l in linhas if l.get("municipio_id")}
             # município já escolhido por outro coordenador no cadastro (e que não foi desativado) também sai da lista
             try:
@@ -3808,7 +3936,7 @@ def cadastro_municipios():
             except Exception:  # noqa: BLE001 - coluna ativo ainda não criada
                 inativos = set()
             for c in fetch_all(lambda: db.table("coordenadores_cadastro").select("user_id, municipio_id").order("user_id")):
-                if c.get("municipio_id") and c["user_id"] not in inativos:
+                if c.get("municipio_id") and c["user_id"] not in inativos and c["user_id"] not in fora:
                     com_termo.add(c["municipio_id"])
             return [
                 {"id": m["id"], "nome": m["nome"], "ocupado": m["id"] in com_coordenador}
@@ -4184,7 +4312,7 @@ def cadastrar_coordenador():
         if not (db.table("municipios").select("id").eq("id", municipio_id).limit(1).execute().data or []):
             return jsonify({"error": "Município não encontrado."}), 400
         ja_tem = db.table("municipios_extra").select("responsavel_id").eq("municipio_id", municipio_id).limit(1).execute().data or []
-        if ja_tem and ja_tem[0].get("responsavel_id"):
+        if ja_tem and ja_tem[0].get("responsavel_id") and ja_tem[0]["responsavel_id"] not in _coordenadores_de_outra_edicao(db):
             return jsonify({"error": "Este município já tem coordenador(a) cadastrado(a). Fale com o administrador."}), 409
         if (db.table("coordenadores_cadastro").select("user_id").eq("cpf", cpf).limit(1).execute().data or []):
             return jsonify({"error": "Já existe um cadastro com este CPF. Entre com o seu e-mail e senha."}), 409
@@ -4223,6 +4351,27 @@ def cadastrar_coordenador():
 
 def _eh_coordenador(user):
     return DEV_SKIP_AUTH or carregar_perfil(user).get("role") == "municipio"
+
+
+MSG_COMPROMISSO_DEPOIS = "O termo de compromisso é liberado depois que o administrador aprovar a sua adesão nesta edição."
+
+
+def _coordenadores_de_outra_edicao(db):
+    """Coordenadores que atuaram em outra edição e ainda não fizeram adesão na ativa: podem continuar ou não.
+    Ficam só com o cadastro: não aguardam liberação nem prendem o município."""
+    edicao = _ciclo_ativo_id(db)
+    if not edicao:
+        return set()
+    adesoes = fetch_all(lambda: db.table("adesoes").select("id, coordenador_id, ciclo_id, status").order("id"))
+    antes = {a["coordenador_id"] for a in adesoes if a["ciclo_id"] != edicao and a["status"] == "aprovada"}
+    antes |= {x["coordenador_id"] for x in (db.table("compromissos").select("coordenador_id, ciclo_id, assinado_em").neq("ciclo_id", edicao).execute().data or []) if x.get("assinado_em")}
+    return antes - {a["coordenador_id"] for a in adesoes if a["ciclo_id"] == edicao}
+
+
+def _aguardando_adesao(user):
+    """Coordenador sem adesão aprovada na edição ativa."""
+    perfil = carregar_perfil(user)
+    return perfil.get("role") == "municipio" and perfil.get("municipio_id") is None
 
 
 def _ids_grupos_documentos(db):
@@ -4343,9 +4492,10 @@ def adesao_municipios():
         ocupados = set()
         if ciclo_id:
             linhas = (
-                db.table("adesoes").select("municipio_id, coordenador_id")
+                db.table("adesoes").select("municipio_id, coordenador_id, status")
                 .eq("ciclo_id", ciclo_id).execute().data or []
             )
+            linhas = _adesoes_que_reservam(db, linhas)
             ocupados = {l["municipio_id"] for l in linhas if l["coordenador_id"] != getattr(user, "id", None)}
         # município com termo assinado de OUTRA pessoa sai da lista (o do próprio coordenador continua, para ele ver a escolha)
         return jsonify([{"id": m["id"], "nome": m["nome"], "ocupado": False} for m in municipios if m["id"] not in ocupados])
@@ -4663,10 +4813,10 @@ def salvar_adesao():
             if not (db.table("municipios").select("id").eq("id", municipio_id).limit(1).execute().data or []):
                 return jsonify({"error": "Município não encontrado."}), 400
             outro = (
-                db.table("adesoes").select("id").eq("ciclo_id", ciclo_id).eq("municipio_id", municipio_id)
-                .in_("status", ["enviada", "aprovada"]).neq("coordenador_id", user.id).limit(1).execute().data or []
+                db.table("adesoes").select("id, coordenador_id, status").eq("ciclo_id", ciclo_id).eq("municipio_id", municipio_id)
+                .in_("status", ["enviada", "aprovada"]).neq("coordenador_id", user.id).execute().data or []
             )
-            if outro:
+            if _adesoes_que_reservam(db, outro):
                 return jsonify({"error": "Este município já tem uma adesão enviada por outro coordenador."}), 409
 
         # escolas: só do município escolhido, sem repetir
@@ -4711,14 +4861,6 @@ def salvar_adesao():
                 return jsonify({"error": "Anexe o termo assinado (PDF) antes de enviar a adesão."}), 400
             if _hash_conteudo_adesao(campos, municipio_id, itens) != existente.get("termo_assinado_hash"):
                 return jsonify({"error": "Os dados da ficha mudaram depois do termo assinado. Gere o termo de novo, assine e anexe o novo PDF."}), 400
-            # o termo de compromisso do coordenador também precisa estar assinado (aba "Termo de compromisso")
-            try:
-                comp = db.table("compromissos").select("assinado_em").eq("ciclo_id", ciclo_id).eq("coordenador_id", user.id).limit(1).execute().data or []
-            except Exception as e_comp:  # noqa: BLE001
-                print(f"[compromisso] tabela indisponível: {e_comp}")
-                return jsonify({"error": "O termo de compromisso ainda não foi configurado no banco. Avise o administrador (migration_termo_compromisso.sql)."}), 500
-            if not (comp and comp[0].get("assinado_em")):
-                return jsonify({"error": "Assine o termo de compromisso (aba 5 - Termo de compromisso) antes de enviar a adesão."}), 400
 
         agora = datetime.now(timezone.utc).isoformat()
         dados = {
@@ -6389,9 +6531,15 @@ def atividade_recente():
         return jsonify({"error": "Apenas administradores."}), 403
     try:
         db = get_client()
-        linhas = _com_tentativas(lambda: db.table("documentos").select(
-            "id, created_at, municipio_id, subtipo, status, escolas(nome), acoes_pedagogicas(nome, exige_pdf)"
-        ).order("created_at", desc=True).limit(6).execute()).data or []
+        edicao = _com_tentativas(lambda: _ciclo_ativo_id(db))
+        def _ultimos():
+            q = db.table("documentos").select(
+                "id, created_at, municipio_id, subtipo, status, escolas(nome), acoes_pedagogicas(nome, exige_pdf)"
+            )
+            if edicao:
+                q = q.eq("ciclo_id", edicao)
+            return q.order("created_at", desc=True).limit(6).execute()
+        linhas = _com_tentativas(_ultimos).data or []
         ids = list({l["municipio_id"] for l in linhas if l.get("municipio_id")})
         nomes = {}
         if ids:
@@ -6463,6 +6611,8 @@ def compromisso_status():
     user, _ = auth
     if not _eh_coordenador(user):
         return jsonify({"error": "Apenas coordenadores assinam o termo de compromisso."}), 403
+    if _aguardando_adesao(user):
+        return jsonify({"error": MSG_COMPROMISSO_DEPOIS}), 403
     try:
         db = get_client()
         ctx = _contexto_compromisso(db, user)
@@ -6498,6 +6648,8 @@ def compromisso_pedir_codigo():
     user, _ = auth
     if not _eh_coordenador(user):
         return jsonify({"error": "Apenas coordenadores."}), 403
+    if _aguardando_adesao(user):
+        return jsonify({"error": MSG_COMPROMISSO_DEPOIS}), 403
     try:
         db = get_client()
         ctx = _contexto_compromisso(db, user)
@@ -6546,6 +6698,8 @@ def compromisso_assinar():
     user, _ = auth
     if not _eh_coordenador(user):
         return jsonify({"error": "Apenas coordenadores."}), 403
+    if _aguardando_adesao(user):
+        return jsonify({"error": MSG_COMPROMISSO_DEPOIS}), 403
     body = request.get_json(force=True, silent=True) or {}
     codigo = _so_digitos(body.get("codigo"))
     try:
@@ -6706,8 +6860,14 @@ def coordenadores_situacao():
                     saida[c["user_id"]]["cadastrado_em"] = c.get("created_at")
         except Exception as e_cad:  # noqa: BLE001
             print(f"[coordenadores] não consegui ler os cadastros: {e_cad}")
-        try:  # ficha/termo de adesão de cada coordenador (para o menu "Ver termo de adesão")
-            for a in fetch_all(lambda: db.table("adesoes").select("id, coordenador_id, status, termo_assinado_nome").order("id")):
+        try:  # ficha/termo de adesão de cada coordenador NA EDIÇÃO ATIVA (para o menu "Ver termo de adesão")
+            edicao = _ciclo_ativo_id(db)
+            def consulta_adesoes():
+                q = db.table("adesoes").select("id, coordenador_id, status, termo_assinado_nome")
+                if edicao:
+                    q = q.eq("ciclo_id", edicao)
+                return q.order("id")
+            for a in fetch_all(consulta_adesoes):
                 if a.get("coordenador_id") in saida and a.get("status") != "rascunho":
                     saida[a["coordenador_id"]].update({"adesao_id": a["id"], "adesao_status": a.get("status"),
                                                        "adesao_assinada": bool(a.get("termo_assinado_nome"))})
@@ -7050,7 +7210,7 @@ def enviar_termo_compromisso():
 
 @app.post("/api/admin/coordenadores/ativo")
 def coordenador_ativar_desativar():
-    """Liga ou desliga o acesso de um coordenador (nada é apagado: cadastro, termos e documentos continuam guardados)."""
+    """Liga ou desliga o acesso de um coordenador ou apoiador (nada é apagado: cadastro, termos e documentos continuam guardados)."""
     auth = require_user()
     if not auth:
         return jsonify({"error": "Não autenticado"}), 401
@@ -7065,8 +7225,17 @@ def coordenador_ativar_desativar():
     try:
         db = get_client()
         perfil = (db.table("perfis").select("id, role").eq("id", alvo).limit(1).execute().data or [None])[0]
-        if not perfil or perfil.get("role") != "municipio":
-            return jsonify({"error": "Só é possível ativar ou desativar coordenadores."}), 400
+        papel = (perfil or {}).get("role")
+        if papel != "municipio" and papel not in PAPEIS_APOIADOR:
+            return jsonify({"error": "Só é possível ativar ou desativar coordenadores e apoiadores."}), 400
+        if ativo and papel in PAPEIS_APOIADOR:  # não pode voltar se o município já passou para outro
+            meus = [l["municipio_id"] for l in (db.table("perfil_municipios").select("municipio_id").eq("perfil_id", alvo).execute().data or [])]
+            inativos = _ids_inativos(db)
+            colegas = [p["id"] for p in (db.table("perfis").select("id").eq("role", papel).execute().data or [])
+                       if p["id"] != alvo and p["id"] not in inativos]
+            if meus and colegas and db.table("perfil_municipios").select("municipio_id").in_("perfil_id", colegas).in_("municipio_id", meus).limit(1).execute().data:
+                return jsonify({"error": f"Os municípios desta pessoa já estão com outro {ROTULO_PAPEL_APOIADOR[papel]}. Tire-os de um dos dois antes de reativar."}), 400
+        quem = "coordenador" if papel == "municipio" else "apoiador"
         try:
             db.table("perfis").update({"ativo": ativo}).eq("id", alvo).execute()
         except Exception as e_col:  # noqa: BLE001
@@ -7077,7 +7246,7 @@ def coordenador_ativar_desativar():
             db.auth.admin.update_user_by_id(alvo, {"ban_duration": "none" if ativo else "876000h"})
         except Exception as e_ban:  # noqa: BLE001
             print(f"[ativo] não consegui {'liberar' if ativo else 'bloquear'} o login de {alvo}: {e_ban}")
-        registrar_auditoria(user, "Ativou acesso de coordenador" if ativo else "Desativou acesso de coordenador", "usuario", alvo)
+        registrar_auditoria(user, f"Ativou acesso de {quem}" if ativo else f"Desativou acesso de {quem}", "usuario", alvo)
         limpar_caches_perfil()
         _municipios_cache.clear()
         return jsonify({"ok": True, "ativo": ativo})
@@ -7107,6 +7276,11 @@ def listar_coordenadores_cadastrados():
             for r in (db.table("municipios_extra").select("responsavel_id").execute().data or [])
             if r.get("responsavel_id")
         }
+        edicao = _ciclo_ativo_id(db)
+        if edicao:  # só continua liberado quem tem adesão validada pelo administrador na edição ativa
+            validados = {a["coordenador_id"] for a in fetch_all(lambda: db.table("adesoes").select("id, coordenador_id").eq("status", "aprovada").eq("ciclo_id", edicao).order("id"))}
+            liberados &= validados
+        liberados |= _coordenadores_de_outra_edicao(db)  # só o cadastro: não estão esperando liberação
         cadastros = [c for c in cadastros if c["user_id"] not in liberados]
         # quem está desativado não espera liberação: aparece na aba "Desativados"
         try:
@@ -7170,7 +7344,7 @@ def aprovar_adesao():
 
         extra = db.table("municipios_extra").select("responsavel_id, responsavel_nome").eq("municipio_id", adesao["municipio_id"]).limit(1).execute().data or []
         atual = extra[0].get("responsavel_id") if extra else None
-        if atual and atual != adesao["coordenador_id"]:
+        if atual and atual != adesao["coordenador_id"] and atual not in _coordenadores_de_outra_edicao(db):
             return jsonify({"error": f"Este município já tem outro coordenador ({extra[0].get('responsavel_nome') or 'sem nome'}). Remova-o em Coordenadores antes de aprovar."}), 409
 
         itens = db.table("adesao_escolas").select("escola_id").eq("adesao_id", adesao["id"]).execute().data or []
@@ -7282,6 +7456,15 @@ def _alcance(role):
     return False, _COLUNA_DO_PAPEL.get(role)
 
 
+def _edicao_dos_comunicados(db):
+    """Edição ativa, se os comunicados já são separados por edição (sql/migration_comunicados_edicao.sql)."""
+    try:
+        db.table("comunicados").select("ciclo_id").limit(1).execute()
+    except Exception:  # noqa: BLE001 - coluna ainda não criada: mostra todos, como antes
+        return None
+    return _ciclo_ativo_id(db)
+
+
 def _comunicados_visiveis(db, role, colunas, limite=100, usuario_id=None):
     """Comunicados que este perfil enxerga. Se o comunicado tem `destinatarios_ids` (pessoas escolhidas),
     só essas pessoas o veem; sem a lista, vale o grupo inteiro."""
@@ -7289,8 +7472,12 @@ def _comunicados_visiveis(db, role, colunas, limite=100, usuario_id=None):
     if not eh_admin and not coluna:
         return []
 
+    edicao = _edicao_dos_comunicados(db)
+
     def _buscar(cols):
         consulta = db.table("comunicados").select(cols).eq("arquivado", False)
+        if edicao:  # comunicado de outra edição não aparece na atual
+            consulta = consulta.eq("ciclo_id", edicao)
         if coluna:
             consulta = consulta.eq(coluna, True)
         return consulta.order("fixado", desc=True).order("criado_em", desc=True).limit(limite).execute().data or []
@@ -7594,6 +7781,9 @@ def criar_comunicado():
         return jsonify({"error": erro_anexo}), 400
     drive_id = None
     try:
+        edicao = _edicao_dos_comunicados(get_client())
+        if edicao:
+            campos["ciclo_id"] = edicao
         campos["criado_por"] = getattr(user, "id", None)
         campos["criado_por_nome"] = carregar_perfil(user).get("nome") or getattr(user, "email", None)
         if anexo:

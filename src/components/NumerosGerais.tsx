@@ -16,7 +16,7 @@ export function NumerosGerais() {
 
   const desativ = (q?: number) => (q ? ` · ${q} desativado${q > 1 ? "s" : ""}` : "");
   const itens = [
-    { v: fmt(n?.coord), t: "Coordenadores atuantes", d: `ativos nos municípios${desativ(n?.dCoord)}`, c: "#0A7A3E", fundo: "#E3F4EA", Icone: UserIcon },
+    { v: fmt(n?.coord), t: "Coordenadores atuantes", d: `com adesão validada nesta edição${desativ(n?.dCoord)}`, c: "#0A7A3E", fundo: "#E3F4EA", Icone: UserIcon },
     { v: fmt(n?.rel), t: "Apoiadores de Relatórios", d: `analisam os documentos enviados${desativ(n?.dRel)}`, c: "#6B3FA0", fundo: "#EFE6F7", Icone: ClipboardListIcon },
     { v: fmt(n?.vis), t: "Apoiadores de Visitas", d: `acompanham as visitas às escolas${desativ(n?.dVis)}`, c: "#0F4C85", fundo: "#E1EEF9", Icone: MapPinIcon },
   ];

@@ -51,8 +51,19 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
         const chave = `compromisso_ok:${usuarioId}`;
         let jaAssinou = false;
         try { jaAssinou = window.sessionStorage.getItem(chave) === "1"; } catch { /* ignora */ }
-        if (jaAssinou) { if (vivo) setVerificado(usuarioId); return; } // assinou antes: não precisa conferir de novo
         const perfil = await apiGetCache("/api/perfil");
+        // sem adesão aprovada na edição ativa: o termo de compromisso ainda não abre, vai para a ficha
+        if (perfil?.role === "municipio" && !perfil.municipio_id) {
+          try { window.sessionStorage.removeItem(chave); } catch { /* ignora */ }
+          const liberadas = ["/adesao/ficha", "/adesao/termo", "/material-instrucional"];
+          if (!liberadas.includes(pathname)) {
+            if (vivo) { router.replace("/adesao/ficha"); setVerificado(null); }
+            return;
+          }
+          if (vivo) setVerificado(usuarioId);
+          return;
+        }
+        if (jaAssinou) { if (vivo) setVerificado(usuarioId); return; } // assinou antes: não precisa conferir de novo
         if (perfil?.role === "municipio" && perfil.municipio_id) {
           const c = await apiGetCache("/api/compromisso", 20_000); // mesma chamada da barra lateral e da página: só uma vai ao servidor
           if (c?.assinado) { try { window.sessionStorage.setItem(chave, "1"); } catch { /* ignora */ } }
@@ -87,6 +98,6 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
 
   if (carregando) return null;
   if (publica) return <>{children}</>;
-  if (sessao) return pathname === "/compromisso" || pathname === "/meus-dados" || verificado === usuarioId ? <>{children}</> : null;
+  if (sessao) return verificado === usuarioId || (pathname === "/compromisso" || pathname === "/meus-dados") ? <>{children}</> : null;
   return null;
 }

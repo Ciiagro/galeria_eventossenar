@@ -134,8 +134,8 @@ function ResponsaveisPage() {
     [municipios, municipioId]
   );
   const responsaveis = municipios.filter((municipio) => municipio.responsavel_nome || municipio.responsavel_email);
-  // Liberados = quem está com acesso; quem foi desativado aparece só na aba "Desativados"
-  const liberadosAtivos = responsaveis.filter((m) => situacao[m.responsavel_id ?? ""]?.ativo !== false);
+  // Liberados = adesão validada na edição ativa; quem foi desativado aparece só na aba "Desativados"
+  const liberadosAtivos = responsaveis.filter((m) => { const x = situacao[m.responsavel_id ?? ""]; return x?.ativo !== false && x?.adesao_status === "aprovada"; });
   // só os municípios contemplados; o que já tem responsável continua na lista para poder ser editado
   const opcoesMunicipio = useMemo(
     () =>
@@ -691,7 +691,7 @@ ${tabelaEscolas}
         {aba === "aguardando" && !mostrarFormulario && (
           <div className="mt-3 space-y-3">
             <p className="text-sm text-brand-dark/75">
-              Coordenadores que se cadastraram pelo link de adesão. O município é liberado quando você aprova a adesão deles em <strong>Termo de Adesão</strong>.
+              Coordenadores que ainda não têm adesão validada nesta edição. Eles passam para Liberados quando você aprova a adesão em <strong>Termo de Adesão</strong>.
             </p>
             {cadastros && cadastros.length === 0 && (
               <div className="rounded-xl border border-dashed border-black/10 p-6 text-center text-sm text-brand-dark/75">Nenhum cadastro aguardando liberação.</div>
@@ -741,7 +741,7 @@ ${tabelaEscolas}
                             <td className="px-3 py-3">
                               {sit(c.user_id)?.ativo === false
                                 ? <Pilula texto="Desativado" fundo="#F8E1DF" cor="#9B2C25" />
-                                : <Pilula texto="Ativo" fundo="#E3F4EA" cor="#17613B" />}
+                                : <Pilula texto="Pendente" fundo="#FFF3CC" cor="#6E4B00" />}
                             </td>
                             <td className="hidden xl:table-cell whitespace-nowrap px-3 py-3 font-medium">{dataCurta(c.cadastrado_em)}{diasParado(c.cadastrado_em, c.adesao_status) && <span className="block text-xs font-semibold text-[#9B5A00]">{diasParado(c.cadastrado_em, c.adesao_status)}</span>}</td>
                             <td className="px-3 py-3 text-right" onClick={(e) => e.stopPropagation()}>

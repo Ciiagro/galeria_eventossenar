@@ -14,7 +14,7 @@ function RelogioIcon({ className = "h-3.5 w-3.5" }: { className?: string }) {
 }
 const ROT = "inline-flex items-center justify-center gap-1.5";
 
-type Linha = { nome: string; abre_em: string; prazo: string | null };
+type Linha = { nome: string; abre_em: string | null; prazo: string | null };
 
 const CAMPO = "w-full rounded-lg border border-black/10 bg-white px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-brand-light/30 focus:border-brand-light";
 
@@ -26,13 +26,13 @@ function ultimoDia(m: string) {
 }
 
 // O administrador define, por mês, quando cada documento das formações passa a aparecer para o coordenador e o prazo de envio.
-export function PrazosDocumentos() {
+export function PrazosDocumentos({ cicloId, edicao }: { cicloId: string; edicao: string }) {
   const [linhas, setLinhas] = useState<Linha[] | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
 
-  useEffect(() => { apiGet("/api/admin/prazos-documentos").then(setLinhas).catch((e) => setErro(e.message)); }, []);
+  useEffect(() => { apiGet(`/api/admin/prazos-documentos?ciclo_id=${cicloId}`).then(setLinhas).catch((e) => setErro(e.message)); }, [cicloId]);
 
   function mudar(nome: string, campo: "abre_em" | "prazo", mes: string) {
     setMsg(null);
@@ -42,7 +42,7 @@ export function PrazosDocumentos() {
   async function salvar() {
     setSalvando(true); setErro(null); setMsg(null);
     try {
-      await apiPost("/api/admin/prazos-documentos", { itens: linhas });
+      await apiPost("/api/admin/prazos-documentos", { ciclo_id: cicloId, itens: linhas });
       setMsg("Prazos salvos.");
     } catch (e) {
       setErro(e instanceof Error ? e.message : "Não consegui salvar.");
@@ -63,7 +63,7 @@ export function PrazosDocumentos() {
   if (!linhas) return erro ? <p className="mt-6 text-sm text-status-pendente">{erro}</p> : null;
   return (
     <section className="mt-6 rounded-2xl border border-black/5 bg-white p-4 shadow-sm sm:p-5">
-      <h2 className="text-lg font-bold text-brand-dark">Prazos dos documentos das formações</h2>
+      <h2 className="text-lg font-bold text-brand-dark">Prazos dos documentos das formações · {edicao}</h2>
       <p className="mt-1 text-sm text-brand-dark/75">
         Escolha o mês em que cada documento passa a aparecer para o coordenador e o mês limite de envio. O Portfólio é o documento final e pode ficar sem prazo.
       </p>
