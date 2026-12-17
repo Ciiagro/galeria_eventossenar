@@ -6,6 +6,7 @@ import { TituloPagina, Indicador } from "@/components/TituloPagina";
 import { apiGet } from "@/lib/api";
 import { LembretePendencias } from "@/components/LembretePendencias";
 import { RelatorioFinal } from "@/components/RelatorioFinal";
+import { PainelDesempenho } from "@/components/PainelDesempenho";
 import { RodapeTabela } from "@/components/TabelaCoordenadores";
 import { AlertIcon, BuildingIcon, CalendarIcon, CheckIcon, FileTextIcon, MapPinIcon, SearchIcon } from "@/components/icons";
 
@@ -37,7 +38,7 @@ function Entregas() {
   const [mostrar, setMostrar] = useState<"todos" | "pendentes" | "no_prazo" | "fora_prazo">("todos");
   const [detalhe, setDetalhe] = useState<{ m: Linha; c: Coluna } | null>(null);
   const [pagina, setPagina] = useState(1);
-  const [aba, setAba] = useState<"grade" | "ranking">("grade");
+  const [aba, setAba] = useState<"grade" | "ranking" | "desempenho">("grade");
   const [formacaoRanking, setFormacaoRanking] = useState(""); // "" = todas as formações
   const porPagina = 10;
 
@@ -84,7 +85,7 @@ function Entregas() {
   // (piso 40); envio parcial vale proporcional às escolas; prazo vencido sem envio = 0. Prazo ainda aberto não conta.
   const PENALIDADE_DIA = 5;
   const PISO_ATRASO = 40;
-  type Fase = { nome: string; estado: "no_prazo" | "fora" | "atrasado" | "a_enviar" | "fechado"; detalhe: string };
+  type Fase = { nome: string; linhas: { doc: string; texto: string; cor: string }[] };
   type ItemRanking = { m: Linha; nota: number | null; noPrazo: number; foraPrazo: number; emAtraso: number; atrasoMedio: number; contados: number; fases: Fase[] };
   const rotuloCurto = (n: string) => (n.startsWith("Lista") ? "Lista" : n.startsWith("Portfólio") ? "Portfólio" : "Relatório");
   const gruposRanking = grupos.filter(([nome]) => !formacaoRanking || nome === formacaoRanking);
@@ -108,20 +109,22 @@ function Entregas() {
           contados++; emAtraso++; // venceu e nada foi enviado: 0 ponto
         }
       }
-      // situação de cada formação (relatório + lista juntos): o pior caso dos dois documentos
-      const fases: Fase[] = gruposRanking.map(([nome, cs]) => {
-        const emFalta = cs.filter((c) => c.aberto && c.atrasado && !cobertura(m, c).completo).map((c) => rotuloCurto(c.nome));
-        if (emFalta.length) return { nome, estado: "atrasado" as const, detalhe: `${emFalta.join(" e ")} em atraso` };
-        const tardios = cs.filter((c) => cobertura(m, c).completo && m.entregas[c.nome]?.fora_prazo);
-        if (tardios.length) {
-          const maior = Math.max(...tardios.map((c) => m.entregas[c.nome]?.dias_atraso ?? 0));
-          return { nome, estado: "fora" as const, detalhe: `${tardios.map((c) => rotuloCurto(c.nome)).join(" e ")} · +${maior} ${maior === 1 ? "dia" : "dias"}` };
-        }
-        const faltando = cs.filter((c) => c.aberto && !cobertura(m, c).completo).map((c) => rotuloCurto(c.nome));
-        if (faltando.length) return { nome, estado: "a_enviar" as const, detalhe: `Falta ${faltando.join(" e ")}` };
-        if (cs.every((c) => !c.aberto)) return { nome, estado: "fechado" as const, detalhe: "" };
-        return { nome, estado: "no_prazo" as const, detalhe: "" };
-      });
+      // cada documento da formação com a sua própria situação (documento que ainda não abriu não aparece)
+      const fases: Fase[] = gruposRanking.map(([nome, cs]) => ({
+        nome,
+        linhas: cs.filter((c) => c.aberto).map((c) => {
+          const cob = cobertura(m, c);
+          const e = m.entregas[c.nome];
+          const d = e?.dias_atraso ?? 0;
+          const doc = rotuloCurto(c.nome);
+          const verde = "text-[#17613B]", vermelho = "text-[#B42318]", cinza = "text-brand-dark/55";
+          if (cob.completo) {
+            return e?.fora_prazo ? { doc, texto: `${d} ${d === 1 ? "dia" : "dias"} atrasado`, cor: vermelho } : { doc, texto: "no prazo", cor: verde };
+          }
+          if (c.atrasado) return { doc, texto: cob.algum ? "incompleto" : "não enviado", cor: vermelho };
+          return { doc, texto: cob.algum ? "falta parte" : "a enviar", cor: cinza };
+        }),
+      }));
       return { m, nota: contados > 0 ? Math.round(soma / contados) : null, noPrazo, foraPrazo, emAtraso, atrasoMedio: foraPrazo > 0 ? Math.round(somaDias / foraPrazo) : 0, contados, fases };
     });
     const q = busca.trim().toLowerCase();
@@ -176,6 +179,7 @@ function Entregas() {
           </div>
           <LembretePendencias />
           <RelatorioFinal />
+          {aba !== "desempenho" && (
           <label className="flex items-center gap-2 text-sm text-brand-dark">
             Mostrar
             <select value={mostrar} onChange={(e) => setMostrar(e.target.value as typeof mostrar)}
@@ -185,8 +189,8 @@ function Entregas() {
               <option value="fora_prazo">Só quem entregou fora do prazo</option>
               <option value="pendentes">Só quem tem pendência</option>
             </select>
-          </label>
-          <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-brand-dark/80">
+          </label>)}
+          <div className={`ml-auto flex-wrap items-center gap-x-4 gap-y-1 text-xs text-brand-dark/80 ${aba === "desempenho" ? "hidden" : "flex"}`}>
             <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-[#2F9E62]" />Entregue no prazo</span>
             <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-[#D64545]" />Entregue fora do prazo</span>
             <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-[#F2B705]" />Parcial</span>
@@ -212,7 +216,7 @@ function Entregas() {
 
         {dados && (
           <div className="mt-4 flex flex-wrap items-center gap-1 border-b border-black/10">
-            {([["grade", "Grade de entregas"], ["ranking", "Ranking dos coordenadores"]] as const).map(([valor, rotulo]) => (
+            {([["grade", "Grade de entregas"], ["ranking", "Ranking dos coordenadores"], ["desempenho", "Desempenho"]] as const).map(([valor, rotulo]) => (
               <button
                 key={valor}
                 onClick={() => setAba(valor)}
@@ -221,7 +225,7 @@ function Entregas() {
                 {rotulo}
               </button>
             ))}
-            {!emGrade && (
+            {aba === "ranking" && (
               <select
                 value={formacaoRanking}
                 onChange={(e) => setFormacaoRanking(e.target.value)}
@@ -235,7 +239,9 @@ function Entregas() {
           </div>
         )}
 
-        {!emGrade && dados && (
+        {aba === "desempenho" && <PainelDesempenho busca={busca} />}
+
+        {aba === "ranking" && dados && (
           <div className="mt-4">
             <p className="mb-2 text-xs text-brand-dark/70">
               Nota de 0 a 100 por documento: no prazo e com todas as escolas = 100; fora do prazo perde {PENALIDADE_DIA} pontos por dia de atraso (mínimo {PISO_ATRASO}); envio parcial vale pela parte enviada; prazo vencido sem envio = 0. Prazo ainda aberto não pesa.
@@ -272,21 +278,17 @@ function Entregas() {
                             </span>
                           )}
                         </td>
-                        {i.fases.map((f) => {
-                          const est = {
-                            no_prazo: { t: "No prazo", c: "text-[#17613B]" },
-                            fora: { t: "Fora do prazo", c: "text-[#B42318]" },
-                            atrasado: { t: "Em atraso", c: "text-[#B42318]" },
-                            a_enviar: { t: "A enviar", c: "text-brand-dark/55" },
-                            fechado: { t: "—", c: "text-brand-dark/35" },
-                          }[f.estado];
-                          return (
-                            <td key={f.nome} className="border-l border-[#E3EFE8] px-2 py-1.5 text-center">
-                              <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${est.c}`}>{est.t}</span>
-                              {f.detalhe && <span className="mt-0.5 block text-[0.6875rem] leading-tight text-brand-dark/70">{f.detalhe}</span>}
-                            </td>
-                          );
-                        })}
+                        {i.fases.map((f) => (
+                          <td key={f.nome} className="border-l border-[#E3EFE8] px-3 py-1.5 align-middle">
+                            {f.linhas.length === 0 && <span className="block text-center text-xs text-brand-dark/35">—</span>}
+                            {f.linhas.map((l) => (
+                              <span key={l.doc} className="block whitespace-nowrap text-xs leading-relaxed">
+                                {f.linhas.length > 1 && <span className="text-brand-dark/70">{l.doc}: </span>}
+                                <b className={l.cor}>{l.texto}</b>
+                              </span>
+                            ))}
+                          </td>
+                        ))}
                       </tr>
                     );
                   })}

@@ -1176,6 +1176,132 @@ def prazos_documentos_listar():
                     for d in _documentos_projeto(request.args.get("ciclo_id"), todos=True)])
 
 
+# ---------- Desempenho do coordenador por edição ----------
+def _desempenho_da_edicao(db, ciclo):
+    """{coordenador_id: ficha} dos coordenadores com adesão aprovada na edição."""
+    cid = ciclo["id"]
+    ades = fetch_all(lambda: db.table("adesoes").select("id, coordenador_id, municipio_id")
+                     .eq("ciclo_id", cid).eq("status", "aprovada").order("id"))
+    if not ades:
+        return {}
+    nomes_mun = {m["id"]: m["nome"] for m in (db.table("municipios").select("id, nome").execute().data or [])}
+    nomes = {p["id"]: p.get("nome") for p in fetch_all(lambda: db.table("perfis").select("id, nome").order("id"))}
+    for c in fetch_all(lambda: db.table("coordenadores_cadastro").select("user_id, nome").order("user_id")):
+        nomes[c["user_id"]] = c.get("nome") or nomes.get(c["user_id"])
+
+    escolas = {}
+    ids_ades = [a["id"] for a in ades]
+    for i in range(0, len(ids_ades), 100):
+        lote = ids_ades[i:i + 100]
+        for r in fetch_all(lambda: db.table("adesao_escolas").select("adesao_id, escola_id").in_("adesao_id", lote).order("adesao_id").order("escola_id")):
+            escolas.setdefault(r["adesao_id"], set()).add(str(r["escola_id"]))
+
+    inicio, fim = str(ciclo.get("data_inicio"))[:10], str(ciclo.get("data_fim"))[:10]
+
+    def da_edicao(d):
+        if d.get("ciclo_id"):
+            return d["ciclo_id"] == cid
+        return inicio <= str(d.get("data_realizacao") or "")[:10] <= fim
+
+    grupos_pdf = {g["id"] for g in (db.table("acoes_pedagogicas").select("id").eq("exige_pdf", True).execute().data or [])}
+    docs = {}
+    for d in fetch_all(lambda: db.table("documentos").select(
+            "id, municipio_id, subtipo, created_at, data_realizacao, ciclo_id, escola_id, escolas_ids, acao_pedagogica_id, origem, arquivado").order("id")):
+        if da_edicao(d):
+            docs.setdefault(d.get("municipio_id"), []).append(d)
+
+    professores = fetch_all(lambda: db.table("frequencia_professores").select("*").eq("ciclo_id", cid).order("id"))
+    presencas = {}
+    ids_prof = [p["id"] for p in professores]
+    for i in range(0, len(ids_prof), 100):
+        lote = ids_prof[i:i + 100]
+        for r in fetch_all(lambda: db.table("frequencia_presencas").select("professor_id, formacao").in_("professor_id", lote).order("professor_id").order("formacao")):
+            presencas.setdefault(r["professor_id"], set()).add(r["formacao"])
+
+    liberados = _cert_liberados(db, cid)
+    prazos = _documentos_projeto(cid, todos=True)
+    hoje = _hoje_br()
+    saida = {}
+    for a in ades:
+        mid, coord = a["municipio_id"], a["coordenador_id"]
+        meus = docs.get(mid, [])
+        esp = escolas.get(a["id"], set())
+        itens = []
+        for doc in prazos:
+            enviados = [d for d in meus if d.get("subtipo") == doc["nome"]]
+            prazo = doc.get("prazo")
+            ultimo = max((str(d.get("created_at")) for d in enviados), default=None)
+            cobertas = set()
+            for d in enviados:
+                ids = ([str(d["escola_id"])] if d.get("escola_id") else []) + [str(x) for x in (d.get("escolas_ids") or [])]
+                cobertas.update(ids or esp)
+            if not enviados:
+                situacao = "nao_entregue" if prazo and hoje > prazo else "a_vencer"
+            elif not esp <= cobertas:
+                situacao = "parcial"
+            else:
+                situacao = "fora" if _dias_atraso(prazo, ultimo) > 0 else "no_prazo"
+            itens.append({"nome": doc["nome"], "situacao": situacao, "enviado_em": ultimo})
+
+        profs = [p for p in professores if p.get("municipio_id") == mid and not p.get("saiu_em")]
+        dadas = set()
+        for p in profs:
+            dadas |= presencas.get(p["id"], set())
+        # % de professores que estiveram em TODAS as formações já realizadas (com presença marcada)
+        presenca = round(100 * sum(1 for p in profs if dadas <= presencas.get(p["id"], set())) / len(profs)) if profs and dadas else None
+        acoes = sum(1 for d in meus if d.get("acao_pedagogica_id") and d["acao_pedagogica_id"] not in grupos_pdf
+                    and d.get("origem") != "visita" and not d.get("arquivado"))
+        saida[coord] = {
+            "id": coord, "nome": nomes.get(coord) or "Sem nome", "municipio": nomes_mun.get(mid, "—"), "escolas": len(esp),
+            "documentos": itens,
+            "no_prazo": sum(1 for x in itens if x["situacao"] == "no_prazo"),
+            "entregues": sum(1 for x in itens if x["situacao"] in ("no_prazo", "fora")),
+            # o que já foi enviado ou já venceu; prazo aberto sem envio não conta contra
+            "cobrados": sum(1 for x in itens if x["situacao"] != "a_vencer"),
+            "portfolio": any(x["nome"] == "Portfólio" and x["situacao"] in ("no_prazo", "fora") for x in itens),
+            "professores": len(profs), "presenca": presenca,
+            "acoes": acoes, "acoes_por_escola": round(acoes / len(esp), 1) if esp else None,
+            "certificado": coord in liberados,
+        }
+    return saida
+
+
+@app.get("/api/admin/desempenho")
+def desempenho_coordenadores():
+    auth = require_user()
+    if not auth:
+        return jsonify({"error": "Não autenticado"}), 401
+    user, jwt = auth
+    if not require_admin(jwt, user):
+        return jsonify({"error": "Apenas administradores."}), 403
+    try:
+        db = get_client()
+        ciclos = db.table("ciclos").select("id, nome, data_inicio, data_fim, ativo").order("data_inicio", desc=True).execute().data or []
+        if not ciclos:
+            return jsonify({"edicoes": [], "edicao": None, "anterior": None, "coordenadores": [], "anteriores": {}})
+        pedido = request.args.get("ciclo_id")
+        atual = next((c for c in ciclos if c["id"] == pedido), None)
+        if atual:
+            fichas = _desempenho_da_edicao(db, atual)
+        else:  # sem escolha: a edição ativa; se ainda não tiver ninguém, a mais recente com dados
+            fichas = {}
+            for c in sorted(ciclos, key=lambda x: not x.get("ativo")):
+                atual, fichas = c, _desempenho_da_edicao(db, c)
+                if fichas:
+                    break
+        i = ciclos.index(atual)
+        anterior = ciclos[i + 1] if i + 1 < len(ciclos) else None
+        anteriores = _desempenho_da_edicao(db, anterior) if anterior and fichas else {}
+        return jsonify({
+            "edicoes": [{"id": c["id"], "nome": c["nome"]} for c in ciclos], "edicao": atual["id"],
+            "anterior": {"id": anterior["id"], "nome": anterior["nome"]} if anterior else None,
+            "coordenadores": sorted(fichas.values(), key=lambda f: f["municipio"]),
+            "anteriores": {k: v for k, v in anteriores.items() if k in fichas},
+        })
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"error": str(e)}), 500
+
+
 @app.get("/api/entregas-escolas")
 def entregas_escolas_do_tipo():
     """?municipio_id=&subtipo= -> ids das escolas que já tiveram esse documento enviado (para marcar no formulário)."""
