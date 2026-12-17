@@ -38,6 +38,7 @@ function Entregas() {
   const [mostrar, setMostrar] = useState<"todos" | "pendentes" | "no_prazo" | "fora_prazo">("todos");
   const [detalhe, setDetalhe] = useState<{ m: Linha; c: Coluna } | null>(null);
   const [pagina, setPagina] = useState(1);
+  const [verTodas, setVerTodas] = useState(false);
   const [aba, setAba] = useState<"grade" | "ranking" | "desempenho">("grade");
   const [formacaoRanking, setFormacaoRanking] = useState(""); // "" = todas as formações
   const porPagina = 10;
@@ -135,6 +136,9 @@ function Entregas() {
   }, [dados, colunas, formacaoRanking, busca, grupos]);
   const rankingPagina = ranking.slice((pagina - 1) * porPagina, pagina * porPagina);
   const emGrade = aba === "grade";
+  // Na grade, cada formação só aparece quando chega a vez dela
+  const gruposAbertos = grupos.filter(([, cols]) => cols.some((c) => c.aberto));
+  const gruposGrade = verTodas ? grupos : gruposAbertos;
   const total = dados?.municipios.length ?? 0;
   const atrasados = (dados?.municipios ?? []).reduce((n, m) => n + colunas.filter((c) => c.atrasado && !cobertura(m, c).completo).length, 0);
 
@@ -225,6 +229,12 @@ function Entregas() {
                 {rotulo}
               </button>
             ))}
+            {emGrade && gruposAbertos.length < grupos.length && (
+              <button type="button" onClick={() => setVerTodas((v) => !v)}
+                className="ml-auto mb-1 rounded-lg border border-black/10 bg-white px-3 py-1.5 text-sm font-semibold text-[#1F67AA] hover:bg-black/[0.03]">
+                {verTodas ? "Ver só as formações abertas" : "Ver todas as formações"}
+              </button>
+            )}
             {aba === "ranking" && (
               <select
                 value={formacaoRanking}
@@ -314,7 +324,7 @@ function Entregas() {
               <thead className="bg-[var(--tab-fundo,#E8E6FA)]">
                 <tr>
                   <th rowSpan={2} className="sticky left-0 z-10 bg-[var(--tab-fundo,#E8E6FA)] px-5 py-2 align-middle text-base font-bold text-black"><span className="inline-flex items-center gap-2.5"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-black/10 text-black"><BuildingIcon className="h-5 w-5" /></span>Município</span></th>
-                  {grupos.map(([nome, cols]) => (
+                  {gruposGrade.map(([nome, cols]) => (
                     <th key={nome} colSpan={cols.length} className="border-l border-black/10 px-3 py-2 text-center font-bold text-black">
                       <span className="inline-flex items-center gap-1.5 text-[0.9375rem]">
                         {cols[0].prazo ? <CalendarIcon className="h-5 w-5 text-black/70" /> : <FileTextIcon className="h-5 w-5 text-black/70" />}
@@ -325,7 +335,7 @@ function Entregas() {
                   ))}
                 </tr>
                 <tr>
-                  {grupos.flatMap(([, cols]) => cols).map((c) => (
+                  {gruposGrade.flatMap(([, cols]) => cols).map((c) => (
                     <th key={c.nome} className="border-l border-black/10 border-t border-t-black/10 bg-[var(--tab-fundo,#E8E6FA)] px-3 py-1 text-center text-xs font-semibold text-black">
                       {c.nome.startsWith("Relatório") ? "Relatório" : c.nome.startsWith("Lista") ? "Lista" : "Portfólio"}
                     </th>
@@ -339,7 +349,7 @@ function Entregas() {
                       <span className="block text-[0.9375rem] font-bold text-brand-dark">{m.nome}</span>
                       <span className="block text-xs leading-tight text-brand-dark/65">{m.coordenador}</span>
                     </td>
-                    {grupos.flatMap(([, cols]) => cols).map((c) => {
+                    {gruposGrade.flatMap(([, cols]) => cols).map((c) => {
                       const cob = cobertura(m, c);
                       return (
                         <td key={c.nome} className="border-l border-[#E3EFE8] px-2 py-1.5 text-center">
@@ -368,7 +378,7 @@ function Entregas() {
               <tfoot className="border-t-2 border-[#CFE6D8] bg-[#E8F5EE]">
                 <tr>
                   <td className="sticky left-0 z-10 bg-[#E8F5EE] px-5 py-2 text-sm font-bold text-brand-dark">Entregues</td>
-                  {grupos.flatMap(([, cols]) => cols).map((c) => (
+                  {gruposGrade.flatMap(([, cols]) => cols).map((c) => (
                     <td key={c.nome} className="border-l border-[#CFE6D8] px-3 py-2 text-center text-sm font-bold text-brand-dark">
                       {(dados?.municipios ?? []).filter((m) => cobertura(m, c).completo).length} de {total}
                     </td>
